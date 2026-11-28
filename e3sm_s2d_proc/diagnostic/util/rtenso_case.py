@@ -41,6 +41,8 @@ from esp_lab.utils.filename_utils import figure_filename
 from esp_lab.utils.netcdf_utils import atomic_to_netcdf, load_netcdf
 from esp_lab.utils.regrid_utils import make_regridder
 
+from . import output_index
+
 CACHE_VERSION = 1
 # Shared reference caches (Reanalysis lead-time climatologies, observations; strat_case/strat_diag: ERA5,
 # Reanalysis zonal means; xro_case: observed XRO state, rolling hindcasts) are reused by every notebook.
@@ -209,7 +211,7 @@ def diag_dir(source, *parts):
 
 # Figures and tables of the case-study notebooks: OUTPUT_ROOT/<notebook>/{figures,data}/.
 # Reusable caches (observation anomalies, lead-time climatologies) stay under diag_dir().
-OUTPUT_ROOT = Path("/global/cfs/cdirs/e3sm/www/zhan391/e3sm-rtenso2026")
+OUTPUT_ROOT = output_index.OUTPUT_ROOT
 
 
 def output_dir(notebook, kind, *parts):
@@ -227,6 +229,19 @@ def save_figure(fig, notebook, *parts, dpi=150, ext="png"):
     path = figure_dir(notebook) / figure_filename(*parts, ext=ext)
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
     return path
+
+
+def publish_outputs(notebook):
+    """Last step of every notebook: make OUTPUT_ROOT/<notebook>/ web-readable and rebuild
+    OUTPUT_ROOT/index.html."""
+    nb_dir = OUTPUT_ROOT / notebook
+    for parent in nb_dir.parents:
+        if parent == OUTPUT_ROOT.parent:
+            break
+        output_index.make_web_readable(parent, recursive=False)
+    if nb_dir.exists():
+        output_index.make_web_readable(nb_dir)
+    return output_index.build_index(OUTPUT_ROOT)
 
 
 def post_root(case_prefix):

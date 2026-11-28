@@ -231,11 +231,13 @@ Outputs:
     stratosphere/01_model_climatology/ ... stratosphere/08_vortex_evolution_animation/   figures, CSV tables
     initialization/01_ic_sensitivity/{figures,data}/
     nov2026_outlook/01_year3_drift_sensitivity/ ... nov2026_outlook/09_xro_obs_vs_e3sm_init/   {figures,data}/
-    index.html                                    landing page (scripts/make_output_index.py)
+    index.html                                    landing page (util/output_index.py)
   ```
 
-  After running notebooks, rebuild the landing page and make the new files web-readable (umask 007 leaves
-  them unreadable to the NERSC portal): `python scripts/make_output_index.py`.
+  Each notebook ends with `rc.publish_outputs(NOTEBOOK)`: it makes the notebook's outputs web-readable
+  (umask 007 leaves them unreadable to the NERSC portal) and rebuilds `index.html`, so a finished run is
+  published without further steps. New notebooks should end with the same cell. After a run that stopped
+  early, `python scripts/make_output_index.py` does the same for the whole tree.
 - Reusable caches stay outside it: `$S2D_DIAG_ROOT/Reanalysis/leadtime_clim/`,
   `$S2D_DIAG_ROOT/<source>/strat/{daily_zonal,monthly_zonal,daily_maps}/` and `observations/strat/daily_maps/` (the stratosphere notebooks) and
   `$S2D_DIAG_ROOT/observations/case_study/` (`S2D_DIAG_ROOT` defaults to
