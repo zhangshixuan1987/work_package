@@ -25,3 +25,5 @@ for nb in jupyter/stratosphere/01_model_climatology jupyter/stratosphere/02_vort
     rc=$?
     echo "[$(date +%T)] $nb exit $rc ($(( $(date +%s) - t0 )) s)"
 done
+# Rebuild the landing page and make the new outputs web-readable
+$PY/python scripts/make_output_index.py

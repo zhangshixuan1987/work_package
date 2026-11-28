@@ -232,7 +232,6 @@ Outputs:
     initialization/01_ic_sensitivity/{figures,data}/
     nov2026_outlook/01_year3_drift_sensitivity/ ... nov2026_outlook/09_xro_obs_vs_e3sm_init/   {figures,data}/
     index.html                                    landing page (scripts/make_output_index.py)
-    _archive_pre_reorg/                           old flat-numbered folders (1_enso_plume ... 11_*), not indexed
   ```
 
   After running notebooks, rebuild the landing page and make the new files web-readable (umask 007 leaves

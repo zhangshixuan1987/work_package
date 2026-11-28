@@ -5,7 +5,7 @@ Also makes the tree world-readable (o+rX): with umask 007 the notebooks' outputs
 the NERSC web portal otherwise.
 
 Rerun after notebooks write new products:  python scripts/make_output_index.py [OUTPUT_ROOT]
-Folders starting with "_" (e.g. _archive_pre_reorg) are not indexed.
+Folders starting with "_" or "." are not indexed.
 """
 import html
 import json
