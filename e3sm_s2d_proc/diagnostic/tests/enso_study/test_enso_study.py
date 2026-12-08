@@ -132,8 +132,47 @@ def test_column_integral_partial_layer_and_bottom():
 
 def test_regions_config_is_consistent():
     reg = es.load_config("regions")
-    states = [s for v in reg["us_regions"].values() for s in v]
-    assert len(states) == len(set(states)) == 48  # contiguous states, each in one region
+    assert es.check_region_membership(reg["us_regions"], reg["conus"]) == []
+    states = [s for v in reg["us_regions"].values() for s in v["states"]]
+    assert not set(states) & {"AK", "HI", "DC", "PR"}
+    assert sorted(v["code"] for v in reg["us_regions"].values()) == list(range(101, 110))
+
+
+def test_membership_check_catches_errors():
+    reg = es.load_config("regions")
+    bad = {k: dict(v, states=list(v["states"])) for k, v in reg["us_regions"].items()}
+    bad["West"]["states"].append("OR")          # duplicate
+    bad["Northwest"]["states"].append("AK")     # excluded
+    problems = es.check_region_membership(bad, reg["conus"])
+    assert any("more than one" in p for p in problems) and any("excluded" in p for p in problems)
+
+
+def test_overlap_area_fractions():
+    import shapely
+    lat = np.arange(-89.5, 90.0, 1.0)
+    lon = np.arange(0.5, 360.0, 1.0)
+    # a polygon covering cells 100-102W x 40-41N fully and half of 99-100W
+    geom = shapely.box(-102.0, 40.0, -99.5, 41.0)
+    area, cell = es.overlap_area(geom, lat, lon)
+    frac = area / cell
+    j = lambda w: int(np.flatnonzero(lon == 360.0 - w)[0])
+    i = int(np.flatnonzero(lat == 40.5)[0])
+    assert frac[i, j(101.5)] == pytest.approx(1.0) and frac[i, j(100.5)] == pytest.approx(1.0)
+    assert frac[i, j(99.5)] == pytest.approx(0.5)
+    assert frac.sum() == pytest.approx(2.5)
+    # spherical cell area: 2*pi*R^2*(sin(lat1)-sin(lat0))/360
+    R = 6371000.0
+    assert cell[i, 0] == pytest.approx(2 * np.pi * R**2 * (np.sin(np.deg2rad(41)) - np.sin(np.deg2rad(40))) / 360)
+
+
+def test_region_mean_weights_and_missing():
+    lat = np.array([40.5, 41.5]); lon = np.array([260.5, 261.5])
+    da = xr.DataArray([[1.0, 3.0], [np.nan, 5.0]], coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
+    w = xr.DataArray([[1.0, 1.0], [2.0, 0.0]], coords={"lat": lat, "lon": lon}, dims=("lat", "lon"))
+    mean, info = es.region_mean(da, w)
+    assert float(mean) == pytest.approx(2.0)          # (1*1 + 3*1) / 2; the NaN cell is left out
+    assert info["n_cells"] == 3 and info["n_missing"] == 1
+    assert info["weight_fraction_with_data"] == pytest.approx(0.5)
 
 
 def test_masked_mean_keeps_lead_coordinates():

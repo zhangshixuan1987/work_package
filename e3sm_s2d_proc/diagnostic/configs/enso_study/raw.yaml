@@ -1,0 +1,14 @@
+# Full raw extraction: every start of both strategies (experiments.yaml: May/Nov 1980-2018, 10 members).
+# Raw values only; anomalies and drift correction come later, cross-validated.
+
+strategies: [FOSIR, Reanalysis]
+winter_months: [12, 1, 2]
+land_fraction_max: 0.5
+
+# Initial ocean state (MPAS-O restart) in these boxes and depths.
+ic_boxes: [EqPac_h, EqPac_W, EqPac_E, Nino3.4]
+ic_depths: [300.0, 700.0]
+
+# Observed counterpart of the initial state: EN4 OHC700 of the month before each start
+# (the latest month complete at initialization).
+obs_ic_field: OHC700

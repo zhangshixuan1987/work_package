@@ -1,0 +1,40 @@
+# External forcing of the study experiments (decision 5, 2026-12-08). The hindcast forcing is
+# documented on its own; it is not assumed to match the free-running ensemble.
+
+free_running:
+  experiment: E3SMv3 LR large ensemble (v3.LR.historical_<NNNN>)
+  members: 25
+  period: [1850, 2050]
+  forcing:
+    - {period: [1850, 2014], scenario: CMIP6 historical}
+    - {period: [2015, 2050], scenario: SSP2-4.5}
+  provenance:
+    source: investigator confirmation (S. Zhang), 2026-12-08
+    supporting_metadata:
+      - "zppy configs (data_process/zppy_hist/cfgs): one case per member, input /lcrc/group/e3sm2/ac.wlin/E3SMv3/v3.LR.historical_<NNNN>, years 1850:2050:5 (no separate SSP case)"
+      - "data_process/README.md: time series 1850-2049; the 2050-2054 chunk is incomplete"
+    not_usable_as_metadata:
+      - "cmip_ts global attributes say source_id E3SM-1-0, experiment_id piControl, r1i1p1f1 in every member (e3sm_to_cmip defaults)"
+    raw_namelists_at_nersc: false
+
+hindcasts:
+  compset: WCYCL20TR
+  driver_rule: >-
+    hindcast_run/{BruteForce,JRA55_FOSIRL}/run_e3sm_ens_bundle.sh append ssp245_user_nl_eam.txt and
+    ssp245_user_nl_elm.txt (SSP245 GHG, emissions, ozone/linoz, oxidants) when the start year > 2014;
+    otherwise the compset's historical forcing (GHG file 0000-2014).
+  namelist_survey:
+    date: 2026-12-08
+    source: /pscratch/sd/z/zhan391/e3sm_project/E3SMv3_S2D/<case>/EN00/case_scripts/CaseDocs/atm_in (bndtvghg)
+    Reanalysis:
+      historical_ghg: "May/Nov 1980-1995, 2010, 2011, 2013 (and Feb/Aug starts through 2010)"
+      ssp245: "May and Nov 2014 (contrary to the driver rule), all 2015 starts, Nov 2018"
+      no_namelist: "May/Nov 2016, 2017 (case folder without atm_in)"
+      no_case_folder: "May/Nov 1996-2009, 2012, May 2018"
+    FOSIR:
+      historical_ghg: "May 2011"
+      no_case_folder: "all other starts"
+  unresolved:
+    - "Forcing of the starts without namelists; FOSIR is almost entirely undocumented on disk."
+    - "2013 starts (and any historical-forcing start) run past Dec 2014 with the GHG file ending in 2014: behaviour after the file end not checked."
+    - "2014 starts use SSP245 files that begin in 2015 for May-Dec 2014."

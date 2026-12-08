@@ -45,6 +45,47 @@ observations:
     layout: "GPCPv2.3/1x1/monthly/PRECT.monthly.{year}.nc"
     var: PRECT
     units: mm/day
+  OHC700:
+    product: EN4.2.2
+    layout: "ENv4.2.2/1x1/monthly/OHC700.monthly.{year}.nc"
+    var: OHC700
+    units: J m-2
+  # ERA5 surface stress (decision 6). Variable: ERA5 metss/mntss "mean eastward/northward
+  # turbulent surface stress", N m-2, stress on the surface (positive eastward/northward), the same
+  # convention as CMOR tauu; hindcast EAM TAUX/TAUY are converted to it (variables.yaml, sign -1).
+  # monthly: file named 197901-201812 but holds Feb 1979 - Jan 2019 by its corrected time_bnds
+  #   (ERA5/1x1/monthly_time_verification.csv, shift +1); read months from the lower bound.
+  # 6hourly: mean over [t, t+6 h) of the hourly mean rates, 1979-01 to 2026-06; monthly means of it
+  #   match the monthly file to 3e-5 N m-2 over the equatorial Pacific (2018).
+  # Hindcast valid months 1980-05 to 2020-10: monthly covers to 2019-01; 2019-02 to 2020-10
+  #   (21 months) from 6hourly. Nothing to download. Missing months are left missing.
+  TAUX:
+    product: ERA5 (metss)
+    layout: "ERA5/1x1/monthly/ERA5.en00.TAUX.197901-201812.nc"
+    layout_6hourly: "ERA5/1x1/6hourly/ERA5.6hourly.en00.TAUX.{year}01-{year}12.nc"
+    var: TAUX
+    units: "N m~S~-2~N~"
+    units_6hourly: "N m**-2"
+    sign_convention: stress on the surface, positive eastward
+  TAUY:
+    product: ERA5 (mntss)
+    layout: "ERA5/1x1/monthly/ERA5.en00.TAUY.197901-201812.nc"
+    layout_6hourly: "ERA5/1x1/6hourly/ERA5.6hourly.en00.TAUY.{year}01-{year}12.nc"
+    var: TAUY
+    units: "N m~S~-2~N~"
+    units_6hourly: "N m**-2"
+    sign_convention: stress on the surface, positive northward
 
 # Optional cross-check against ESP-Lab's raw Nino index caches (relative to --index-cache-root).
 esp_lab_nino34_cache: "{tag}/sst_index/timeseries/{tag}_init{init_month:02d}_TS_y1980-2018_N10_M24_Nino3.4SST_mon.nc"
+
+# Free-running ensemble (forcing in forcing.yaml). Relative to --le-root.
+free_running:
+  case: "v3.LR.historical_{member}"
+  members: ["0051", "0091", "0101", "0111", "0121", "0131", "0141", "0151", "0161", "0171", "0181",
+            "0191", "0201", "0211", "0221", "0231", "0241", "0251", "0261", "0271", "0281", "0291",
+            "0301", "0311", "0321"]
+  years_on_disk: [1850, 2049]
+  layout_atm: "v3.LR.historical_{member}/post/atm/180x360_aave/cmip_ts/monthly/{var}_Amon_E3SM-1-0_piControl_r1i1p1f1_gr_{y0}01-{y1}12.nc"
+  layout_ocn: "v3.LR.historical_{member}/post/ocn/180x360_aave/ts/monthly/5yr/{var}_{y0}01_{y1}12.nc"
+  note: "cmip_ts file names and attributes carry wrong defaults (E3SM-1-0, piControl); identify members by folder"

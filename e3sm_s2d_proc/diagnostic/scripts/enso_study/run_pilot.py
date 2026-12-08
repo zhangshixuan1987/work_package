@@ -90,9 +90,11 @@ def main(argv=None):
 
                 # First-winter precipitation totals (mm) by region.
                 if masks is None:
-                    masks = es.us_region_masks(pr["lat"].values, pr["lon"].values, reg["us_regions"])
+                    masks = es.us_region_weights(pr["lat"].values, pr["lon"].values, reg["us_regions"], reg["conus"])
                     for r in masks["region"].values:
-                        checks.info("region size", f"{int(masks.sel(region=r).sum())} cells", region=str(r))
+                        f = masks["fraction"].sel(region=r)
+                        checks.info("region size", f"{int((f > 0).sum())} cells, {float(masks['weight'].sel(region=r).sum()) / 1e6:.0f} km2",
+                                    region=str(r))
                 wpr = pr.isel(lead=list(winter))
                 vy, vm = wpr["valid_year"].values.tolist(), wpr["valid_month"].values.tolist()
                 checks.add("first-winter months are DJF", vm == list(pilot["winter_months"]),
@@ -100,7 +102,7 @@ def main(argv=None):
                 tot = es.season_total(wpr, vy, vm, calendar)
                 vals = []
                 for r in masks["region"].values:
-                    v, info = es.masked_mean(tot, mask=masks.sel(region=r, drop=True))
+                    v, info = es.region_mean(tot, masks["weight"].sel(region=r, drop=True))
                     if info["n_missing"]:
                         checks.add("region has no missing cells", False, f"{info['n_missing']} NaN", region=str(r), **ids)
                     vals.append(float(v))
@@ -154,7 +156,7 @@ def main(argv=None):
         tot = es.season_total(gp, [m[0] for m in wmonths], [m[1] for m in wmonths], q["calendar"])
         vals = []
         for r in masks["region"].values:
-            v, info = es.masked_mean(tot, mask=masks.sel(region=r, drop=True))
+            v, info = es.region_mean(tot, masks["weight"].sel(region=r, drop=True))
             checks.add("observed region has no missing cells", info["n_missing"] == 0,
                        f"{info['n_missing']} NaN", region=str(r), init=f"{year}-{init:02d}")
             vals.append(float(v))
@@ -234,10 +236,10 @@ def write_outputs(out_dir, year, strategies, inits, members, nino, precip, ocean
         {"precip_total": (("strategy", "init_month", "member", "region"), pa,
                           {"units": "mm", "long_name": "first-winter (DJF) precipitation total, raw"}),
          "precip_total_obs": (("init_month", "region"), po, {"units": "mm", "long_name": "GPCP v2.3 DJF total"}),
-         "winter_leads": (("init_month", "season_month"), wl), "region_mask": masks.astype("int8")},
+         "winter_leads": (("init_month", "season_month"), wl), "region_weight": masks["weight"]},
         coords={"strategy": strategies, "init_month": inits, "member": [f"EN{m:02d}" for m in members],
                 "region": regions, "season_month": [12, 1, 2]},
-        attrs={"init_year": year, "regions": "PROVISIONAL: NOAA/NCEI U.S. climate regions (states), CONUS = union",
+        attrs={"init_year": year, "regions": "NOAA/NCEI U.S. climate regions, fractional-overlap area weights; CONUS from the 48-state union; state membership: " + es.load_config("regions")["us_regions_source"]["membership_status"],
                "processing_level": "regional totals (raw values)"},
     ).to_netcdf(out_dir / "first_winter_precip.nc")
 

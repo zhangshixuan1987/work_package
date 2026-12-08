@@ -1,0 +1,224 @@
+# ENSO preconditioning study: decision log
+
+Scope: the E3SMv3 S2D hindcasts with two initialization strategies, **FOSIR** (case tag
+`JRA55_FOSIRL`) and **Reanalysis** (case tag `BruteForce`): May and November starts, 1980–2018,
+10 members (EN00–EN09), 24 monthly leads. The study also uses the free-running E3SMv3 LR large
+ensemble (LE). 4DEnVar is out of scope. Lead 0 is the start month.
+
+The configuration lives in `configs/enso_study/`, the library code in `util/enso_study.py` and
+`util/enso_cv.py`, and the drivers in `scripts/enso_study/`. Data roots are always command-line
+arguments.
+
+| # | Decision | Approved | Config | Status |
+|---|---|---|---|---|
+| 1 | NOAA nine climate regions + CONUS, fractional-overlap area weights | 2026-12-08 | `regions.yaml` | implemented; state membership confirmed by the investigator 2026-12-08 |
+| 2 | Cross-validation: exclude y−1, y, y+1 and purge target overlap; LOYO as sensitivity | 2026-12-08 | `cv.yaml` | implemented (folds and membership tables) |
+| 3 | Training-only climatologies and thresholds, fitted inside the folds | 2026-12-08 | `cv.yaml` | functions implemented and tested; not yet applied to the archive |
+| 4 | Fixed 1981–2010 descriptive baseline; ENSO diagnostics member by member | 2026-12-08 | `cv.yaml` | defined; not yet applied |
+| 5 | LE forcing: historical to 2014, SSP2-4.5 2015–2050 | 2026-12-08 | `forcing.yaml` | recorded; hindcast forcing documented separately (incomplete) |
+| 6 | ERA5 wind stress from the actual hindcast valid times, inventory first | 2026-12-08 | `experiments.yaml` | inventory and metadata done; nothing to download |
+
+## 1. U.S. regions
+
+- **Regions**: the nine NOAA/NCEI climate regions (codes 101–109) plus CONUS (code 110,
+  "National (contiguous 48 States)"). The codes and names were checked against NCEI
+  `state-readme.txt` (https://www.ncei.noaa.gov/pub/data/cirs/climdiv/state-readme.txt).
+- **State membership** follows Karl and Koss (1984) as commonly reproduced. **No NCEI text
+  source read on 2026-12-08 lists the states**: the NCEI region map is drawn client-side.
+  The investigator confirmed these lists on 2026-12-08 (`regions.yaml`):
+
+  | Region (code) | States |
+  |---|---|
+  | Northeast (101) | CT DE ME MD MA NH NJ NY PA RI VT |
+  | Upper Midwest / East North Central (102) | IA MI MN WI |
+  | Ohio Valley / Central (103) | IL IN KY MO OH TN WV |
+  | Southeast (104) | AL FL GA NC SC VA |
+  | Northern Rockies and Plains / West North Central (105) | MT NE ND SD WY |
+  | South (106) | AR KS LA MS OK TX |
+  | Southwest (107) | AZ CO NM UT |
+  | Northwest (108) | ID OR WA |
+  | West (109) | CA NV |
+
+- **Excluded**: AK, HI, DC and the territories (PR, VI, GU, AS, MP, UM). DC is a separate polygon
+  in the shapefile, so its ~180 km² are in no region and not in CONUS.
+- **Geometry**: Natural Earth 10 m `admin_1_states_provinces_lakes`, from the cartopy cache, with
+  the Great Lakes removed. The shapefile path and sha256 are stored in `us_region_weights.nc`.
+- **Weights**: the area of each 1°×1° cell inside the region polygon. Each polygon is projected to
+  cylindrical equal-area coordinates (λ, sin φ) and intersected exactly with the cell, using
+  R = 6,371,000 m. The model post-processing grid and the GPCP v2.3 grid are identical, so one set
+  of weights serves both.
+- **CONUS** is computed directly from the union of the 48 states, not by averaging the regional
+  means.
+- **Order of operations**: seasonal totals at each cell → area-weighted regional mean → (later)
+  thresholds. Only cells with data enter the mean. The fraction of the weight with data is
+  reported, and any missing cell is a QC failure.
+- **Coastal cells** carry their land fraction of area. The model value in such a cell is the
+  grid-cell mean, so it includes the ocean part. This is accepted, not corrected.
+- **Checks** (`scripts/enso_study/build_region_masks.py` → `us_region_checks.csv`, all PASS):
+  - all 48 states assigned exactly once;
+  - every weighted region lies within 0.22% of its geodesic WGS84 area, and CONUS within 0.09%
+    (7,779,849 vs 7,786,533 km²);
+  - CONUS equals the sum of the nine regions cell by cell (max diff 3.8e-6 m²);
+  - fractions lie in [0, 1], and a cell's fractions over the regions sum to at most 1.
+- **Effect of the change**: in the pilot starts the regional DJF totals move by at most 1.3%
+  (CONUS) to 5.0% (Southeast) per start, relative to the earlier cell-centre masks.
+
+## 2. Cross-validation
+
+- A **case** is one start: (strategy, start month, start year). All of a case's members share its
+  role.
+- **Folds** are the start years 1980–2018. In fold y the cases with start year y are evaluated
+  (role `verify`). Both start months, both strategies and all members are grouped by start year,
+  so the two strategies always have identical folds.
+- **Primary scheme** (`exclude_radius: 1`, `purge_target_overlap: true`):
+  - Cases with start year y−1 or y+1 are excluded. Near the ends of the archive the years outside
+    1980–2018 simply do not exist; nothing wraps around.
+  - A training case is also purged if its target interval overlaps the target interval of any
+    held-out case. The target interval is the valid months of leads 0–23. In practice this purges
+    November y−2 and May y+2. Every exclusion is written with its reason.
+- **LOYO** (`exclude_radius: 0`, no purge) is a sensitivity analysis only.
+- **Membership tables**:
+  - Files: `cv_primary_membership.csv` and `cv_loyo_membership.csv`. Each has one row per fold,
+    strategy and case, with columns role, reason and target interval. They are produced by
+    `scripts/enso_study/make_cv_folds.py`.
+  - Primary sha256: `866cc195…f23bd1f5bb3`. LOYO sha256: `6af62c73…cddbb3a5c3`.
+  - Every method must read these tables; none should rebuild the folds.
+- **Training-set sizes**: the primary scheme leaves 35–37 starts per fold, strategy and start
+  month; LOYO leaves 38. The primary scheme makes 304 radius exclusions and 148 target-overlap
+  exclusions.
+- **Example folds**: the overlap purges are listed below. Every other excluded start is within
+  one year of the fold.
+
+  | Fold | Excluded by radius | Purged by target overlap | Training (May, Nov) |
+  |---|---|---|---|
+  | 1980 (boundary) | 1981-05, 1981-11 | 1982-05 (overlaps held-out 1980-11, 1982-05 to 1982-10) | 36, 37 |
+  | 1981 | 1980-05/11, 1982-05/11 | 1983-05 | 35, 36 |
+  | 1999 | 1998-05/11, 2000-05/11 | 2001-05, 1997-11 | 35, 35 |
+  | 2017 | 2016-05/11, 2018-05/11 | 2015-11 | 36, 35 |
+  | 2018 (boundary) | 2017-05, 2017-11 | 2016-11 (overlaps held-out 2018-05, 2018-05 to 2018-10) | 37, 36 |
+
+## 3. Climatologies and thresholds (cross-validated)
+
+All of these are fitted on the training cases of a fold only. They are then applied to that
+fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by default.
+
+- **Model climatology**, defined separately for each strategy *s*, start month *m* and lead *ℓ*:
+  `C_mod(s, m, ℓ) = mean over training start years Y of [ mean over members of x(s, m, Y, member, ℓ) ]`.
+  Each start year has equal weight. Implemented in `enso_cv.model_climatology`.
+- **Observed climatology**, with the same indices:
+  `C_obs(s, m, ℓ) = mean over the same training Y of o(valid month of (Y, m, ℓ))`.
+  The observations are thus taken at the training target dates. Because folds are identical
+  across strategies, C_obs is the same for both. Implemented in `enso_cv.obs_climatology`.
+- **CV anomaly**: `x − C_mod` (model) and `o − C_obs` (observed), with indices as above. The
+  difference between the two climatologies is the lead-dependent drift that this removes.
+- **Seasonal regional series**: DJF totals in mm. The model DJF is the first winter after the
+  start (leads 7–9 for May starts, 1–3 for November starts). Each total is the sum of the monthly
+  mean rate × the days in that month of the file's own calendar (noleap for the model, standard
+  for GPCP), and is formed at each cell before the regional mean.
+- **Tercile thresholds**: the 1/3 and 2/3 quantiles from `numpy.quantile(method="linear")`
+  (Hyndman–Fan type 7).
+  - Observed: one value per training winter.
+  - Model: per strategy and start month, with all members of all training starts pooled.
+  - The model's thresholds are applied to the model and the observed ones to the observations.
+    Below the lower bound is −1, above the upper bound is +1, and anything else is 0; a value equal to
+  either bound goes to the middle category (`enso_cv.category`).
+- **Three kinds of value are kept apart**, and every file says which it holds
+  (`processing_level`):
+  - raw values;
+  - descriptive anomalies (§4);
+  - CV anomalies.
+- **Preprocessing**: any further step, such as standardisation or a regression fit, is fitted
+  inside the fold with the same membership table.
+
+## 4. Descriptive baseline and ENSO diagnostics
+
+- Descriptive (non-CV) anomalies use a fixed 1981–2010 baseline:
+  - Model: per strategy, start month and lead, averaged over the starts of 1981–2010.
+  - Observations: per calendar month, over 1981–2010.
+  - These anomalies are for figures and description only, never for skill.
+- ENSO diagnostics, such as Niño-3.4 amplitude, phase-locking and event counts, are computed
+  member by member and then summarised. They are never computed on the ensemble mean first.
+- LE members are **not** year-matched forecasts. They are compared statistically with the
+  hindcasts and observations, using distributions, seasonality and teleconnection patterns.
+  They are never paired by calendar year.
+
+## 5. Forcing
+
+- **LE**: 25 members, `v3.LR.historical_<NNNN>`, 1850–2050. Forcing is CMIP6 historical through
+  2014 and SSP2-4.5 for 2015–2050. Provenance: investigator confirmation, 2026-12-08.
+  - The supporting zppy configs show one case per member covering 1850–2050.
+  - The post-processed time series on disk cover 1850–2049.
+  - The `cmip_ts` global attributes (`E3SM-1-0`, `piControl`) are e3sm_to_cmip defaults and are
+    **not** metadata.
+- **Hindcasts**, documented separately in `forcing.yaml`:
+  - Compset WCYCL20TR. The bundle driver appends the SSP245 user_nl files when the start year is
+    after 2014.
+  - The namelist survey of the surviving case directories (`atm_in`, `bndtvghg`) shows:
+
+    | Strategy | Historical GHG file (0000–2014) | SSP245 | No namelist / no case folder |
+    |---|---|---|---|
+    | Reanalysis | May/Nov 1980–1995, 2010, 2011, 2013; Feb/Aug ≤ 2010 | May & Nov **2014**, all 2015, Nov 2018 | 2016, 2017 (no atm_in); 1996–2009, 2012, May 2018 (no folder) |
+    | FOSIR | May 2011 | — | all other starts |
+
+  - Unresolved:
+    - the forcing of the undocumented starts;
+    - the 2014 starts use SSP245 although the driver rule says historical;
+    - historical-forcing starts run past December 2014 with a GHG file that ends in 2014, and
+      what the model does after the file ends was not checked.
+
+## 6. ERA5 wind stress
+
+- **Required months**: the union of hindcast valid months, 1980-05 to 2020-10 (486 months), read
+  from `valid_year/valid_month` of the extracted files.
+- **Variables**: ERA5 `metss`/`mntss`, "Mean eastward/northward turbulent surface stress".
+  - This is the stress exerted on the surface. Downward momentum flux is positive, so it matches
+    the easterly trades as negative TAUX: about −0.045 N/m² over the equatorial Pacific.
+  - The 6-hourly files say units N m\*\*-2, with `cell_methods` "time: mean (interval: 6 hours,
+    from hourly mean rates)". They are mean rates, not accumulations, so no division by time is
+    needed.
+- **Monthly file** `ERA5/1x1/monthly/ERA5.en00.TAUX.197901-201812.nc`:
+  - Its time axis was rewritten on 2026-11-05. By `time_bnds` it holds **1979-02 to 2019-01**,
+    despite its name.
+  - Its units string is the NCL form `N m~S~-2~N~` (= N m⁻²).
+- **Coverage**:
+  - Missing from the monthly file: 2019-02 to 2020-10 (21 months).
+  - All 21 months are complete in the 6-hourly archive `ERA5/1x1/6hourly/` (4 records per day),
+    so nothing needs downloading and nothing is extrapolated.
+  - Any month that is still missing stays missing; it never blocks SST or precipitation
+    verification.
+- **Consistency**: the 2018 monthly means of the 6-hourly file and the monthly file agree:
+  - same calendar month, same grid and orientation;
+  - equatorial Pacific box means within 3e-5 (TAUX) and 5e-5 (TAUY) N/m²;
+  - pointwise RMS 0.001 N/m² in 10°S–10°N, 160°E–100°W.
+  - Global pointwise RMS is 0.023 (TAUX) and 0.020 (TAUY) N/m². This is concentrated over steep
+    orography (Tibet 0.07 N/m², North Atlantic 0.012) and fits a difference in regridding or
+    source resolution. The cause is not established. For oceanic ENSO diagnostics the two
+    sources are treated as interchangeable. Land stress should not be mixed across them.
+- **Model**: EAM `TAUX/TAUY` is the stress on the atmosphere (+0.045 N/m² over the equatorial
+  Pacific), so it is multiplied by **−1** to compare with ERA5. The values are already in N/m².
+
+## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
+
+All products cover the 486 required months, except ERA5 monthly as described above.
+
+| Field | Product | Months on disk | Units | Calendar |
+|---|---|---|---|---|
+| SST | HadISST 1.1 | 1870-01 – 2026-09 | K | gregorian |
+| PRECT | GPCP v2.3 | 1979-01 – 2026-10 | mm/day | standard |
+| OHC700 | EN4.2.2 | 1979-01 – 2026-09 | J m-2 | proleptic_gregorian |
+| TAUX/TAUY | ERA5 monthly (+6-hourly) | 1979-02 – 2019-01 (+ 6-hourly to 2026-06) | N m-2 | gregorian |
+
+## Open items before production
+
+1. ~~Confirm the NOAA region state lists~~: confirmed 2026-12-08.
+2. Hindcast forcing of undocumented starts; the 2014 SSP245 inconsistency (§5).
+3. The absolute value of model lead-0 OHC700 is offset from the restart-derived IC by an amount
+   equivalent to about 5 K; the strategy difference is consistent. Likely a °C/K reference in the
+   OHC700 post-processing. To be checked before OHC700 is used in absolute terms.
+4. LE OHC700 gaps for members 0131, 0161, 0171, 0181, 0241, 0271, being regenerated by
+   `data_process/mpas_ts_nersc`.
+5. The ERA5 monthly vs 6-hourly difference over land (§6).
+6. The full raw archive at `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/raw` was produced
+   before decision 1 with cell-centre masks. Its regional precipitation is superseded, but its
+   Niño-3.4 and IC values are unaffected. It is to be regenerated (step F) after the pilot is
+   approved.

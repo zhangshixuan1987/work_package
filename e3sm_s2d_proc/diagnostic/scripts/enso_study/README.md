@@ -6,9 +6,16 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 
 | Piece | Path |
 | --- | --- |
-| Configuration (experiments, variables, regions, pilot) | `../../configs/enso_study/` |
-| Library (readers, lead/valid-month bookkeeping, area means, U.S. region masks, IC heat content) | `../../util/enso_study.py` |
-| Pilot driver | `run_pilot.py` |
+| Decision log (definitions, provenance, open items) | `../../docs/enso_study/decisions.md` |
+| Configuration (experiments, variables, regions, cv, forcing, raw, pilot) | `../../configs/enso_study/` |
+| Library (readers, lead/valid-month bookkeeping, area means, U.S. region weights, IC heat content) | `../../util/enso_study.py` |
+| Cross-validation folds, climatologies, terciles | `../../util/enso_cv.py` |
+| Region weights and checks | `build_region_masks.py` |
+| CV membership tables | `make_cv_folds.py` |
+| Observation coverage/metadata audit | `audit_observations.py` |
+| Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
+| Single-year pilot driver | `run_pilot.py` |
+| Diagnostics and figures notebook | `../../jupyter/enso_study/01_pilot_diagnostics.ipynb` |
 | Unit tests (synthetic data) | `../../tests/enso_study/` |
 
 Data roots are arguments, never stored in code or configuration:

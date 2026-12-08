@@ -4,17 +4,45 @@ boxes:
   Nino3.4: [190.0, 240.0, -5.0, 5.0]
   # Equatorial Pacific heat-content box (XRO recharge h in util/xro_case.py)
   EqPac_h: [120.0, 280.0, -5.0, 5.0]
+  # West and east halves of EqPac_h, split at 155W (zonal tilt of the thermocline)
+  EqPac_W: [120.0, 205.0, -5.0, 5.0]
+  EqPac_E: [205.0, 280.0, -5.0, 5.0]
 
-# U.S. regions as groups of states (1x1 cells whose centre lies in a state).
-# PROVISIONAL: the NOAA/NCEI nine U.S. climate regions, used for the pilot until the study's
-# region definition is decided. CONUS is the union of all of them (48 states; DC not included).
+# NOAA/NCEI nine U.S. climate regions (decision 1, 2026-12-08). Contiguous states only: Alaska,
+# Hawaii, DC and territories are excluded. CONUS ("National, contiguous 48 States", NCEI code 110)
+# gets its own weights from the union polygon, not from the regional means.
+#
+# Verified: codes and names (101-110) from NCEI state-readme.txt
+#   https://www.ncei.noaa.gov/pub/data/cirs/climdiv/state-readme.txt (read 2026-12-08).
+# NOT verified against an NCEI page: the state membership below. The NCEI region map
+#   (https://www.ncei.noaa.gov/access/monitoring/reference-maps/us-climate-regions) is drawn
+#   client-side and no NCEI text source read on 2026-12-08 lists the states. The lists follow
+#   Karl and Koss (1984) as commonly reproduced; confirmed by the investigator on 2026-12-08.
+us_regions_source:
+  name: NOAA/NCEI U.S. climate regions (Karl and Koss 1984)
+  codes_verified_from: https://www.ncei.noaa.gov/pub/data/cirs/climdiv/state-readme.txt
+  membership_status: investigator-confirmed 2026-12-08 (Karl and Koss 1984); no NCEI primary listing read
+  geometry: Natural Earth 10m admin_1_states_provinces_lakes (cartopy cache), lakes removed
+
 us_regions:
-  Northwest: [WA, OR, ID]
-  West: [CA, NV]
-  Southwest: [UT, CO, AZ, NM]
-  NorthernRockiesPlains: [MT, ND, SD, WY, NE]
-  UpperMidwest: [MN, WI, MI, IA]
-  South: [KS, OK, TX, AR, LA, MS]
-  OhioValley: [IL, IN, OH, KY, TN, MO, WV]
-  Southeast: [AL, GA, FL, SC, NC, VA]
-  Northeast: [ME, NH, VT, MA, RI, CT, NY, NJ, PA, DE, MD]
+  Northeast:             {code: 101, ncei_name: Northeast Region,          states: [CT, DE, ME, MD, MA, NH, NJ, NY, PA, RI, VT]}
+  UpperMidwest:          {code: 102, ncei_name: East North Central Region, states: [IA, MI, MN, WI]}
+  OhioValley:            {code: 103, ncei_name: Central Region,            states: [IL, IN, KY, MO, OH, TN, WV]}
+  Southeast:             {code: 104, ncei_name: Southeast Region,          states: [AL, FL, GA, NC, SC, VA]}
+  NorthernRockiesPlains: {code: 105, ncei_name: West North Central Region, states: [MT, NE, ND, SD, WY]}
+  South:                 {code: 106, ncei_name: South Region,              states: [AR, KS, LA, MS, OK, TX]}
+  Southwest:             {code: 107, ncei_name: Southwest Region,          states: [AZ, CO, NM, UT]}
+  Northwest:             {code: 108, ncei_name: Northwest Region,          states: [ID, OR, WA]}
+  West:                  {code: 109, ncei_name: West Region,               states: [CA, NV]}
+
+conus:
+  code: 110
+  ncei_name: National (contiguous 48 States)
+  excluded: [AK, HI, DC, PR, VI, GU, AS, MP, UM]
+
+# Weights: area of each 1x1 cell inside the region polygon (fractional overlap), computed on the
+# sphere (cylindrical equal-area coordinates lon, sin(lat)). Regional means are area-weighted means
+# over cells with data; regional averaging happens before any category threshold.
+weights:
+  method: fractional_polygon_overlap
+  earth_radius_m: 6371000.0

@@ -235,30 +235,115 @@ def masked_mean(da, mask=None, lonlat=None):
     return mean, info
 
 
-def us_region_masks(lat, lon, regions, shapefile=None):
-    """Boolean (region, lat, lon) masks: a cell belongs to a region when its centre lies in one of
-    the region's states. Adds "CONUS", the union of all regions."""
-    from shapely import contains_xy
-    from shapely.ops import unary_union
+def natural_earth_states(shapefile=None):
+    """{postal: shapely geometry} of the U.S. states in Natural Earth 10m admin-1 (lakes removed),
+    and the shapefile path."""
     import cartopy.io.shapereader as shpreader
 
     shapefile = shapefile or shpreader.natural_earth(resolution="10m", category="cultural",
                                                      name="admin_1_states_provinces_lakes")
     states = {r.attributes["postal"]: r.geometry for r in shpreader.Reader(shapefile).records()
               if r.attributes.get("adm0_a3") == "USA"}
-    lon2d, lat2d = np.meshgrid(np.where(lon > 180, lon - 360, lon), lat)
-    masks, names = [], []
-    for name, postals in regions.items():
-        missing = [p for p in postals if p not in states]
-        if missing:
-            raise ValueError(f"{name}: unknown states {missing}")
-        geom = unary_union([states[p] for p in postals])
-        masks.append(contains_xy(geom, lon2d, lat2d))
+    return states, str(shapefile)
+
+
+def check_region_membership(regions, conus):
+    """Problems (list of str) with the state lists of ``regions`` (regions.yaml us_regions)."""
+    problems = []
+    listed = [s for cfg in regions.values() for s in cfg["states"]]
+    dup = sorted({s for s in listed if listed.count(s) > 1})
+    if dup:
+        problems.append(f"states in more than one region: {dup}")
+    bad = sorted(set(listed) & set(conus["excluded"]))
+    if bad:
+        problems.append(f"excluded states listed: {bad}")
+    if len(set(listed)) != 48:
+        problems.append(f"{len(set(listed))} distinct states, expected the 48 contiguous states")
+    return problems
+
+
+def _equal_area(geom):
+    """Geometry in cylindrical equal-area coordinates (lon in radians, sin(lat)): planar area there
+    times R^2 is the area on the sphere."""
+    import shapely
+
+    return shapely.transform(geom, lambda c: np.column_stack([np.deg2rad(c[:, 0]), np.sin(np.deg2rad(c[:, 1]))]))
+
+
+def overlap_area(geom, lat, lon, radius=6371000.0):
+    """Area (m2) of each 1x1 cell (centres ``lat``, ``lon`` in 0-360) inside ``geom`` (lon/lat
+    degrees, -180..180), and the cell areas, on a sphere of ``radius``."""
+    import shapely
+
+    lat = np.asarray(lat, float)
+    lon = np.asarray(lon, float)
+    dlat, dlon = abs(lat[1] - lat[0]), abs(lon[1] - lon[0])
+    lone = np.where(lon > 180.0, lon - 360.0, lon)
+    s0, s1 = np.sin(np.deg2rad(lat - dlat / 2)), np.sin(np.deg2rad(lat + dlat / 2))
+    cell = np.outer(s1 - s0, np.full(lon.size, np.deg2rad(dlon))) * radius**2
+    area = np.zeros((lat.size, lon.size))
+    x0, y0, x1, y1 = geom.bounds
+    jj = np.flatnonzero((lone + dlon / 2 > x0) & (lone - dlon / 2 < x1))
+    ii = np.flatnonzero((lat + dlat / 2 > y0) & (lat - dlat / 2 < y1))
+    if ii.size and jj.size:
+        ea = _equal_area(geom)
+        shapely.prepare(ea)
+        I, J = np.meshgrid(ii, jj, indexing="ij")
+        boxes = shapely.box(np.deg2rad(lone[J] - dlon / 2), s0[I], np.deg2rad(lone[J] + dlon / 2), s1[I])
+        area[I, J] = shapely.area(shapely.intersection(ea, boxes)) * radius**2
+    return area, cell
+
+
+def us_region_weights(lat, lon, regions, conus, shapefile=None, radius=6371000.0):
+    """Fractional-overlap weights of the U.S. climate regions and CONUS on a regular grid.
+
+    Returns a Dataset: ``weight`` (region, lat, lon), the area (m2) of each cell inside the region;
+    ``fraction`` = weight / cell area; ``cell_area``. CONUS is computed from the union of the 48
+    states directly. Raises if the state lists are inconsistent or name a state the shapefile lacks.
+    """
+    from shapely.ops import unary_union
+
+    problems = check_region_membership(regions, conus)
+    if problems:
+        raise ValueError("; ".join(problems))
+    states, path = natural_earth_states(shapefile)
+    missing = sorted({s for cfg in regions.values() for s in cfg["states"]} - set(states))
+    if missing:
+        raise ValueError(f"states not in {path}: {missing}")
+    names, weights, cell = [], [], None
+    for name, cfg in regions.items():
+        w, cell = overlap_area(unary_union([states[s] for s in cfg["states"]]), lat, lon, radius)
         names.append(name)
-    masks.append(np.any(masks, axis=0))
+        weights.append(w)
+    all48 = sorted({s for cfg in regions.values() for s in cfg["states"]})
+    w, cell = overlap_area(unary_union([states[s] for s in all48]), lat, lon, radius)
     names.append("CONUS")
-    return xr.DataArray(np.array(masks), coords={"region": names, "lat": lat, "lon": lon},
-                        dims=("region", "lat", "lon"))
+    weights.append(w)
+    weight = np.array(weights)
+    coords = {"region": names, "lat": np.asarray(lat), "lon": np.asarray(lon)}
+    ds = xr.Dataset({"weight": (("region", "lat", "lon"), weight, {"units": "m2", "long_name": "cell area inside the region"}),
+                     "fraction": (("region", "lat", "lon"), weight / cell[None], {"units": "1"}),
+                     "cell_area": (("lat", "lon"), cell, {"units": "m2"})}, coords=coords)
+    ds["code"] = ("region", [regions[n]["code"] for n in names[:-1]] + [conus["code"]])
+    ds.attrs.update(shapefile=path, earth_radius_m=radius, method="fractional polygon overlap on the sphere")
+    return ds
+
+
+def region_mean(da, weight):
+    """Area-weighted mean of ``da`` over ``weight`` (lat, lon; m2), using only cells with data.
+
+    Returns (mean, info): info has the number of cells with weight, how many of them are missing
+    (NaN at any time), and the fraction of the region's weight with data everywhere.
+    """
+    w = weight.drop_vars([c for c in weight.coords if c not in ("lat", "lon")])
+    valid = da.notnull()
+    mean = (da.fillna(0.0) * w).sum(("lat", "lon")) / (w * valid).sum(("lat", "lon"))
+    other = [d for d in da.dims if d not in ("lat", "lon")]
+    ok = valid.all(other) if other else valid
+    inside = w > 0
+    info = {"n_cells": int(inside.sum()), "n_missing": int((inside & ~ok).sum()),
+            "weight_fraction_with_data": float((w * ok).sum() / w.sum())}
+    return mean, info
 
 
 def season_total(rate_mm_day, years, months, cal):
@@ -288,20 +373,28 @@ def column_integral(temp, thickness, max_level, depth):
     return (np.where(active, temp, 0.0) * dz).sum(axis=1), dz.sum(axis=1)
 
 
-def ic_ocean_state(path, lonlat, depths):
-    """Box-mean upper-ocean heat content (J m-2) and mean temperature (degC) of an MPAS-O restart.
+def _in_box(lat, lon, lonlat):
+    lon0, lon1, lat0, lat1 = lonlat
+    inlon = (lon >= lon0) & (lon <= lon1) if lon0 <= lon1 else (lon >= lon0) | (lon <= lon1)
+    return (lat >= lat0) & (lat <= lat1) & inlon
 
-    Heat content is rho0 * cp * integral of T (degC) dz, with the restart's own config_density0 and
-    config_specific_heat_sea_water; cells are weighted by areaCell. Returns (dict, QC record).
+
+def ic_ocean_states(path, boxes, depths):
+    """Box-mean upper-ocean heat content (J m-2) and mean temperature (degC) of an MPAS-O restart,
+    for each box in ``boxes`` ({name: [lon0, lon1, lat0, lat1]}). The file is read once.
+
+    Heat content is rho0 * cp * integral of T (degC) dz from the surface, with the restart's own
+    config_density0 and config_specific_heat_sea_water; cells are weighted by areaCell. Columns
+    shallower than a depth are left out of that depth's mean (counted in the QC record).
+    Returns ({box: {quantity: value}}, QC record).
     """
     import netCDF4
 
-    lon0, lon1, lat0, lat1 = lonlat
     with netCDF4.Dataset(path) as ds:
         lat = np.rad2deg(ds["latCell"][:].data)
         lon = np.rad2deg(ds["lonCell"][:].data) % 360.0
-        inbox = (lat >= lat0) & (lat <= lat1) & ((lon >= lon0) & (lon <= lon1) if lon0 <= lon1 else ((lon >= lon0) | (lon <= lon1)))
-        idx = np.flatnonzero(inbox)
+        member = {name: _in_box(lat, lon, box) for name, box in boxes.items()}
+        idx = np.flatnonzero(np.any(list(member.values()), axis=0))
         area = ds["areaCell"][idx].data
         maxlev = ds["maxLevelCell"][idx].data
         thick = ds["layerThickness"][0, idx, :].data
@@ -311,17 +404,31 @@ def ic_ocean_state(path, lonlat, depths):
         cp = float(ds.getncattr("config_specific_heat_sea_water"))
     if units not in ("C", "degC", "deg_C"):
         raise ValueError(f"{path}: temperature units {units!r}")
-    out, shallow = {}, {}
-    for depth in depths:
-        tint, dz = column_integral(temp, thick, maxlev, depth)
-        deep = dz >= depth - 1e-6
-        shallow[depth] = int((~deep).sum())
-        w = area * deep
-        out[f"ohc_0_{int(depth)}m"] = float(rho0 * cp * (tint * w).sum() / w.sum())
-        out[f"tmean_0_{int(depth)}m"] = float((tint / np.where(dz > 0, dz, 1.0) * w).sum() / w.sum())
+    integrals = {depth: column_integral(temp, thick, maxlev, depth) for depth in depths}
+    out, shallow, ncells = {}, {}, {}
+    for name in boxes:
+        sel = member[name][idx]
+        ncells[name] = int(sel.sum())
+        res = {}
+        for depth, (tint, dz) in integrals.items():
+            deep = sel & (dz >= depth - 1e-6)
+            shallow[(name, depth)] = int((sel & ~deep).sum())
+            w = area * deep
+            res[f"ohc_0_{int(depth)}m"] = float(rho0 * cp * (tint * w).sum() / w.sum())
+            res[f"tmean_0_{int(depth)}m"] = float((tint / np.where(dz > 0, dz, 1.0) * w).sum() / w.sum())
+        out[name] = res
     qc = {"kind": "ic", "field": "ocean_state", "path": str(path),
           "mtime": time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(path))),
-          "units_in": units, "units_out": "J/m2, degC", "n_cells": int(idx.size),
-          "shallow_cells": ";".join(f"{int(d)}m:{n}" for d, n in shallow.items()),
+          "units_in": units, "units_out": "J/m2, degC",
+          "n_cells": ";".join(f"{n}:{c}" for n, c in ncells.items()),
+          "shallow_cells": ";".join(f"{n}@{int(d)}m:{c}" for (n, d), c in shallow.items()),
           "rho0": rho0, "cp": cp, "conversion": "rho0*cp*sum(T*dz), area-weighted"}
     return out, qc
+
+
+def ic_ocean_state(path, lonlat, depths):
+    """``ic_ocean_states`` for one box: (dict of quantities, QC record with that box's counts)."""
+    out, qc = ic_ocean_states(path, {"box": lonlat}, depths)
+    qc["n_cells"] = int(qc["n_cells"].split(":")[1])
+    qc["shallow_cells"] = ";".join(x.replace("box@", "") for x in qc["shallow_cells"].split(";"))
+    return out["box"], qc
