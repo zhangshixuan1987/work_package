@@ -1,0 +1,50 @@
+# ENSO preconditioning study: experiments and the relative layout of their files.
+# Data roots are not stored here; scripts take them as required arguments
+# (--hindcast-root, --ic-root, --obs-root).
+#
+# Strategy names follow the study. "Reanalysis" is the BruteForce hindcast set (CFSR ocean analysis
+# in the spin-up restart), not ensemble_init/Reanalysis/ (on hold, no hindcasts). Confirmed 2026-12-08.
+
+model_prefix: WCYCL20TR_ne30pg2_r05_IcoswISC30E3r5
+
+strategies:
+  FOSIR:
+    case_tag: JRA55_FOSIRL          # case prefix: <model_prefix>_<case_tag>
+    ic_set: JRA55-FOSIRL            # folder under --ic-root
+    esp_lab_cache_tag: JRA55_FOSIRL # folder under s2d_diag (optional cross-check)
+    init_months: [5, 11]
+    years: [1980, 2018]
+    members: 10
+    nlead: 24
+  Reanalysis:
+    case_tag: BruteForce
+    ic_set: BruteForce
+    esp_lab_cache_tag: Reanalysis
+    init_months: [5, 11]            # Feb/Aug starts exist (16 years) but are outside the study
+    years: [1980, 2018]
+    members: 10
+    nlead: 24
+
+# Relative to --hindcast-root. {case}: <model_prefix>_<case_tag>; {yyyymm}: start year and month.
+hindcast_layout: "{case}_{yyyymm}0100/EN{member:02d}/post/{realm}/180x360_aave/ts/monthly/2yr/{var}_{yyyymm}_*.nc"
+
+# Relative to --ic-root. The ocean state is one file per start, shared by all members
+# (members differ only in the perturbed atmosphere).
+ic_layout:
+  ocean: "{ic_set}/{date}-00000/20251024_s2d_spinup.mpaso.rst.{date}_00000.nc"
+
+# Relative to --obs-root (the unified reference archive). One file per year, 1x1 grid.
+observations:
+  SST:
+    product: HadISST1.1
+    layout: "HadSST/1x1/monthly/TS.monthly.{year}.nc"
+    var: TS
+    units: K
+  PRECT:
+    product: GPCP_v2.3
+    layout: "GPCPv2.3/1x1/monthly/PRECT.monthly.{year}.nc"
+    var: PRECT
+    units: mm/day
+
+# Optional cross-check against ESP-Lab's raw Nino index caches (relative to --index-cache-root).
+esp_lab_nino34_cache: "{tag}/sst_index/timeseries/{tag}_init{init_month:02d}_TS_y1980-2018_N10_M24_Nino3.4SST_mon.nc"

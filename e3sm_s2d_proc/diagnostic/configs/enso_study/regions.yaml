@@ -1,0 +1,20 @@
+# Regions. Boxes are [lon0, lon1, lat0, lat1] in 0-360 longitudes.
+
+boxes:
+  Nino3.4: [190.0, 240.0, -5.0, 5.0]
+  # Equatorial Pacific heat-content box (XRO recharge h in util/xro_case.py)
+  EqPac_h: [120.0, 280.0, -5.0, 5.0]
+
+# U.S. regions as groups of states (1x1 cells whose centre lies in a state).
+# PROVISIONAL: the NOAA/NCEI nine U.S. climate regions, used for the pilot until the study's
+# region definition is decided. CONUS is the union of all of them (48 states; DC not included).
+us_regions:
+  Northwest: [WA, OR, ID]
+  West: [CA, NV]
+  Southwest: [UT, CO, AZ, NM]
+  NorthernRockiesPlains: [MT, ND, SD, WY, NE]
+  UpperMidwest: [MN, WI, MI, IA]
+  South: [KS, OK, TX, AR, LA, MS]
+  OhioValley: [IL, IN, OH, KY, TN, MO, WV]
+  Southeast: [AL, GA, FL, SC, NC, VA]
+  Northeast: [ME, NH, VT, MA, RI, CT, NY, NJ, PA, DE, MD]

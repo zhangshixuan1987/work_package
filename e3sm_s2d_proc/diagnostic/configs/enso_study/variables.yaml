@@ -1,0 +1,61 @@
+# Model variables: file name, realm, expected file units, and the conversion to study units:
+# value_out = sign * (value_in * scale + offset).
+#
+# Time axis: EAM/ELM files carry time_bnds (month = lower bound). MPAS-O files have no bounds and
+# irregular stamps (record 2 of a May start is stamped May 31); their month comes from
+# xtime_startMonthly.
+
+TS:
+  realm: atm
+  file_var: TS
+  units_in: K
+  units_out: degC
+  scale: 1.0
+  offset: -273.15
+  sign: 1
+PRECT:
+  realm: atm
+  file_var: PRECT
+  units_in: m/s
+  units_out: mm/day
+  scale: 86400000.0
+  offset: 0.0
+  sign: 1
+LANDFRAC:
+  realm: atm
+  file_var: LANDFRAC
+  units_in: "1"
+  units_out: fraction
+  scale: 1.0
+  offset: 0.0
+  sign: 1
+# EAM TAUX/TAUY are the surface stress on the atmosphere: about +0.045 N m-2 over the equatorial
+# Pacific where ERA5 and CMOR tauu (stress on the surface) are about -0.045. sign = -1 gives the
+# stress on the ocean, the ERA5/CMOR convention.
+TAUX:
+  realm: atm
+  file_var: TAUX
+  units_in: N/m2
+  units_out: N/m2
+  scale: 1.0
+  offset: 0.0
+  sign: -1
+TAUY:
+  realm: atm
+  file_var: TAUY
+  units_in: N/m2
+  units_out: N/m2
+  scale: 1.0
+  offset: 0.0
+  sign: -1
+# Extensive: J per native MPAS cell, remapped with traave. Divided by the native cell area
+# (rtenso_case.mpas_cell_area) to give J m-2.
+OHC700:
+  realm: ocn
+  file_var: timeMonthly_avg_oceanHeatContentSfcTo700m
+  units_in: J
+  units_out: J/m2
+  scale: 1.0
+  offset: 0.0
+  sign: 1
+  per_native_cell: true

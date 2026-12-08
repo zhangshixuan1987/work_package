@@ -1,0 +1,47 @@
+# ENSO preconditioning and U.S. seasonal precipitation study
+
+Study layer on top of the existing diagnostics. Scope: the FOSIR (`JRA55_FOSIRL`) and Reanalysis
+(`BruteForce`) hindcasts, May and November starts 1980-2018, 10 members, 24 months; the v3 large
+ensemble for free-running ENSO. No 4DEnVar sets.
+
+| Piece | Path |
+| --- | --- |
+| Configuration (experiments, variables, regions, pilot) | `../../configs/enso_study/` |
+| Library (readers, lead/valid-month bookkeeping, area means, U.S. region masks, IC heat content) | `../../util/enso_study.py` |
+| Pilot driver | `run_pilot.py` |
+| Unit tests (synthetic data) | `../../tests/enso_study/` |
+
+Data roots are arguments, never stored in code or configuration:
+
+```bash
+conda activate e3sm_analysis   # /global/common/software/e3sm/zhan391/e3sm_analysis
+cd diagnostic
+python -m pytest tests/enso_study -q -p no:cacheprovider
+python scripts/enso_study/run_pilot.py \
+    --hindcast-root /global/cfs/cdirs/e3sm/S2S2D/post_process \
+    --ic-root /global/cfs/cdirs/e3sm/zhan391/v3.LR.S2D.ENSINT \
+    --obs-root /global/cfs/cdirs/e3sm/zhan391/data \
+    --index-cache-root /global/cfs/cdirs/e3sm/S2S2D/s2d_diag \
+    --output-dir /pscratch/sd/z/zhan391/run_logs/enso_study_pilot
+```
+
+## Conventions
+
+- `lead` 0 is the start month; ESP-Lab caches count leads from 1. Arrays carry `valid_year` and
+  `valid_month`, and model (noleap) and observations are matched by (year, month).
+- Record months come from `time_bnds` (EAM/ELM) or `xtime_startMonthly` (MPAS-O, whose time stamps
+  are irregular), and the month sequence is checked against the start date.
+- File units are checked against `variables.yaml`. EAM `TAUX`/`TAUY` are the stress on the
+  atmosphere; `sign: -1` converts them to the ERA5/CMOR convention.
+- Products are raw values. Anomalies and drift correction come later and will be cross-validated;
+  the existing `s2d_diag` anomaly and drift products are fitted on the years they verify.
+- The ocean initial state is one restart per start, shared by its members, so IC predictors are per
+  start. Lead 0 (the first forecast-month mean) is not the initial state.
+- U.S. regions are provisional: the NOAA/NCEI nine climate regions built from state polygons
+  (Natural Earth 10m), CONUS = their union.
+
+## Pilot (1997, May and Nov, both strategies, EN00-EN01)
+
+Outputs: `nino34_raw.nc`, `first_winter_precip.nc`, `initial_ocean_state.nc`, `qc_sources.csv`,
+`qc_checks.csv`, `qc_summary.md`. The Nino3.4 series are cross-checked against ESP-Lab's raw caches by
+valid month.
