@@ -114,3 +114,63 @@ def test_terciles_and_categories():
     lo, hi = cv.terciles(np.arange(1.0, 10.0))
     assert (lo, hi) == pytest.approx((np.quantile(np.arange(1.0, 10.0), 1 / 3), np.quantile(np.arange(1.0, 10.0), 2 / 3)))
     assert cv.category(np.array([0.0, 5.0, 9.5, np.nan]), (lo, hi)).tolist()[:3] == [-1, 0, 1]
+
+
+def _synthetic(primary, seed=1):
+    rng = np.random.default_rng(seed)
+    years = sorted(primary.init_year.unique())
+    coords = {"strategy": ["FOSIR", "Reanalysis"], "init_month": [5, 11], "init_year": years,
+              "member": range(10), "region": ["A", "B"]}
+    model = xr.DataArray(rng.normal(size=(2, 2, len(years), 10, 2)), dims=list(coords), coords=coords)
+    obs = xr.DataArray(rng.normal(size=(2, len(years), 2)), dims=("init_month", "init_year", "region"),
+                       coords={k: coords[k] for k in ("init_month", "init_year", "region")})
+    return model, obs
+
+
+def test_cv_anomalies_no_leakage(primary):
+    model, obs = _synthetic(primary)
+    ma, oa, ntr = cv.cv_anomalies(model, obs, primary)
+    # a huge value in 1999 changes neither fold 1998 nor fold 2000 (excluded) nor 2001 (May: purged)
+    m2, o2 = model.copy(), obs.copy()
+    m2.loc[dict(init_year=1999)] += 1e6
+    o2.loc[dict(init_year=1999)] += 1e6
+    mb, ob, _ = cv.cv_anomalies(m2, o2, primary)
+    for fy in (1998, 2000):
+        xr.testing.assert_allclose(ma.sel(init_year=fy), mb.sel(init_year=fy))
+        xr.testing.assert_allclose(oa.sel(init_year=fy), ob.sel(init_year=fy))
+    # fold 2001 purges 1999-11 (target to 2001-10 overlaps the held-out 2001-05 start) but trains on 1999-05
+    m3 = model.copy()
+    m3.loc[dict(init_year=1999, init_month=11)] += 1e6
+    mc, _, _ = cv.cv_anomalies(m3, obs, primary)
+    xr.testing.assert_allclose(mc.sel(init_year=2001), ma.sel(init_year=2001))
+    # but it does enter an ordinary fold's training climatology
+    assert float(abs(mb.sel(init_year=1990) - ma.sel(init_year=1990)).max()) > 1e4
+    assert int(ntr.min()) >= 35
+    # observed anomalies are the same for both strategies (identical folds)
+    xr.testing.assert_equal(oa.sel(strategy="FOSIR", drop=True), oa.sel(strategy="Reanalysis", drop=True))
+
+
+def test_tercile_probabilities(primary):
+    model, obs = _synthetic(primary)
+    prob, ocat, bounds = cv.cv_tercile_probabilities(model, obs, primary)
+    np.testing.assert_allclose(prob.sum("category"), 1.0)
+    assert set(np.unique(ocat.values)) <= {-1.0, 0.0, 1.0}
+    assert bool((bounds.sel(bound="lower") <= bounds.sel(bound="upper")).all())
+    # thresholds of fold 1999 come from its training starts only
+    yrs = cv.training_years(primary, 1999, "FOSIR", 5)
+    lo, hi = cv.terciles(model.sel(strategy="FOSIR", init_month=5, region="A", init_year=yrs).values.ravel())
+    np.testing.assert_allclose(bounds.sel(source="model", strategy="FOSIR", init_month=5, region="A", init_year=1999), [lo, hi])
+
+
+def test_rps_values():
+    cat = [-1, 0, 1]
+    ocat = xr.DataArray([0.0, -1.0, 1.0], dims="case")
+    perfect = xr.DataArray([[0, 1, 0], [1, 0, 0], [0, 0, 1]], dims=("case", "category"), coords={"category": cat}).astype(float)
+    np.testing.assert_allclose(cv.rps(perfect, ocat), 0.0)
+    np.testing.assert_allclose(cv.climatology_rps(ocat), [2 / 9, 5 / 9, 5 / 9])
+
+
+def test_acc():
+    f = xr.DataArray([1.0, -2.0, 0.5], dims="init_year")
+    assert float(cv.acc(f, f)) == pytest.approx(1.0)
+    assert float(cv.acc(f, -f)) == pytest.approx(-1.0)

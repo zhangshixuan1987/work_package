@@ -14,8 +14,9 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | CV membership tables | `make_cv_folds.py` |
 | Observation coverage/metadata audit | `audit_observations.py` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
+| Cross-validated anomalies, tercile probabilities, skill | `cv_skill.py` |
 | Single-year pilot driver | `run_pilot.py` |
-| Diagnostics and figures notebook | `../../jupyter/enso_study/01_pilot_diagnostics.ipynb` |
+| Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill) |
 | Unit tests (synthetic data) | `../../tests/enso_study/` |
 
 Data roots are arguments, never stored in code or configuration:

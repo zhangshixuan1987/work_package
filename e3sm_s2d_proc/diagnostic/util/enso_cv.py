@@ -149,3 +149,101 @@ def category(value, bounds):
     """-1 below, 0 inside, +1 above the tercile bounds (ties at a bound go to the middle)."""
     lo, hi = bounds
     return np.where(np.isnan(value), np.nan, np.where(value < lo, -1, np.where(value > hi, 1, 0)))
+
+
+# -----------------------------------------------------------------------------
+# Cross-validated anomalies, categories and scores
+# -----------------------------------------------------------------------------
+def obs_by_start(obs, init_months, years, leads):
+    """Observed values at every start's valid months: (init_month, init_year, lead, ...)."""
+    return xr.concat([xr.concat([obs_at_valid(obs, y, m, leads) for y in years], "init_year")
+                      .assign_coords(init_year=list(years)) for m in init_months], "init_month"
+                     ).assign_coords(init_month=list(init_months))
+
+
+def cv_anomalies(model, obs, table):
+    """Cross-validated anomalies of the evaluated starts.
+
+    ``model``: (strategy, init_month, init_year, member, ...); ``obs``: (init_month, init_year, ...),
+    the observations at each start's valid times. In fold y, for every strategy and start month,
+    the model climatology is the mean over the fold's training starts of their ensemble means and
+    the observed climatology the mean of the observations of the same starts; both are removed
+    from the year-y start. Returns (model_anom, obs_anom with a strategy dimension, n_train).
+    """
+    ma, oa = xr.full_like(model, np.nan), xr.full_like(model.isel(member=0, drop=True), np.nan)
+    ntr = xr.DataArray(np.zeros((model.sizes["strategy"], model.sizes["init_month"], model.sizes["init_year"]), int),
+                       dims=("strategy", "init_month", "init_year"),
+                       coords={k: model[k] for k in ("strategy", "init_month", "init_year")})
+    for fy in model["init_year"].values:
+        for s in model["strategy"].values:
+            for m in model["init_month"].values:
+                yrs = training_years(table, int(fy), str(s), int(m))
+                x = model.sel(strategy=s, init_month=m)
+                o = obs.sel(init_month=m)
+                ma.loc[dict(strategy=s, init_month=m, init_year=fy)] = x.sel(init_year=fy) - model_climatology(x, yrs)
+                oa.loc[dict(strategy=s, init_month=m, init_year=fy)] = o.sel(init_year=fy) - o.sel(init_year=yrs).mean("init_year")
+                ntr.loc[dict(strategy=s, init_month=m, init_year=fy)] = len(yrs)
+    return ma, oa, ntr
+
+
+def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method="linear"):
+    """Tercile probabilities of the evaluated starts and the observed categories.
+
+    For fold y, strategy s and start month m (and each remaining coordinate, e.g. region): model
+    thresholds from all members of the training starts pooled, observed thresholds from the
+    observations of the training starts (one per start). Model probabilities are the fractions of
+    members in each category (-1, 0, +1). Returns (prob (..., category), obs_category, bounds).
+    """
+    other = [d for d in model.dims if d not in ("strategy", "init_month", "init_year", "member")]
+    cats = [-1, 0, 1]
+    prob = xr.full_like(model.isel(member=0, drop=True), np.nan).expand_dims(category=cats, axis=-1).copy()
+    ocat = xr.full_like(model.isel(member=0, drop=True), np.nan)
+    bounds = xr.full_like(model.isel(member=0, drop=True), np.nan).expand_dims(
+        source=["model", "obs"], bound=["lower", "upper"]).copy()
+    stacked = model.stack(pt=other) if other else model.expand_dims(pt=[0])
+    ostacked = obs.stack(pt=other) if other else obs.expand_dims(pt=[0])
+    for fy in model["init_year"].values:
+        for s in model["strategy"].values:
+            for m in model["init_month"].values:
+                yrs = training_years(table, int(fy), str(s), int(m))
+                x = stacked.sel(strategy=s, init_month=m)
+                o = ostacked.sel(init_month=m)
+                for p in range(x.sizes["pt"]):
+                    bm = terciles(x.isel(pt=p).sel(init_year=yrs).values.ravel(), quantiles, method)
+                    bo = terciles(o.isel(pt=p).sel(init_year=yrs).values, quantiles, method)
+                    c = category(x.isel(pt=p).sel(init_year=fy).values, bm)
+                    pr = [float(np.mean(c == k)) for k in cats]
+                    oc = float(category(np.asarray(o.isel(pt=p).sel(init_year=fy).values, float), bo))
+                    idx = dict(strategy=s, init_month=m, init_year=fy)
+                    idx.update({d: x.isel(pt=p)[d].item() for d in other})
+                    prob.loc[idx] = pr
+                    ocat.loc[idx] = oc
+                    bounds.loc[dict(idx, source="model")] = list(bm)
+                    bounds.loc[dict(idx, source="obs")] = list(bo)
+    return prob, ocat, bounds
+
+
+def rps(prob, obs_category):
+    """Ranked probability score of tercile forecasts (prob along ``category`` = -1, 0, +1)."""
+    cf = prob.cumsum("category")
+    co = xr.concat([(obs_category <= k).astype(float).where(obs_category.notnull()) for k in (-1, 0, 1)], "category")
+    co = co.assign_coords(category=prob["category"])
+    return ((cf - co) ** 2).sum("category", min_count=1).where(obs_category.notnull())
+
+
+def climatology_rps(obs_category):
+    clim = xr.DataArray([1 / 3, 1 / 3, 1 / 3], dims="category", coords={"category": [-1, 0, 1]})
+    return rps(clim.broadcast_like(obs_category).transpose(*obs_category.dims, "category"), obs_category)
+
+
+def acc(f, o, dim="init_year"):
+    """Anomaly correlation over ``dim`` (anomalies are not re-centred: they are CV anomalies)."""
+    return (f * o).sum(dim) / np.sqrt((f**2).sum(dim) * (o**2).sum(dim))
+
+
+def bootstrap_years(score, years, n=2000, seed=0):
+    """Resample ``years`` with replacement; ``score(sample_years)`` returns a scalar or array.
+    Returns an array (n, ...) of resampled scores."""
+    rng = np.random.default_rng(seed)
+    years = np.asarray(years)
+    return np.array([score(years[rng.integers(0, len(years), len(years))]) for _ in range(n)])

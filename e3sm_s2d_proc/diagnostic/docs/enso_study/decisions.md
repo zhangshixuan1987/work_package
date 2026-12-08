@@ -197,6 +197,32 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Model**: EAM `TAUX/TAUY` is the stress on the atmosphere (+0.045 N/m² over the equatorial
   Pacific), so it is multiplied by **−1** to compare with ERA5. The values are already in N/m².
 
+## Skill (implemented 2026-12-08, `scripts/enso_study/cv_skill.py`)
+
+- Reads the saved membership tables, never rebuilds folds, and records their sha256 in every
+  output file. It runs for both schemes, primary and LOYO.
+- **CV anomalies** as in §3 (`enso_cv.cv_anomalies`). Because the folds are identical across
+  strategies, the observed anomalies are the same for both strategies.
+- **Tercile probabilities** (`enso_cv.cv_tercile_probabilities`):
+  - Model: per fold, strategy, start month and region, the thresholds come from all members of
+    the training starts pooled. The probability is the fraction of the 10 members in each
+    category.
+  - Observations: the thresholds come from the observed DJF totals of the training starts.
+- **Scores**:
+  - Niño-3.4, per lead: ACC of the ensemble-mean CV anomaly against the observed CV anomaly; RMSE;
+    ensemble spread (RMS over years of the member standard deviation, ddof = 1). The CV anomalies
+    are not re-centred.
+  - DJF regional precipitation: ACC of the ensemble mean; RPSS = 1 − ΣRPS / ΣRPS_clim, where the
+    reference forecast is (1/3, 1/3, 1/3), summed over years.
+- **Uncertainty**: 2000 resamples of the evaluated years, with the same draws for both strategies.
+  It gives 5–95% intervals for each score and for FOSIR − Reanalysis. Adjacent years are
+  correlated, so the intervals are optimistic. There are many region × month comparisons, so
+  about 10% of the intervals should exclude zero by chance alone.
+- **Check**: an independent recomputation from the raw files and the membership CSV (Reanalysis,
+  Nov 1997, lead 6) matches the driver to 1e-15.
+- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/cv_skill`. The folds and the
+  observation audit are archived beside them in `cv/` and `obs_audit/`.
+
 ## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
