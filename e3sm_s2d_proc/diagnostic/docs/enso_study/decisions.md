@@ -223,6 +223,28 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/cv_skill`. The folds and the
   observation audit are archived beside them in `cv/` and `obs_audit/`.
 
+## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/enso_study/ic_preconditioning.py`)
+
+- **What differs between the strategies**: only the ocean and sea-ice restarts.
+  - The atmosphere `eam.i` files (all 130 variables), land, river and coupler restarts are
+    bit-identical in their data. Checked for the 1985-05, 1997-11 and 2015-05 starts; only the NCO
+    history attributes differ.
+  - So every FOSIR − Reanalysis difference is caused by the ocean/sea-ice initial state.
+- **Reference**: EN4.2.2 OHC700 of the month before the start, converted to a 0–700 m mean
+  temperature with the model ρ₀c_p (1026 × 3996). The constants add an uncertainty of about 0.1 °C.
+- **Measures**:
+  - The initial bias against EN4.
+  - The fidelity of interannual IC anomalies (descriptive anomalies, 1981–2010 baseline).
+  - The raw drift: ensemble-mean Niño-3.4 minus observed, by lead.
+  - The across-start correlation of the FOSIR − Reanalysis drift with the IC difference, and of
+    each strategy's drift with its own IC bias.
+  - Preconditioning: the correlation of the IC anomaly with the observed and model Niño-3.4 CV
+    anomalies.
+  - Intervals come from 1000 resamples of the start years.
+- These are diagnostics and are not used to correct forecasts.
+- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/ic_preconditioning`. The notebook
+  is `jupyter/enso_study/03_ic_preconditioning.ipynb`.
+
 ## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
