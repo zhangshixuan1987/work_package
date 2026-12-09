@@ -270,6 +270,31 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/{stress,stress_analysis}`. The
   notebook is `jupyter/enso_study/04_wind_stress.ipynb`.
 
+## Free-running large ensemble comparison (2026-12-08, `extract_le.py`, `le_comparison.py`)
+
+- **Data**: 25 members, CMOR `cmip_ts` monthly, 1980–2019. Members are identified by folder, since
+  the file names and attributes carry wrong defaults.
+  - `ts` K → °C, Niño-3.4 over ocean cells.
+  - `tauu` in Pa: CMOR "surface downward eastward stress", the ERA5 convention, so no sign flip.
+    Niño-4 and EqPac_W box means.
+  - `pr` kg m⁻² s⁻¹ × 86400 → mm/day, then DJF regional totals with the noleap calendar and the
+    archive's fractional region weights.
+  - The ocean mask is the same as in the stress analysis. 50 checks, 0 failed.
+- **Method** (decision 4):
+  - Statistics are computed member by member, and the observed value is placed in the member
+    distribution. Members are never paired with years.
+  - Anomalies are taken from each series' own 1981–2010 monthly climatology. Monthly statistics
+    cover 1981–2018, DJF winters 1981/82–2017/18. No detrending.
+  - El Niño / La Niña winter: DJF Niño-3.4 anomaly ≥ +0.5 / ≤ −0.5 °C.
+  - Coupling: the regression of the Niño-4 stress anomaly on the Niño-3.4 anomaly over all months.
+  - Teleconnection: the regression and correlation of DJF regional precipitation on DJF Niño-3.4.
+    The hindcast teleconnection uses the CV anomalies of each member (first winter), pooled over
+    starts and members, per strategy and start month.
+- **Caveat**: the observed Northwest (ID, OR, WA) GPCP DJF signal for 1981–2017 is about zero.
+  This was not cross-checked with a second precipitation product.
+- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/{le,le_comparison}`. The notebook
+  is `jupyter/enso_study/05_large_ensemble.ipynb`.
+
 ## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.

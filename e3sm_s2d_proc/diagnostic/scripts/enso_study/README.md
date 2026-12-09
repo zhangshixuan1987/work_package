@@ -18,8 +18,10 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Initial ocean state vs drift/skill (EN4 reference) | `ic_preconditioning.py` |
 | Hindcast TAUX/TAUY and ERA5 extraction | `extract_stress.py` |
 | Wind stress drift, Bjerknes coupling, skill | `stress_analysis.py` |
+| Free-running LE indices (Nino3.4, stress, DJF regional precip) | `extract_le.py` |
+| LE vs observations vs hindcasts (ENSO statistics, coupling, teleconnections) | `le_comparison.py` |
 | Single-year pilot driver | `run_pilot.py` |
-| Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress) |
+| Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
 | Unit tests (synthetic data) | `../../tests/enso_study/` |
 
 Data roots are arguments, never stored in code or configuration:
