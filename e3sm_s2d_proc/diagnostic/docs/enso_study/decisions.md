@@ -9,6 +9,11 @@ The configuration lives in `configs/enso_study/`, the library code in `util/enso
 `util/enso_cv.py`, and the drivers in `scripts/enso_study/`. Data roots are always command-line
 arguments.
 
+Output root (investigator, 2026-12-08): `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study`,
+web-readable. It holds one folder per driver, `figures/<step>/` and the executed notebooks in
+`notebooks/<step>/`. The outputs were first written to `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study`
+and copied here unchanged (`diff -r` identical).
+
 | # | Decision | Approved | Config | Status |
 |---|---|---|---|---|
 | 1 | NOAA nine climate regions + CONUS, fractional-overlap area weights | 2026-12-08 | `regions.yaml` | implemented; state membership confirmed by the investigator 2026-12-08 |
@@ -220,7 +225,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
   about 10% of the intervals should exclude zero by chance alone.
 - **Check**: an independent recomputation from the raw files and the membership CSV (Reanalysis,
   Nov 1997, lead 6) matches the driver to 1e-15.
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/cv_skill`. The folds and the
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/cv_skill`. The folds and the
   observation audit are archived beside them in `cv/` and `obs_audit/`.
 
 ## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/enso_study/ic_preconditioning.py`)
@@ -242,7 +247,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
     anomalies.
   - Intervals come from 1000 resamples of the start years.
 - These are diagnostics and are not used to correct forecasts.
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/ic_preconditioning`. The notebook
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/ic_preconditioning`. The notebook
   is `jupyter/enso_study/03_ic_preconditioning.ipynb`.
 
 ## Hindcast wind stress vs ERA5 (2026-12-08, `extract_stress.py`, `stress_analysis.py`)
@@ -267,7 +272,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
   - Bjerknes coupling: the slope of the Niño-4 TAUX CV anomaly on the Niño-3.4 CV anomaly. Model
     members are pooled; the observed slope is ERA5 against HadISST;
   - ACC of Niño-4 TAUX.
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/{stress,stress_analysis}`. The
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/{stress,stress_analysis}`. The
   notebook is `jupyter/enso_study/04_wind_stress.ipynb`.
 
 ## Free-running large ensemble comparison (2026-12-08, `extract_le.py`, `le_comparison.py`)
@@ -292,7 +297,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
     starts and members, per strategy and start month.
 - **Caveat (resolved)**: the near-zero observed Northwest signal is confirmed by GPCP v3.3, CMAP
   and ERA5 (`obs_teleconnection_check.py`).
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/{le,le_comparison}`. The notebook
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/{le,le_comparison}`. The notebook
   is `jupyter/enso_study/05_large_ensemble.ipynb`.
 
 ## Observed teleconnection across products (2026-12-08, `obs_teleconnection_check.py`)
@@ -305,7 +310,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Result**: all four agree. The DJF series correlate 0.69–1.00 with GPCP v2.3. The Northwest
   response is weak in every product (r −0.13 to +0.16), at the 96th–100th percentile of the LE
   members. This replaces the earlier GPCP-only caveat.
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/obs_teleconnection`.
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/obs_teleconnection`.
 
 ## First-winter precipitation skill: ENSO forecast vs teleconnection (2026-12-08, `precip_error_decomposition.py`)
 
@@ -324,7 +329,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
   are legitimate cross-validated forecasts ("Niño-3.4 bridge").
 - **Why both scores**: the ACC of a one-predictor forecast depends only on the sign of β. The MSSS
   also penalises a response of the wrong size.
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/precip_decomposition`.
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/precip_decomposition`.
 
 ## Large-ensemble feedbacks: thermal damping and thermocline (2026-12-08, `le_feedbacks.py`)
 
@@ -363,7 +368,7 @@ observed one?
     SST-thermocline link. Together they outweigh the weak wind coupling.
   - Across members, stronger damping goes with *larger* amplitude (r = −0.50). Spread between members is
     therefore not evidence of cause; only the gap between the LE and the obs is.
-- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/le_feedbacks`; notebook
+- **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/le_feedbacks`; notebook
   `jupyter/enso_study/06_le_feedbacks.ipynb`.
 
 ## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
