@@ -9,7 +9,7 @@ anomalies, no drift correction, no skill.
         --ic-root /global/cfs/cdirs/e3sm/zhan391/v3.LR.S2D.ENSINT \\
         --obs-root /global/cfs/cdirs/e3sm/zhan391/data \\
         --index-cache-root /global/cfs/cdirs/e3sm/S2S2D/s2d_diag \\
-        --output-dir /global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/raw [--workers 16] [--years 1997 1998]
+        --output-dir /global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/raw [--workers 16] [--years 1997 1998]
 
 Outputs in --output-dir:
   nino34_raw.nc          nino34 (strategy, init_month, init_year, member, lead), valid_year/valid_month
