@@ -20,6 +20,8 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Wind stress drift, Bjerknes coupling, skill | `stress_analysis.py` |
 | Free-running LE indices (Nino3.4, stress, DJF regional precip) | `extract_le.py` |
 | LE vs observations vs hindcasts (ENSO statistics, coupling, teleconnections) | `le_comparison.py` |
+| Observed teleconnection across precipitation products | `obs_teleconnection_check.py` |
+| Precipitation skill split: ENSO forecast vs teleconnection | `precip_error_decomposition.py` |
 | Single-year pilot driver | `run_pilot.py` |
 | Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
 | Unit tests (synthetic data) | `../../tests/enso_study/` |

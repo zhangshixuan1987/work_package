@@ -290,10 +290,41 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
   - Teleconnection: the regression and correlation of DJF regional precipitation on DJF Niño-3.4.
     The hindcast teleconnection uses the CV anomalies of each member (first winter), pooled over
     starts and members, per strategy and start month.
-- **Caveat**: the observed Northwest (ID, OR, WA) GPCP DJF signal for 1981–2017 is about zero.
-  This was not cross-checked with a second precipitation product.
+- **Caveat (resolved)**: the near-zero observed Northwest signal is confirmed by GPCP v3.3, CMAP
+  and ERA5 (`obs_teleconnection_check.py`).
 - **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/{le,le_comparison}`. The notebook
   is `jupyter/enso_study/05_large_ensemble.ipynb`.
+
+## Observed teleconnection across products (2026-12-08, `obs_teleconnection_check.py`)
+
+- **Products**: GPCP v2.3, GPCP v3.3 (from 1983), CMAP (2.5°) and ERA5 precipitation. Each is
+  regionally averaged on its own grid with fractional-overlap weights.
+- **Method**: DJF totals use the days of each month. The regression on HadISST DJF Niño-3.4 is
+  computed over each product's own winters and over the common winters 1983/84–2017/18. CMAP and
+  GPCP share gauge data over land; ERA5 precipitation is a reanalysis forecast field.
+- **Result**: all four agree. The DJF series correlate 0.69–1.00 with GPCP v2.3. The Northwest
+  response is weak in every product (r −0.13 to +0.16), at the 96th–100th percentile of the LE
+  members. This replaces the earlier GPCP-only caveat.
+- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/obs_teleconnection`.
+
+## First-winter precipitation skill: ENSO forecast vs teleconnection (2026-12-08, `precip_error_decomposition.py`)
+
+- **Fitted responses**: for every fold, strategy, start month and region, two DJF responses to DJF
+  Niño-3.4 are fitted on the training starts only:
+  - β_m: model members pooled.
+  - β_o: GPCP v2.3 against HadISST.
+- **Forecasts scored** for the evaluated start, from CV anomalies, by ACC and MSSS:
+  - F1 = β_m N_o
+  - F2 = β_o N_f
+  - F3 = β_o N_o
+  - F4 = β_m N_f
+  - the actual ensemble-mean forecast
+  - Here N_f is the ensemble-mean forecast DJF Niño-3.4 anomaly and N_o the observed one.
+- **Which are forecasts**: F1 and F3 use the observed Niño-3.4 and are diagnostic only. F2 and F4
+  are legitimate cross-validated forecasts ("Niño-3.4 bridge").
+- **Why both scores**: the ACC of a one-predictor forecast depends only on the sign of β. The MSSS
+  also penalises a response of the wrong size.
+- **Outputs**: `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study/precip_decomposition`.
 
 ## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
 
