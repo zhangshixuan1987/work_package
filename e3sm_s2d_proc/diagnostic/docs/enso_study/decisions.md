@@ -13,6 +13,9 @@ Output root (investigator, 2026-12-08): `/global/cfs/cdirs/e3sm/www/zhan391/E3SM
 web-readable. It holds one folder per driver, `figures/<step>/` and the executed notebooks in
 `notebooks/<step>/`. The outputs were first written to `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study`
 and copied here unchanged (`diff -r` identical).
+The notebooks in `jupyter/enso_study/` set `OUT_ROOT` to this path in their Inputs cell, with no
+environment variables, and write their figures to `OUT_ROOT/figures/<step>/`. `masks/` is the
+`build_region_masks.py` output; its weights are identical to `raw/us_region_weights.nc`.
 
 | # | Decision | Approved | Config | Status |
 |---|---|---|---|---|
