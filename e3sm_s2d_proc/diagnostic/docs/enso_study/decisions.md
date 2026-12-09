@@ -15,7 +15,8 @@ Output root (investigator, 2026-12-08): `/global/cfs/cdirs/e3sm/www/zhan391/E3SM
 - `notebooks/<step>/`: executed notebooks.
 
 The outputs were first written to `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study` and copied here
-unchanged (`diff -r` identical). The notebooks in `jupyter/enso_study/` set `OUT_ROOT` in their
+unchanged (`diff -r` identical). The original was deleted on 2026-12-08 after a second
+`diff -r` showed every file identical; the only difference was `data/masks/`, which exists only here. The notebooks in `jupyter/enso_study/` set `OUT_ROOT` in their
 Inputs cell, with no environment variables. `data/masks/` is the `build_region_masks.py` output; its
 weights are identical to `data/raw/us_region_weights.nc`.
 
