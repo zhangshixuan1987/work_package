@@ -2,6 +2,8 @@
 
 boxes:
   Nino3.4: [190.0, 240.0, -5.0, 5.0]
+  # Western-central equatorial Pacific, where ENSO zonal wind-stress anomalies peak
+  Nino4: [160.0, 210.0, -5.0, 5.0]
   # Equatorial Pacific heat-content box (XRO recharge h in util/xro_case.py)
   EqPac_h: [120.0, 280.0, -5.0, 5.0]
   # West and east halves of EqPac_h, split at 155W (zonal tilt of the thermocline)

@@ -1,0 +1,12 @@
+# Hindcast surface wind stress vs ERA5 (decision 6). Raw values only.
+strategies: [FOSIR, Reanalysis]
+fields: [TAUX, TAUY]
+# Box means (regions.yaml boxes), ocean cells only.
+boxes: [Nino4, Nino3.4, EqPac_W, EqPac_E, EqPac_h]
+# Equatorial zonal profile of TAUX: cos(lat)-weighted mean over ocean cells in this latitude band,
+# at every 1-degree longitude of this range.
+profile_lat: [-5.0, 5.0]
+profile_lon: [120.0, 280.0]
+# Ocean cells: model LANDFRAC < this, from one hindcast file (fixed in time); the same mask is used
+# for the model and ERA5 (both on the 180x360 grid).
+land_fraction_max: 0.5
