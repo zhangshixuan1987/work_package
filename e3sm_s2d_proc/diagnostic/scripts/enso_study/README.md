@@ -25,14 +25,14 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | LE heat-flux damping and thermocline feedbacks vs observations | `le_feedbacks.py` |
 | Single-year pilot driver | `run_pilot.py` |
 | Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
-| Unit tests (synthetic data) | `../../tests/enso_study/` |
+| Unit tests (synthetic data) | `../../tests/` |
 
 Data roots are arguments, never stored in code or configuration:
 
 ```bash
 conda activate e3sm_analysis   # /global/common/software/e3sm/zhan391/e3sm_analysis
 cd diagnostic
-python -m pytest tests/enso_study -q -p no:cacheprovider
+python -m pytest tests -q -p no:cacheprovider
 python scripts/enso_study/run_pilot.py \
     --hindcast-root /global/cfs/cdirs/e3sm/S2S2D/post_process \
     --ic-root /global/cfs/cdirs/e3sm/zhan391/v3.LR.S2D.ENSINT \

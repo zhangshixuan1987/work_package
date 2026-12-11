@@ -1,4 +1,4 @@
-"""Tests of util/enso_cv.py (synthetic data).  Run from diagnostic/: python -m pytest tests/enso_study -q"""
+"""Tests of util/enso_cv.py (synthetic data).  Run from diagnostic/: python -m pytest tests -q"""
 
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from util import enso_cv as cv  # noqa: E402
 
 YEARS = list(range(1980, 2019))

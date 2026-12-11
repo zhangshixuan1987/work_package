@@ -1,6 +1,6 @@
 """Unit tests of util/enso_study.py on synthetic data (no file system access to model data).
 
-Run from diagnostic/:  python -m pytest tests/enso_study -q
+Run from diagnostic/:  python -m pytest tests -q
 """
 
 import sys
@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 
 
