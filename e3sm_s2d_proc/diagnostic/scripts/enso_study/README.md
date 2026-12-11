@@ -23,6 +23,8 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Observed teleconnection across precipitation products | `obs_teleconnection_check.py` |
 | Precipitation skill split: ENSO forecast vs teleconnection | `precip_error_decomposition.py` |
 | LE heat-flux damping and thermocline feedbacks vs observations | `le_feedbacks.py` |
+| LE XRO box means (1850–2049) | `extract_xro_le.py` |
+| XRO trained on the LE (L_hist) vs observations (L_obs) | `xro_le.py` |
 | Single-year pilot driver | `run_pilot.py` |
 | Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
 | Unit tests (synthetic data) | `../../tests/` |

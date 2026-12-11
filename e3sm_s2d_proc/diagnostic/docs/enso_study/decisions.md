@@ -380,6 +380,64 @@ observed one?
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/le_feedbacks`; notebook
   `jupyter/enso_study/06_le_feedbacks.ipynb`.
 
+## XRO trained on the large ensemble (2026-12-11, `extract_xro_le.py`, `xro_le.py`)
+
+Approved by the investigator on 2026-12-11. Two XRO operators with the control setup of `util/xro_case.py`
+(`XRO_SETUP`):
+- **L_obs:** `xro_case.fit_xro` on the cached observed state (HadISST 1.1, EN4.2.2), trained on 1981–2025.
+  This is the operator of the `enso/06`–`09` notebooks.
+- **L_hist:** the same setup fitted to the 25 LE members pooled, trained on 1981–2025.
+
+Method:
+- **State:** the `xro_case` boxes and combinations from the LE box means (`extract_xro_le.py`, 1850–2049).
+  - SST: `ts` over ocean cells (model LANDFRAC < 0.5, the rule used for observed SST).
+  - h: OHC700 over 5°S–5°N, 120°E–80°W, divided by the native cell area, in GJ m⁻², as for EN4.
+  - A check confirms that the box means equal `xro_case.state_vector`.
+- **Forced response (primary):** each member minus the 25-member mean of the month, × √(25/24).
+  - Sensitivity: each member's own 1981–2010 climatology, then the `XRO_SETUP` trend removed per member.
+- **Pooling:** the members' training blocks (whole calendar years from January) are joined with 12 missing
+  months between them.
+  - XRO derives the calendar phase from the sample position and drops tendencies that touch a missing value.
+  - On the observations, 1–3 joined copies reproduce the operator and nonlinear coefficients to 1e-13.
+  - The noise statistics differ by up to 0.03, from residuals at the block edges, so they are approximate.
+- **Other fits:** pooled windows 1900–1949, 1950–1999, 2000–2049 and 1900–2049; and 25 single-member
+  1981–2025 fits, which give the spread of a 45-year record such as the observed one.
+
+Results (annual-mean recharge-oscillator parameters, per year):
+
+| | growth | period (yr) | R | ε | F1 (h→T) | F2 (T→h) |
+|---|---|---|---|---|---|---|
+| L_obs | −1.12 | 5.1 | −1.12 | 1.11 | 2.66 | 0.57 |
+| L_hist | −0.70 | 3.7 | −1.11 | 0.30 | 4.12 | 0.73 |
+| single members, median (5–95%) | −0.78 (−1.03, −0.61) | 3.7 (3.2, 4.6) | −1.26 (−1.73, −0.74) | 0.30 (0.06, 0.57) | 4.25 (3.45, 5.40) | 0.75 (0.54, 0.94) |
+
+- **Obs outside the model spread:** the observed growth, period, ε and F1 lie outside all 25 single-member
+  fits. The differences are not sampling noise of a 45-year record.
+  - Over the pooled windows, L_hist changes little (period 3.4–3.8 yr).
+- **Interpretation:** E3SM's ENSO is less damped and faster.
+  - The recharge damping ε is about a quarter of the observed one.
+  - h drives Niño3.4 about 1.5 times as strongly (F1), consistent with the SST–thermocline link in
+    "Large-ensemble feedbacks" (3.28 vs 2.12 °C/°C).
+  - R, the net damping of T, matches the observed value. In the model, the weaker wind coupling (positive
+    feedback) and the weaker heat-flux damping found earlier offset each other.
+- **Seasonal timing:** L_obs is least damped in May–June and most damped in January–February. L_hist is
+  least damped in July and December–January and most damped in March–April.
+- **Simulations:** 100 copies × 45 years each.
+  - L_hist reproduces the LE Niño3.4 sd (1.46 vs 1.35 °C) and the lag-12 autocorrelation (−0.29 vs −0.32).
+  - It does not reproduce the sign of the LE skewness (+0.45 vs −0.08); XRO's T² and T·h terms do not
+    capture E3SM's strong La Niñas.
+  - L_obs underestimates the observed sd (0.74 vs 0.88 °C), as `enso/06` found.
+- **Skill (Niño3.4 ACC at leads 6 / 12):**
+  - L_hist on held-out LE members (refitted without the verified member): 0.81 / 0.55.
+  - L_obs on LE members: 0.75 / 0.48.
+  - L_hist on observations (1995–2025 starts): 0.80 / 0.50, compared with L_obs in-sample at 0.80 / 0.55
+    and L_obs rolling out-of-sample at 0.72 / 0.45.
+  - L_hist is out-of-sample for the observations, since no observation enters its fit. Its targets are
+    anomalies with the 1981–2025 trend removed, while the rolling forecasts carry their training trend and
+    are verified on raw anomalies, so the two comparisons differ slightly in target.
+- **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le`; notebook `jupyter/enso_study/07_xro_le.ipynb`.
+- **Next (planned):** L_hc, XRO trained on the hindcasts (Dec 2 design).
+
 ## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
