@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 
 
@@ -100,7 +100,7 @@ def main(argv=None):
         codes_verified_from=reg["us_regions_source"]["codes_verified_from"],
         geometry="Natural Earth 10m admin_1_states_provinces_lakes", shapefile_sha256=sha,
         excluded=",".join(conus["excluded"]), created=time.strftime("%Y-%m-%d %H:%M"),
-        script="diagnostic/scripts/enso_study/build_region_masks.py",
+        script="diagnostic/scripts/build_region_masks.py",
         states=";".join(f"{k}:{','.join(v['states'])}" for k, v in regions.items()))
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)

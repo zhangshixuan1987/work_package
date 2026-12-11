@@ -3,7 +3,7 @@
 
     python extract_stress.py --hindcast-root ROOT --obs-root OBS --output-dir OUT [--workers 12] [--years ...]
 
-Every start of the strategies in configs/enso_study/stress.yaml. Model EAM TAUX/TAUY (stress on the
+Every start of the strategies in configs/stress.yaml. Model EAM TAUX/TAUY (stress on the
 atmosphere) are converted to the stress on the ocean (variables.yaml, sign -1), the ERA5 convention.
 Raw values only.
 
@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 
 

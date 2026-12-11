@@ -34,7 +34,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_cv as cv  # noqa: E402
 
 RHO_CP = 1026.0 * 3996.0

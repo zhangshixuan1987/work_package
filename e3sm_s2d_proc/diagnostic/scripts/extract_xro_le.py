@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 from util import rtenso_case as rc  # noqa: E402
 from util import xro_case as xc  # noqa: E402
@@ -125,7 +125,7 @@ def main(argv=None):
         attrs={"processing_level": "raw box means", "boxes": str({**xc.SST_BOXES, "WWV": xc.WWV_BOX}),
                "source": f"{args.le_root} ({fr['case']}): cmip_ts ts; MPAS {OHC_VAR}",
                "ocean_mask": args.ocean_mask, "map_dir": args.map_dir,
-               "forcing": "historical to 2014, SSP2-4.5 from 2015 (configs/enso_study/forcing.yaml)",
+               "forcing": "historical to 2014, SSP2-4.5 from 2015 (configs/forcing.yaml)",
                "calendar": "noleap", "created": time.strftime("%Y-%m-%d %H:%M")})
     ds.to_netcdf(out / "le_xro_boxes.nc")
     cdf = pd.DataFrame(checks)

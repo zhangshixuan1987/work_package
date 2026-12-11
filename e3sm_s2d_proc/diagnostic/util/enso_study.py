@@ -1,7 +1,7 @@
 """ENSO preconditioning and U.S. seasonal precipitation study: data access and raw diagnostics.
 
 Scope: the FOSIR (JRA55_FOSIRL) and Reanalysis (BruteForce) hindcasts, May and Nov starts. The
-configuration is in ``diagnostic/configs/enso_study``; data roots are always passed in by the caller.
+configuration is in ``diagnostic/configs``; data roots are always passed in by the caller.
 
 Conventions
 -----------
@@ -35,7 +35,7 @@ import yaml
 from . import rtenso_case as rc
 
 TIME_CODER = xr.coders.CFDatetimeCoder(use_cftime=True)
-CONFIG_DIR = Path(__file__).resolve().parents[1] / "configs" / "enso_study"
+CONFIG_DIR = Path(__file__).resolve().parents[1] / "configs"
 
 
 def load_config(name, config_dir=CONFIG_DIR):

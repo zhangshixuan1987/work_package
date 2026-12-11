@@ -43,7 +43,7 @@ import pandas as pd
 import xarray as xr
 from XRO import XRO
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import xro_case as xc  # noqa: E402
 
 VARS = xc.XRO_VARS

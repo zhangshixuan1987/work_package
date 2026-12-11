@@ -5,8 +5,8 @@ Scope: the E3SMv3 S2D hindcasts with two initialization strategies, **FOSIR** (c
 10 members (EN00–EN09), 24 monthly leads. The study also uses the free-running E3SMv3 LR large
 ensemble (LE). 4DEnVar is out of scope. Lead 0 is the start month.
 
-The configuration lives in `configs/enso_study/`, the library code in `util/enso_study.py` and
-`util/enso_cv.py`, and the drivers in `scripts/enso_study/`. Data roots are always command-line
+The configuration lives in `configs/`, the library code in `util/enso_study.py` and
+`util/enso_cv.py`, and the drivers in `scripts/`. Data roots are always command-line
 arguments.
 
 Output root (investigator, 2026-12-08): `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study`, web-readable.
@@ -66,7 +66,7 @@ weights are identical to `data/raw/us_region_weights.nc`.
   reported, and any missing cell is a QC failure.
 - **Coastal cells** carry their land fraction of area. The model value in such a cell is the
   grid-cell mean, so it includes the ocean part. This is accepted, not corrected.
-- **Checks** (`scripts/enso_study/build_region_masks.py` → `us_region_checks.csv`, all PASS):
+- **Checks** (`scripts/build_region_masks.py` → `us_region_checks.csv`, all PASS):
   - all 48 states assigned exactly once;
   - every weighted region lies within 0.22% of its geodesic WGS84 area, and CONUS within 0.09%
     (7,779,849 vs 7,786,533 km²);
@@ -92,7 +92,7 @@ weights are identical to `data/raw/us_region_weights.nc`.
 - **Membership tables**:
   - Files: `cv_primary_membership.csv` and `cv_loyo_membership.csv`. Each has one row per fold,
     strategy and case, with columns role, reason and target interval. They are produced by
-    `scripts/enso_study/make_cv_folds.py`.
+    `scripts/make_cv_folds.py`.
   - Primary sha256: `866cc195…f23bd1f5bb3`. LOYO sha256: `6af62c73…cddbb3a5c3`.
   - Every method must read these tables; none should rebuild the folds.
 - **Training-set sizes**: the primary scheme leaves 35–37 starts per fold, strategy and start
@@ -209,7 +209,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Model**: EAM `TAUX/TAUY` is the stress on the atmosphere (+0.045 N/m² over the equatorial
   Pacific), so it is multiplied by **−1** to compare with ERA5. The values are already in N/m².
 
-## Skill (implemented 2026-12-08, `scripts/enso_study/cv_skill.py`)
+## Skill (implemented 2026-12-08, `scripts/cv_skill.py`)
 
 - Reads the saved membership tables, never rebuilds folds, and records their sha256 in every
   output file. It runs for both schemes, primary and LOYO.
@@ -235,7 +235,7 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/cv_skill`. The folds and the
   observation audit are archived beside them in `cv/` and `obs_audit/`.
 
-## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/enso_study/ic_preconditioning.py`)
+## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/ic_preconditioning.py`)
 
 - **What differs between the strategies**: only the ocean and sea-ice restarts.
   - The atmosphere `eam.i` files (all 130 variables), land, river and coupler restarts are
@@ -438,7 +438,7 @@ Results (annual-mean recharge-oscillator parameters, per year):
 - **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le`; notebook `jupyter/enso_study/07_xro_le.ipynb`.
 - **Next (planned):** L_hc, XRO trained on the hindcasts (Dec 2 design).
 
-## Observations (coverage audit, `scripts/enso_study/audit_observations.py`)
+## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
 

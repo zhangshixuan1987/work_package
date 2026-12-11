@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """ENSO study pilot: raw Nino3.4, first-winter U.S. precipitation, initial ocean state, QC report.
 
-Validates data handling on a small subset (configs/enso_study/pilot.yaml): one start year, May and
+Validates data handling on a small subset (configs/pilot.yaml): one start year, May and
 Nov starts, FOSIR and Reanalysis, two members. No anomalies, no drift correction, no skill.
 
     python run_pilot.py --hindcast-root /global/cfs/cdirs/e3sm/S2S2D/post_process \\
@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 
 
@@ -35,7 +35,7 @@ def parse_args(argv=None):
     p.add_argument("--obs-root", required=True, help="reference observation archive")
     p.add_argument("--output-dir", required=True, help="where the pilot products and QC report go")
     p.add_argument("--index-cache-root", help="s2d_diag root; cross-check Nino3.4 against ESP-Lab's caches")
-    p.add_argument("--config", default="pilot", help="pilot configuration name in configs/enso_study")
+    p.add_argument("--config", default="pilot", help="pilot configuration name in configs")
     return p.parse_args(argv)
 
 

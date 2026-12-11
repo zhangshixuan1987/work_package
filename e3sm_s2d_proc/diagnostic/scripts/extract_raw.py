@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """ENSO study: raw Nino3.4, first-winter U.S. precipitation and initial ocean state for every start.
 
-Every start of the strategies in configs/enso_study/raw.yaml (experiments.yaml: FOSIR and Reanalysis,
+Every start of the strategies in configs/raw.yaml (experiments.yaml: FOSIR and Reanalysis,
 May/Nov 1980-2018, EN00-EN09, 24 months) plus the observed counterparts. Raw values only: no
 anomalies, no drift correction, no skill.
 
@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 
 
@@ -230,7 +230,7 @@ def main(argv=None):
     base = {"strategy": strategies, "init_month": init_months, "init_year": years,
             "member": [f"EN{m:02d}" for m in range(nmem)]}
     prov = {"processing_level": "raw values (no anomalies, no drift correction)",
-            "source": "configs/enso_study (experiments, variables, regions, %s)" % args.config,
+            "source": "configs (experiments, variables, regions, %s)" % args.config,
             "hindcast_root": args.hindcast_root, "obs_root": args.obs_root, "created": time.strftime("%Y-%m-%d %H:%M")}
     xr.Dataset({"nino34": (("strategy", "init_month", "init_year", "member", "lead"), nino,
                            {"units": "degC", "long_name": "Nino3.4 SST, raw",

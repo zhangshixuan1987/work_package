@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_study as es  # noqa: E402
 
 YEARS = (1980, 2019)  # five-year files 1980-84 ... 2015-19
@@ -119,7 +119,7 @@ def main(argv=None):
                 "month": ("time", [m[1] for m in months]), "box": BOXES, "winter_year": winters,
                 "region": weights["region"].values},
         attrs={"processing_level": "raw values", "source": f"{args.le_root} ({fr['case']}, cmip_ts monthly)",
-               "forcing": "historical to 2014, SSP2-4.5 from 2015 (investigator-confirmed; configs/enso_study/forcing.yaml)",
+               "forcing": "historical to 2014, SSP2-4.5 from 2015 (investigator-confirmed; configs/forcing.yaml)",
                "ocean_mask": args.ocean_mask, "region_weights": args.weights, "calendar": res[members[0]]["cal"],
                "created": time.strftime("%Y-%m-%d %H:%M")})
     ds.to_netcdf(out / "le_raw.nc")

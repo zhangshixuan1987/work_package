@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Write the cross-validation membership tables (configs/enso_study/cv.yaml) and their checks.
+"""Write the cross-validation membership tables (configs/cv.yaml) and their checks.
 
     python make_cv_folds.py --output-dir DIR
 
@@ -14,7 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 from util import enso_cv as cv  # noqa: E402
 from util import enso_study as es  # noqa: E402
 

@@ -6,8 +6,8 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 
 | Piece | Path |
 | --- | --- |
-| Decision log (definitions, provenance, open items) | `../../docs/enso_study/decisions.md` |
-| Configuration (experiments, variables, regions, cv, forcing, raw, pilot) | `../../configs/enso_study/` |
+| Decision log (definitions, provenance, open items) | `../../docs/decisions.md` |
+| Configuration (experiments, variables, regions, cv, forcing, raw, pilot) | `../../configs/` |
 | Library (readers, lead/valid-month bookkeeping, area means, U.S. region weights, IC heat content) | `../../util/enso_study.py` |
 | Cross-validation folds, climatologies, terciles | `../../util/enso_cv.py` |
 | Region weights and checks | `build_region_masks.py` |
@@ -27,7 +27,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | XRO trained on the LE (L_hist) vs observations (L_obs) | `xro_le.py` |
 | Single-year pilot driver | `run_pilot.py` |
 | Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
-| Unit tests (synthetic data) | `../../tests/` |
+| Unit tests (synthetic data) | `../tests/` |
 
 Data roots are arguments, never stored in code or configuration:
 
@@ -35,7 +35,7 @@ Data roots are arguments, never stored in code or configuration:
 conda activate e3sm_analysis   # /global/common/software/e3sm/zhan391/e3sm_analysis
 cd diagnostic
 python -m pytest tests -q -p no:cacheprovider
-python scripts/enso_study/run_pilot.py \
+python scripts/run_pilot.py \
     --hindcast-root /global/cfs/cdirs/e3sm/S2S2D/post_process \
     --ic-root /global/cfs/cdirs/e3sm/zhan391/v3.LR.S2D.ENSINT \
     --obs-root /global/cfs/cdirs/e3sm/zhan391/data \

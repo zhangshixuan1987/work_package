@@ -46,7 +46,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from util import enso_study as es  # noqa: E402
 from util import rtenso_case as rc  # noqa: E402

@@ -1,6 +1,6 @@
 """Cross-validation membership, training-only climatologies and category thresholds (ENSO study).
 
-Decisions (configs/enso_study/cv.yaml, docs/enso_study/decisions.md):
+Decisions (configs/cv.yaml, docs/decisions.md):
 
 * A case is one start (strategy, init_month, init_year); all its members share its role.
 * Folds are indexed by the evaluated initialization year y. Both start months, both strategies
