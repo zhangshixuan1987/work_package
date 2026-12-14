@@ -332,9 +332,10 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
 - At May→DJF (leads 7–9) the shift is 1.09 K for Reanalysis against 0.46 K for FOSIR. A climatology over all
   training years leaves Reanalysis errors of opposite sign before and after 1999, which the training-fold
   trend partly absorbs: this is why the FOSIR advantage disappears in the detrended run.
-- **Initial state:** the 0–700 m mean temperature of either strategy shows no shift against EN4 (|shift|
-  < 0.15 °C). Reanalysis − FOSIR shifts only in the east for Nov starts (+0.3 °C, 0–300 m). The cause is
-  therefore not total heat content; it is consistent with the 1998–99 CFSR ocean discontinuity reported for
+- **Initial state:** the 0–700 m mean temperature shifts against EN4 by at most 0.22 °C. Both strategies
+  are about 0.14 °C colder than EN4 in the west after 1999, possibly a change in EN4 itself (Argo era); the
+  Reanalysis-only part is in the east for Nov starts (Reanalysis − EN4 +0.22 °C; Reanalysis − FOSIR +0.3 °C
+  at 0–300 m), and is small or absent for May starts. The cause is therefore not total heat content; it is consistent with the 1998–99 CFSR ocean discontinuity reported for
   CFSR/CFSv2 (literature not checked here). Confirming it needs the vertical temperature profile (e.g.,
   thermocline depth) of the restarts, which the raw archive does not hold.
 - **Workflow consequence:** skill comparisons over 1980–2018 that involve Reanalysis should also be shown with
