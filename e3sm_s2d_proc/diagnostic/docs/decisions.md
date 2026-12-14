@@ -295,6 +295,25 @@ Results (primary folds; seasonal targets; 5–95% iid, block in brackets):
   `skill_nino34_diff_<scheme>[_detrended].csv`, `cv_benchmarks_<scheme>[_detrended].nc`,
   `cv_nino34|cv_precip|skill_precip_<scheme>_detrended.*`; the `_block` columns in the existing skill CSVs.
 
+### First-winter precipitation against the S₀ and S₀ + H₀ regressions (2026-12-14)
+
+- Same forecasters without persistence: M_S and M_SH regress the observed regional DJF precipitation
+  total on S₀ (and H₀) over the training starts (`cv_regression`). Their Gaussian predictive distribution
+  gives tercile probabilities against the fold's observed tercile bounds (as anomalies), so their RPSS uses
+  the same categories and reference as the hindcasts. The hindcast RPSS reproduces `skill_precip_*` to 1e-16.
+- Outputs: `skill_precip_full_<scheme>[_detrended].csv` (+ rps, rpss), `skill_precip_diff_*`,
+  `cv_benchmarks_precip_*.nc`; notebook 02 §7, figure `27_precip_benchmarks`.
+- Results (primary; block intervals):
+  - **H₀ does not improve the precipitation regressions.** ΔCRPS = CRPS(M_S) − CRPS(M_SH) is < 0 (H₀
+    hurts) with the interval excluding 0 in 4 of 10 regions for May starts and 8 of 10 for Nov starts;
+    > 0 only for the Southeast, May starts (+4.5 mm, 0.06–9.3). The extra coefficient costs more than H₀
+    adds. The detrended run agrees.
+  - M_SH is worse than climatology (CRPS interval > 0) in 9 of 20 region × start-month cases.
+  - Against M_SH (CRPS, interval excluding 0): FOSIR is better in 6 of 20 cases and never worse;
+    Reanalysis is better in 2 and worse in 1.
+  - Statistical and dynamical forecasts both have skill mainly in the Southeast and over CONUS
+    (RPSS 0.12–0.28).
+
 ## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/ic_preconditioning.py`)
 
 - **What differs between the strategies**: only the ocean and sea-ice restarts.

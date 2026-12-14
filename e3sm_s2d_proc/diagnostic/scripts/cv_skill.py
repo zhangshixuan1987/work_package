@@ -15,6 +15,8 @@ read, never rebuilt). For every scheme:
   skill_nino34_full_<scheme>.csv  every forecaster and score (below), per start month and target
   skill_nino34_diff_<scheme>.csv  paired differences (A - B) of every score
   cv_benchmarks_<scheme>.nc  observed predictors, benchmark forecasts and fold coefficients
+  skill_precip_full_<scheme>.csv, skill_precip_diff_<scheme>.csv, cv_benchmarks_precip_<scheme>.nc
+                          the same for first-winter regional precipitation (below)
   cv_skill_report.md
 
 Nino3.4 targets: lead months 0-23 and the first-season means of lead months 1-3 and 7-9 (May starts:
@@ -33,6 +35,12 @@ observation: drift; hindcasts only), spread (RMS over years of the member sd, or
 spread_ratio (spread / rmse, times sqrt((M+1)/M) for an M-member ensemble), crps (fair CRPS, Ferro
 2014, for ensembles; closed form for Gaussian forecasts), crpss (1 - CRPS / CRPS of climatology).
 The difference M_S - M_SH of crps is the Delta-CRPS estimand (> 0: H0 adds information).
+
+First-winter (DJF) regional precipitation, per start month and region: FOSIR, Reanalysis, climatology,
+M_S and M_SH (regressions of the observed precipitation total on S0 and on S0+H0, training starts only;
+no persistence). Same scores (mm), plus rps and rpss: the regression forecasts are given tercile
+probabilities from their Gaussian predictive distribution and the fold's observed tercile bounds (as
+anomalies), so their RPSS is comparable with the hindcasts' (reference: 1/3 each).
 
 Uncertainty: the evaluated years are resampled with replacement (--n-boot draws; the same draws for
 every forecaster and both strategies), giving 5-95% intervals (p05, p95) of each score and difference.
@@ -67,6 +75,9 @@ FORECASTERS = ("FOSIR", "Reanalysis", "climatology", "persistence", "M_S", "M_SH
 SCORES = ("acc", "rmse", "msss", "bias", "bias_raw", "spread", "spread_ratio", "crps", "crpss")
 PAIRS = ([("FOSIR", "Reanalysis")] + [(a, b) for a in STRATS for b in ("climatology", "persistence", "M_S", "M_SH")]
          + [("M_S", "M_SH"), ("persistence", "M_S")])
+P_FORECASTERS = ("FOSIR", "Reanalysis", "climatology", "M_S", "M_SH")
+P_PAIRS = ([("FOSIR", "Reanalysis")] + [(a, b) for a in STRATS for b in ("climatology", "M_S", "M_SH")]
+           + [("M_S", "M_SH"), ("M_S", "climatology"), ("M_SH", "climatology")])
 RHO_CP_700 = 1026.0 * 3996.0 * 700.0  # OHC700 (J m-2) -> 0-700 m mean temperature (degC)
 
 
@@ -194,12 +205,23 @@ def order_columns(df):
 
 
 def nino_full(ma, oa, raw_err, reg_s, reg_sh, n_members, draws):
-    """Every forecaster and score of Nino3.4 on the targets, with paired differences.
+    """Every forecaster and score of Nino3.4 on the lead and seasonal targets, with paired differences."""
+    def keys(m, t):
+        return dict(init_month=int(m), target=str(t), kind="season" if t in WINDOWS else "month",
+                    season=SEASON.get((int(m), str(t)), ""))
+    return full_scores(ma, oa, raw_err, reg_s, reg_sh, n_members, draws, FORECASTERS, PAIRS, keys)
+
+
+def full_scores(ma, oa, raw_err, reg_s, reg_sh, n_members, draws, forecasters, pairs, keys, rps=None):
+    """Every forecaster and score on a ``target`` dimension, with paired differences.
 
     ``ma`` (strategy, init_month, init_year, member, target) and ``oa`` (init_month, init_year, target)
     CV anomalies; ``raw_err`` (strategy, init_month, init_year, target) raw ensemble mean minus raw
     observation; ``reg_s``/``reg_sh``: cv.cv_regression on S0 and on S0+H0 (same folds, same target
-    anomalies). Returns (scores DataFrame, differences DataFrame).
+    anomalies). ``forecasters``: the hindcasts, "climatology" and any of "persistence", "M_S", "M_SH", in
+    that order. ``keys(init_month, target)``: the identifying columns of a row. ``rps``: optional
+    {forecaster: RPS DataArray (init_month, init_year, target)} including "climatology" (the 1/3
+    reference), adding rps and rpss = 1 - sum RPS / sum RPS_clim. Returns (scores, differences).
     """
     dims = ("init_month", "target", "init_year")
     o = oa.transpose(*dims).values
@@ -215,21 +237,31 @@ def nino_full(ma, oa, raw_err, reg_s, reg_sh, n_members, draws):
     V.append(ce.var("clim_member", ddof=1).values)
     C.append(cv.fair_crps(ce, oa.transpose(*dims), "clim_member").transpose(*dims).values)
     R.append(np.full_like(o, np.nan))
-    for mu, sd in ((reg_s["persistence"], reg_s["persistence_sd"]), (reg_s["mean"], reg_s["sd"]),
-                   (reg_sh["mean"], reg_sh["sd"])):
-        mu, sd = mu.transpose(*dims).values, sd.transpose(*dims).values
+    gauss = {"persistence": (reg_s["persistence"], reg_s["persistence_sd"]), "M_S": (reg_s["mean"], reg_s["sd"]),
+             "M_SH": (reg_sh["mean"], reg_sh["sd"])}
+    if tuple(forecasters[:3]) != STRATS + ("climatology",) or not set(forecasters[3:]) <= set(gauss):
+        raise ValueError(f"unexpected forecaster list {forecasters}")
+    for name in forecasters[3:]:
+        mu, sd = (a.transpose(*dims).values for a in gauss[name])
         F.append(mu)
         V.append(sd**2)
         C.append(cv.crps_gaussian(mu, sd, o))
         R.append(np.full_like(o, np.nan))
     F, V, C, R = (np.stack(a) for a in (F, V, C, R))  # (forecaster, init_month, target, year)
     n_clim = float(ce.notnull().sum("clim_member").mean())
-    fac = np.array([np.sqrt((n_members + 1) / n_members)] * 2 + [np.sqrt((n_clim + 1) / n_clim)] + [1.0] * 3)
-    ic = FORECASTERS.index("climatology")
+    fac = np.array([np.sqrt((n_members + 1) / n_members)] * 2 + [np.sqrt((n_clim + 1) / n_clim)]
+                   + [1.0] * (len(forecasters) - 3))
+    ic = forecasters.index("climatology")
+    score_names = SCORES + (("rps", "rpss") if rps is not None else ())
+    P = None if rps is None else np.stack([rps[f].transpose(*dims).values for f in forecasters])
 
     def scores(idx):
         """idx (B, Y) -> (score, B, forecaster, init_month, target)."""
         f, v, c, r, ob = F[..., idx], V[..., idx], C[..., idx], R[..., idx], o[..., idx]
+        extra = []
+        if P is not None:
+            rp = np.moveaxis(P[..., idx], 3, 0).mean(-1)
+            extra = [rp, 1 - rp / rp[:, [ic]]]
         f, v, c, r = (np.moveaxis(a, 3, 0) for a in (f, v, c, r))  # (B, F, M, T, Y)
         ob = np.moveaxis(ob, 2, 0)[:, None]  # (B, 1, M, T, Y)
         err = f - ob
@@ -241,24 +273,19 @@ def nino_full(ma, oa, raw_err, reg_s, reg_sh, n_members, draws):
         spread = np.sqrt(v.mean(-1))
         crps = c.mean(-1)
         return np.stack([acc, rmse, 1 - mse / (ob**2).mean(-1), err.mean(-1), r.mean(-1), spread,
-                         fac[None, :, None, None] * spread / rmse, crps, 1 - crps / crps[:, [ic]]])
+                         fac[None, :, None, None] * spread / rmse, crps, 1 - crps / crps[:, [ic]]] + extra)
 
     full = scores(np.arange(o.shape[-1])[None])[:, 0]
-    fi = {k: i for i, k in enumerate(FORECASTERS)}
+    fi = {k: i for i, k in enumerate(forecasters)}
     ci, dci = {}, {}
     for sfx, ix in draws.items():
         boot = np.concatenate([scores(ix[k:k + 250]) for k in range(0, len(ix), 250)], axis=1)
         ci[sfx] = interval(np.moveaxis(boot, 1, 0))
-        dci[sfx] = {pr: interval(np.moveaxis(boot[:, :, fi[pr[0]]] - boot[:, :, fi[pr[1]]], 1, 0)) for pr in PAIRS}
+        dci[sfx] = {pr: interval(np.moveaxis(boot[:, :, fi[pr[0]]] - boot[:, :, fi[pr[1]]], 1, 0)) for pr in pairs}
     months, targets = oa["init_month"].values, oa["target"].values
-
-    def keys(m, t):
-        return dict(init_month=int(m), target=str(t), kind="season" if t in WINDOWS else "month",
-                    season=SEASON.get((int(m), str(t)), ""))
-
     rows, drows = [], []
-    for k, sc in enumerate(SCORES):
-        for a, fc in enumerate(FORECASTERS):
+    for k, sc in enumerate(score_names):
+        for a, fc in enumerate(forecasters):
             for i, m in enumerate(months):
                 for j, t in enumerate(targets):
                     if not np.isfinite(full[k, a, i, j]):
@@ -267,7 +294,7 @@ def nino_full(ma, oa, raw_err, reg_s, reg_sh, n_members, draws):
                     for sfx, (lo, hi) in ci.items():
                         row.update({f"p05{sfx}": lo[k, a, i, j], f"p95{sfx}": hi[k, a, i, j]})
                     rows.append(row)
-        for pr in PAIRS:
+        for pr in pairs:
             d = full[k, fi[pr[0]]] - full[k, fi[pr[1]]]
             for i, m in enumerate(months):
                 for j, t in enumerate(targets):
@@ -347,6 +374,11 @@ def main(argv=None):
                            ).to_netcdf(out / f"cv_precip_{scheme}{sfx}.nc")
                 precip_skill(mapd, oapd, probd, ocatd, draws).to_csv(out / f"skill_precip_{scheme}{sfx}.csv", index=False)
             extra += full_report(full, diff, scheme + sfx)
+            pf, pd_ = precip_full(model_p, obs_p, pred, table, det, cfg, draws,
+                                  out / f"cv_benchmarks_precip_{scheme}{sfx}.nc", attrs)
+            pf.to_csv(out / f"skill_precip_full_{scheme}{sfx}.csv", index=False)
+            pd_.to_csv(out / f"skill_precip_diff_{scheme}{sfx}.csv", index=False)
+            extra += precip_report(pf, pd_, scheme + sfx)
 
         report += [f"## Scheme `{scheme}` (membership sha256 `{h[:12]}…`; training starts {int(ntr.min())}-{int(ntr.max())})", ""]
         acc = sn[sn.score == "acc"]
@@ -392,6 +424,70 @@ def full_analysis(model_t, obs_t, raw_err, pred, table, detrend, draws, nc_path,
     ds.to_netcdf(nc_path)
     return nino_full(ma.transpose("strategy", "init_month", "init_year", "member", "target"), oa1, raw_err,
                      reg_s, reg_sh, model_t.sizes["member"], draws)
+
+
+def precip_full(model_p, obs_p, pred, table, detrend, cfg, draws, nc_path, attrs):
+    """Benchmarks and every score of first-winter regional precipitation (see the module docstring)."""
+    from scipy.stats import norm
+    ma, oa, _ = cv.cv_anomalies(model_p, obs_p, table, detrend=detrend)
+    prob, ocat, bounds = cv.cv_tercile_probabilities(model_p, obs_p, table, tuple(cfg["tercile_quantiles"]),
+                                                     cfg["quantile_method"], detrend=detrend)
+    oa1, oc1 = oa.sel(strategy="FOSIR", drop=True), ocat.sel(strategy="FOSIR", drop=True)
+    if not (np.allclose(oa1, oa.sel(strategy="Reanalysis", drop=True)) and oc1.equals(ocat.sel(strategy="Reanalysis", drop=True))):
+        raise ValueError("observed precipitation anomalies or categories differ between strategies")
+    tgt = obs_p.rename(region="target")
+    reg_s = cv.cv_regression(pred.sel(predictor=["S0"]), tgt, table, "FOSIR", detrend)
+    reg_sh = cv.cv_regression(pred, tgt, table, "FOSIR", detrend)
+    oa1t = oa1.rename(region="target")
+    for r in (reg_s, reg_sh):
+        if not np.allclose(r["obs_anom"], oa1t.transpose(*r["obs_anom"].dims), atol=1e-8):
+            raise ValueError("benchmark precipitation anomalies differ from the hindcast CV anomalies")
+    # observed tercile bounds as anomalies of the same fold (raw bounds minus the training mean)
+    ob = bounds.sel(source="obs", strategy="FOSIR", drop=True).rename(region="target")
+    thr = ob if detrend else ob - (tgt - oa1t)
+    cats = xr.DataArray([-1, 0, 1], dims="category", coords={"category": [-1, 0, 1]})
+    ocat_t = oc1.rename(region="target")
+    rps, gprob = {}, {}
+    for name, r in (("M_S", reg_s), ("M_SH", reg_sh)):
+        lo = xr.DataArray(norm.cdf((thr.sel(bound="lower", drop=True) - r["mean"]) / r["sd"]), dims=r["mean"].dims, coords=r["mean"].coords)
+        hi = xr.DataArray(norm.cdf((thr.sel(bound="upper", drop=True) - r["mean"]) / r["sd"]), dims=r["mean"].dims, coords=r["mean"].coords)
+        pr = xr.concat([lo, hi - lo, 1 - hi], "category").assign_coords(category=cats["category"]).transpose(..., "category")
+        gprob[name] = pr
+        rps[name] = cv.rps(pr, ocat_t)
+    for st in STRATS:
+        rps[st] = cv.rps(prob.sel(strategy=st, drop=True).rename(region="target"), ocat_t)
+    rps["climatology"] = cv.climatology_rps(ocat_t)
+    raw_err = (model_p.mean("member") - obs_p).rename(region="target")
+    xr.Dataset({"predictors": pred.assign_attrs(units="degC"), "obs_anom": reg_s["obs_anom"].assign_attrs(units="mm"),
+                "M_S_mean": reg_s["mean"], "M_S_sd": reg_s["sd"], "M_S_coef": reg_s["coef"].isel(predictor=0, drop=True),
+                "M_SH_mean": reg_sh["mean"], "M_SH_sd": reg_sh["sd"], "M_SH_coef": reg_sh["coef"].rename(predictor="predictor_sh"),
+                "M_S_tercile_prob": gprob["M_S"], "M_SH_tercile_prob": gprob["M_SH"],
+                "obs_tercile_bounds_anom": thr.assign_attrs(units="mm"), "obs_category": ocat_t,
+                "climatology_ensemble": reg_s["clim_ens"]},
+               attrs=dict(attrs, target="first-winter DJF regional precipitation total (mm); target = region",
+                          detrend="training-fold linear trend" if detrend else "none",
+                          processing_level="cross-validated benchmark forecasts (training-only fits)")).to_netcdf(nc_path)
+
+    def keys(m, t):
+        return dict(init_month=int(m), region=str(t))
+    return full_scores(ma.rename(region="target").transpose("strategy", "init_month", "init_year", "member", "target"),
+                       oa1t, raw_err, reg_s, reg_sh, model_p.sizes["member"], draws, P_FORECASTERS, P_PAIRS, keys, rps)
+
+
+def precip_report(full, diff, label):
+    out = [f"### First-winter (DJF) precipitation, all forecasters (`{label}`)", "",
+           "Value, 5-95% iid interval (), moving-block interval [].", ""]
+    for sc in ("rpss", "crpss", "msss", "acc"):
+        t = full[full.score == sc].copy()
+        t["cell"] = [f"{v:+.2f} ({a:+.2f}, {b:+.2f})" for v, a, b in zip(t.value, t.p05, t.p95)]
+        tab = t.pivot_table(index=["init_month", "region"], columns="forecaster", values="cell", aggfunc="first")
+        out += [f"#### {sc}", "", es_md(tab[[c for c in P_FORECASTERS if c in tab.columns]].reset_index()), ""]
+    d = diff[(diff.score == "crps") & (diff.a == "M_S") & (diff.b == "M_SH")].copy()
+    d["Delta-CRPS (mm)"] = [f"{v:+.2f} ({a:+.2f}, {b:+.2f}) [{c:+.2f}, {e:+.2f}]"
+                            for v, a, b, c, e in zip(d.value, d.p05, d.p95, d.p05_block, d.p95_block)]
+    out += ["#### Delta-CRPS = CRPS(M_S) - CRPS(M_SH) (> 0: H0 adds information)", "",
+            es_md(d[["init_month", "region", "Delta-CRPS (mm)"]]), ""]
+    return out
 
 
 def full_report(full, diff, label):

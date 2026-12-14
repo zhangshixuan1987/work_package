@@ -14,7 +14,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | CV membership tables | `make_cv_folds.py` |
 | Observation coverage/metadata audit | `audit_observations.py` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
-| Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology), fair CRPS, block bootstrap, detrended sensitivity | `cv_skill.py` |
+| Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology) for Niño-3.4 and DJF precipitation, fair CRPS, block bootstrap, detrended sensitivity | `cv_skill.py` |
 | Initial ocean state vs drift/skill (EN4 reference) | `ic_preconditioning.py` |
 | Hindcast TAUX/TAUY and ERA5 extraction | `extract_stress.py` |
 | Wind stress drift, Bjerknes coupling, skill | `stress_analysis.py` |
