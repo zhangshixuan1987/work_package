@@ -14,7 +14,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | CV membership tables | `make_cv_folds.py` |
 | Observation coverage/metadata audit | `audit_observations.py` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
-| Cross-validated anomalies, tercile probabilities, skill | `cv_skill.py` |
+| Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology), fair CRPS, block bootstrap, detrended sensitivity | `cv_skill.py` |
 | Initial ocean state vs drift/skill (EN4 reference) | `ic_preconditioning.py` |
 | Hindcast TAUX/TAUY and ERA5 extraction | `extract_stress.py` |
 | Wind stress drift, Bjerknes coupling, skill | `stress_analysis.py` |
@@ -25,6 +25,8 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | LE heat-flux damping and thermocline feedbacks vs observations | `le_feedbacks.py` |
 | LE XRO box means (1850–2049) | `extract_xro_le.py` |
 | XRO trained on the LE (L_hist) vs observations (L_obs) | `xro_le.py` |
+| Hindcast XRO box means (all strategies, starts, members, leads) | `extract_xro_hc.py` |
+| XRO trained on the hindcasts (L_hc) vs L_obs and L_hist | `xro_hc.py` |
 | Single-year pilot driver | `run_pilot.py` |
 | Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
 | Unit tests (synthetic data) | `../tests/` |

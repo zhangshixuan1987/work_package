@@ -229,11 +229,71 @@ fold's `verify` cases. The archive is 1980–2018. There is **no detrending** by
 - **Uncertainty**: 2000 resamples of the evaluated years, with the same draws for both strategies.
   It gives 5–95% intervals for each score and for FOSIR − Reanalysis. Adjacent years are
   correlated, so the intervals are optimistic. There are many region × month comparisons, so
-  about 10% of the intervals should exclude zero by chance alone.
+  about 10% of the intervals should exclude zero by chance alone. A moving-block bootstrap was added on 2026-12-11 (next section).
 - **Check**: an independent recomputation from the raw files and the membership CSV (Reanalysis,
   Nov 1997, lead 6) matches the driver to 1e-15.
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/cv_skill`. The folds and the
   observation audit are archived beside them in `cv/` and `obs_audit/`.
+
+## Benchmarks, probabilistic scores and sensitivity (2026-12-11, `scripts/cv_skill.py`)
+
+Added to close the gaps of the methods text (approved by the investigator on 2026-12-11). The earlier
+outputs are reproduced exactly; new results are written beside them.
+
+- **Targets:** Niño-3.4 at lead months 0–23, and the first-season means of lead months 1–3 and 7–9
+  (May starts: JJA, DJF; Nov starts: DJF, JJA). A seasonal CV anomaly equals the mean of the monthly ones.
+- **Observed predictors**, the month before the start (`obs_reference.nc`, no missing values):
+  S₀ = HadISST Niño-3.4; H₀ = EN4.2.2 OHC700 / (1026 × 3996 × 700 m) over EqPac_h (5°S–5°N, 120°E–80°W).
+- **Forecasters**, all on the same folds and verified against the same observed CV anomalies (checked):
+  - FOSIR, Reanalysis: the hindcast CV anomalies.
+  - climatology: the training starts' observed target anomalies, as an ensemble (35–37 values).
+  - persistence: the S₀ anomaly, unscaled; Gaussian, σ = RMS of its training errors.
+  - M_S (damped persistence) and M_SH: least squares of the target anomaly on the S₀ (and H₀) anomalies
+    of the training starts (`enso_cv.cv_regression`); Gaussian with the predictive standard deviation
+    s·√(1 + 1/n + x₀ᵀ(XᵀX)⁻¹x₀), dof n − p − 1. The anomalies have zero training mean, so this is the fit
+    with intercept.
+- **Scores:** acc (uncentred); rmse; msss = 1 − MSE / mean(o²), o the CV anomaly, i.e. against each
+  target's own training climatology; bias (mean CV error, near 0 by construction) and bias_raw (raw
+  ensemble mean − raw observation, the drift); spread (RMS of the member sd or Gaussian sd);
+  spread_ratio = √((M+1)/M) · spread / rmse (M = 10; 1 for Gaussian forecasts); crps (fair CRPS, Ferro
+  2014, for ensembles; closed form for Gaussians); crpss = 1 − CRPS / CRPS(climatology).
+  ΔCRPS = CRPS(M_S) − CRPS(M_SH), > 0 when H₀ adds information.
+- **Uncertainty:** the 2000 iid draws as before (seed 0), and a moving-block bootstrap of 3 consecutive
+  start years (Künsch 1989; not wrapped; `_block` columns). The same draws are used for every forecaster,
+  so all differences are paired. A start year carries both its start months.
+- **Detrended sensitivity** (`--detrend-sensitivity`, `*_detrended` files): every climatology (model,
+  observed, predictors, the training values behind the tercile thresholds) is the least-squares line in
+  start year through the training starts, evaluated at the held-out year (`enso_cv.fold_level`).
+- **Tests:** `tests/test_enso_cv.py` (fair CRPS known values, unbiasedness and Gaussian limit; block
+  indices; trend removal exact and training-only; regression recovery and no leakage; the iid draws are
+  the old ones). 52 pass.
+
+Results (primary folds; seasonal targets; 5–95% iid, block in brackets):
+
+| | May→JJA (1–3) | May→DJF (7–9) | Nov→DJF (1–3) | Nov→JJA (7–9) |
+|---|---|---|---|---|
+| CRPSS FOSIR / Reanalysis | −0.05 / 0.28 | 0.37 / 0.15 | 0.54 / 0.61 | −0.11 / −0.18 |
+| CRPSS persistence / M_S / M_SH | −0.06 / 0.07 / 0.26 | −0.04 / 0.01 / 0.16 | 0.67 / 0.66 / 0.65 | −0.86 / −0.02 / 0.07 |
+| MSSS FOSIR / Reanalysis | −0.01 / 0.57 | 0.56 / 0.34 | 0.80 / 0.88 | −0.27 / −0.37 |
+| spread ratio FOSIR / Reanalysis | 0.61 / 0.61 | 0.94 / 0.59 | 0.65 / 0.49 | 1.20 / 0.79 |
+| raw drift FOSIR / Reanalysis (°C) | −1.51 / −0.66 | −2.97 / −0.24 | −0.96 / −0.39 | −2.49 / −0.40 |
+| ΔCRPS M_S − M_SH | +0.066 (0.006, 0.125) [0.020, 0.132] | +0.091 (−0.000, 0.183) [0.008, 0.194] | −0.009 | +0.032 (−0.011, 0.078) |
+| CRPS FOSIR − Reanalysis | +0.113 (0.041, 0.191) | −0.136 (−0.239, −0.034) | +0.043 | −0.025 |
+| same, detrended | +0.123 (0.046, 0.204) | −0.021 (−0.130, 0.089) | +0.096 | −0.011 |
+
+- **H₀ adds information for May starts** (ΔCRPS > 0 at both windows, block intervals excluding 0), not
+  clearly for Nov starts. Nov→DJF at lead 1–3 is dominated by S₀: persistence is as good as the hindcasts.
+- **FOSIR's May→DJF advantage over Reanalysis depends on the trend.** With the training-fold trend
+  removed, Reanalysis MSSS rises from 0.34 to 0.61 and the CRPS difference falls from −0.14 to −0.02.
+  This suggests a trend in Reanalysis' long-lead May errors that a training-mean climatology keeps
+  (cause not tested).
+- **FOSIR May→JJA:** ACC 0.85 but MSSS ≈ 0 and CRPSS < 0: an amplitude and calibration error
+  (spread ratio 0.61, the ensembles are overconfident), not a phase error.
+- Nov→JJA at lead 7–9: every forecaster except M_SH (CRPSS 0.07) scores below climatology.
+- Block intervals are about as wide as the iid ones here; they are reported, not assumed wider.
+- **Outputs** (`data/cv_skill`): `skill_nino34_full_<scheme>[_detrended].csv`,
+  `skill_nino34_diff_<scheme>[_detrended].csv`, `cv_benchmarks_<scheme>[_detrended].nc`,
+  `cv_nino34|cv_precip|skill_precip_<scheme>_detrended.*`; the `_block` columns in the existing skill CSVs.
 
 ## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/ic_preconditioning.py`)
 
@@ -436,7 +496,55 @@ Results (annual-mean recharge-oscillator parameters, per year):
     anomalies with the 1981–2025 trend removed, while the rolling forecasts carry their training trend and
     are verified on raw anomalies, so the two comparisons differ slightly in target.
 - **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le`; notebook `jupyter/enso_study/07_xro_le.ipynb`.
-- **Next (planned):** L_hc, XRO trained on the hindcasts (Dec 2 design).
+- **Next:** L_hc, XRO trained on the hindcasts (next section).
+
+## XRO trained on the hindcasts (2026-12-11, `extract_xro_hc.py`, `xro_hc.py`)
+
+L_hc is the second operator of the Dec 2 design, approved by the investigator on 2026-12-11. It uses
+the same XRO setup as L_obs and L_hist, fitted to the hindcast members.
+
+Method:
+- **Starts:** FOSIR and Reanalysis May and Nov 1980–2018. Also the Reanalysis (BruteForce) Feb and Aug
+  starts on disk (16 years each, 1980–2015), used for XRO only.
+- **State:** the `xro_case` boxes from TS over ocean cells and OHC700 (GJ m⁻²). 1,880 member runs, no
+  missing values.
+- **Anomalies:** for each strategy, start month, lead and variable, the `XRO_SETUP` polynomial in target
+  time (linear for SST, quadratic for h) is removed across start years and members. This removes the drift
+  and the forced trend together, in-sample.
+  - FOSIR's raw Niño3.4 reaches 19 °C at May-start leads 3–9, its cold drift; the anomalies remove this.
+- **Fitting:** each member's 24 leads sit on a 36-month grid starting in January of the start year, and
+  the blocks are fitted with `xro_le.pooled_fit`.
+  - Lead windows: all (0–23), early (0–5), late (6–23).
+  - Calendar coverage is checked before each fit. The early window cannot be fitted from May+Nov starts
+    (no tendencies in April or October) or from any single start month; it needs all four Reanalysis
+    start months.
+
+Results (annual mean; L_obs growth −1.12, period 5.1; L_hist −0.70, 3.7):
+
+| L_hc | growth | period (yr) | R | ε |
+|---|---|---|---|---|
+| Reanalysis May+Nov, all leads | −0.66 | 3.6 | −1.13 | 0.19 |
+| Reanalysis 4 start months, early 0–5 | −0.68 | 3.2 | −1.43 | −0.07 |
+| Reanalysis 4 start months, late 6–23 | −0.71 | 3.7 | −1.05 | 0.38 |
+| FOSIR May+Nov, all leads | −1.03 | 4.3 | −2.06 | 0.00 |
+| FOSIR May+Nov, late 6–23 | −1.21 | 5.4 | −2.29 | 0.14 |
+
+- **Reanalysis:** the hindcast anomalies follow E3SM's free-running dynamics (L_hist) from the first
+  months. There is no stage of observation-like dynamics. Leads 0–5 differ only modestly: shorter period,
+  ε near 0, stronger R.
+- **FOSIR:** its anomalies have twice the damping of SST (R −2.1 to −2.4) and a longer period, closer to
+  the observed growth and period, but for a different reason: ε ≈ 0 and F1 is large. One possibility is
+  that FOSIR's large drift depends on the start state, so the per-lead drift removal leaves a decaying
+  signal that the fit reads as damping. This is not tested.
+- **Emulation:** XRO is started from each member's lead-0 state and verified against the same member.
+  - Niño3.4 ACC at lead 6: 0.7–0.8 for May starts and 0.3–0.5 for Nov starts, with all operators.
+  - L_hc refitted without the verified start year does not emulate the hindcasts better than L_hist or
+    L_obs.
+  - The May+Nov fit is worst for Nov starts at leads 9–12 (ACC about 0). A fit on the same start month
+    only recovers part of this (lead 12: 0.27, against L_hist 0.27; lead 9: 0.09, against 0.35).
+  - Members of a start share their start state, so the effective sample is about 39 years (uncertainty
+    about ±0.15). The emulation test is inconclusive; the parameter comparison is the robust result.
+- **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc`; notebook `jupyter/enso_study/08_xro_hc.ipynb`.
 
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 

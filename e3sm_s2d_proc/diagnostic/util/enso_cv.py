@@ -161,14 +161,17 @@ def obs_by_start(obs, init_months, years, leads):
                      ).assign_coords(init_month=list(init_months))
 
 
-def cv_anomalies(model, obs, table):
+def cv_anomalies(model, obs, table, detrend=False):
     """Cross-validated anomalies of the evaluated starts.
 
     ``model``: (strategy, init_month, init_year, member, ...); ``obs``: (init_month, init_year, ...),
     the observations at each start's valid times. In fold y, for every strategy and start month,
     the model climatology is the mean over the fold's training starts of their ensemble means and
     the observed climatology the mean of the observations of the same starts; both are removed
-    from the year-y start. Returns (model_anom, obs_anom with a strategy dimension, n_train).
+    from the year-y start. With ``detrend`` (sensitivity) the climatologies are instead the
+    least-squares lines in start year through the same training values (model: the training
+    starts' ensemble means), evaluated at year y. Returns (model_anom, obs_anom with a strategy
+    dimension, n_train).
     """
     ma, oa = xr.full_like(model, np.nan), xr.full_like(model.isel(member=0, drop=True), np.nan)
     ntr = xr.DataArray(np.zeros((model.sizes["strategy"], model.sizes["init_month"], model.sizes["init_year"]), int),
@@ -180,19 +183,29 @@ def cv_anomalies(model, obs, table):
                 yrs = training_years(table, int(fy), str(s), int(m))
                 x = model.sel(strategy=s, init_month=m)
                 o = obs.sel(init_month=m)
-                ma.loc[dict(strategy=s, init_month=m, init_year=fy)] = x.sel(init_year=fy) - model_climatology(x, yrs)
-                oa.loc[dict(strategy=s, init_month=m, init_year=fy)] = o.sel(init_year=fy) - o.sel(init_year=yrs).mean("init_year")
+                if detrend:
+                    em = x.sel(init_year=yrs).mean("member").transpose("init_year", ...)
+                    ot = o.sel(init_year=yrs).transpose("init_year", ...)
+                    mc = xr.DataArray(fold_level(yrs, em.values, fy, True)[1], dims=em.dims[1:])
+                    oc = xr.DataArray(fold_level(yrs, ot.values, fy, True)[1], dims=ot.dims[1:])
+                else:
+                    mc, oc = model_climatology(x, yrs), o.sel(init_year=yrs).mean("init_year")
+                ma.loc[dict(strategy=s, init_month=m, init_year=fy)] = x.sel(init_year=fy) - mc
+                oa.loc[dict(strategy=s, init_month=m, init_year=fy)] = o.sel(init_year=fy) - oc
                 ntr.loc[dict(strategy=s, init_month=m, init_year=fy)] = len(yrs)
     return ma, oa, ntr
 
 
-def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method="linear"):
+def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method="linear", detrend=False):
     """Tercile probabilities of the evaluated starts and the observed categories.
 
     For fold y, strategy s and start month m (and each remaining coordinate, e.g. region): model
     thresholds from all members of the training starts pooled, observed thresholds from the
     observations of the training starts (one per start). Model probabilities are the fractions of
-    members in each category (-1, 0, +1). Returns (prob (..., category), obs_category, bounds).
+    members in each category (-1, 0, +1). With ``detrend`` (sensitivity) the training-start linear
+    trend (``fold_level``; model: of the training starts' ensemble means) is removed from the training
+    values and, extrapolated, from the year-y values before the thresholds and categories, so the
+    bounds are then anomalies. Returns (prob (..., category), obs_category, bounds).
     """
     other = [d for d in model.dims if d not in ("strategy", "init_month", "init_year", "member")]
     cats = [-1, 0, 1]
@@ -209,11 +222,19 @@ def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method
                 x = stacked.sel(strategy=s, init_month=m)
                 o = ostacked.sel(init_month=m)
                 for p in range(x.sizes["pt"]):
-                    bm = terciles(x.isel(pt=p).sel(init_year=yrs).values.ravel(), quantiles, method)
-                    bo = terciles(o.isel(pt=p).sel(init_year=yrs).values, quantiles, method)
-                    c = category(x.isel(pt=p).sel(init_year=fy).values, bm)
+                    xt = x.isel(pt=p).sel(init_year=yrs).transpose("init_year", "member").values
+                    ot = np.asarray(o.isel(pt=p).sel(init_year=yrs).values, float)
+                    x0 = x.isel(pt=p).sel(init_year=fy).values
+                    o0 = float(o.isel(pt=p).sel(init_year=fy).values)
+                    if detrend:
+                        lm, lm0 = fold_level(yrs, xt.mean(1), fy, True)
+                        lo, lo0 = fold_level(yrs, ot, fy, True)
+                        xt, x0, ot, o0 = xt - lm[:, None], x0 - lm0, ot - lo, o0 - lo0
+                    bm = terciles(xt.ravel(), quantiles, method)
+                    bo = terciles(ot, quantiles, method)
+                    c = category(x0, bm)
                     pr = [float(np.mean(c == k)) for k in cats]
-                    oc = float(category(np.asarray(o.isel(pt=p).sel(init_year=fy).values, float), bo))
+                    oc = float(category(np.asarray(o0, float), bo))
                     idx = dict(strategy=s, init_month=m, init_year=fy)
                     idx.update({d: x.isel(pt=p)[d].item() for d in other})
                     prob.loc[idx] = pr
@@ -247,3 +268,109 @@ def bootstrap_years(score, years, n=2000, seed=0):
     rng = np.random.default_rng(seed)
     years = np.asarray(years)
     return np.array([score(years[rng.integers(0, len(years), len(years))]) for _ in range(n)])
+
+
+
+
+# -----------------------------------------------------------------------------
+# Training-fold level (mean or linear trend), benchmarks, CRPS, block bootstrap
+# -----------------------------------------------------------------------------
+def fold_level(train_years, train_values, fold_year, detrend=False):
+    """Reference level of a fold from its training starts only.
+
+    ``train_values`` (n_train, ...). Without ``detrend`` the level is the training mean; with it, the
+    least-squares line in start year through the training values. Returns (level at each training
+    year (n_train, ...), level at ``fold_year`` (...)).
+    """
+    v = np.asarray(train_values, float)
+    mean = v.mean(0)
+    if not detrend:
+        return np.broadcast_to(mean, v.shape), mean
+    t = np.asarray(train_years, float) - np.mean(train_years)
+    tt = t.reshape((-1,) + (1,) * (v.ndim - 1))
+    slope = (tt * (v - mean)).sum(0) / (t**2).sum()
+    return mean + slope * tt, mean + slope * (float(fold_year) - np.mean(train_years))
+
+
+def cv_regression(predictors, target, table, strategy, detrend=False):
+    """Cross-validated linear regressions of observed targets on observed predictors.
+
+    ``predictors``: (init_month, init_year, predictor); ``target``: (init_month, init_year, target).
+    In fold y (training starts of ``strategy`` and start month m): predictor and target anomalies from
+    the training level (``fold_level``); least squares of the target anomalies on the predictor anomalies
+    (the anomalies have zero training mean, so this equals a fit with intercept); predictive standard
+    deviation s * sqrt(1 + 1/n + x0' (X'X)^-1 x0), s the residual standard deviation with n - p - 1
+    degrees of freedom (n - p - 2 with ``detrend``). Also returns the persistence forecast of the first
+    predictor (its anomaly, unscaled) with the RMS of its training errors, and the climatological
+    ensemble (the training target anomalies). Dataset (init_month, init_year, target[, clim_member]).
+    """
+    months, years, tgt = predictors["init_month"].values, predictors["init_year"].values, target["target"].values
+    p = predictors.sizes["predictor"]
+    shape = (len(months), len(years), len(tgt))
+    out = {k: np.full(shape, np.nan) for k in ("mean", "sd", "persistence", "persistence_sd", "obs_anom")}
+    coef = np.full(shape + (p,), np.nan)
+    clim, ntr = {}, 0
+    for i, m in enumerate(months):
+        X = predictors.sel(init_month=m).transpose("init_year", "predictor")
+        Y = target.sel(init_month=m).transpose("init_year", "target")
+        for j, fy in enumerate(years):
+            yrs = training_years(table, int(fy), strategy, int(m))
+            xl, x0l = fold_level(yrs, X.sel(init_year=yrs).values, fy, detrend)
+            yl, y0l = fold_level(yrs, Y.sel(init_year=yrs).values, fy, detrend)
+            xa, ya = X.sel(init_year=yrs).values - xl, Y.sel(init_year=yrs).values - yl
+            x0, y0 = X.sel(init_year=fy).values - x0l, Y.sel(init_year=fy).values - y0l
+            b, *_ = np.linalg.lstsq(xa, ya, rcond=None)  # (p, target)
+            n = len(yrs)
+            dof = n - p - (2 if detrend else 1)
+            s = np.sqrt(((ya - xa @ b) ** 2).sum(0) / dof)
+            lev = 1.0 + 1.0 / n + x0 @ np.linalg.solve(xa.T @ xa, x0)
+            out["mean"][i, j], out["sd"][i, j] = x0 @ b, s * np.sqrt(lev)
+            out["persistence"][i, j] = x0[0]
+            out["persistence_sd"][i, j] = np.sqrt(((ya - xa[:, [0]]) ** 2).mean(0))
+            out["obs_anom"][i, j] = y0
+            coef[i, j] = b.T
+            clim[(i, j)] = ya
+            ntr = max(ntr, n)
+    ens = np.full(shape + (ntr,), np.nan)
+    for (i, j), ya in clim.items():
+        ens[i, j, :, :ya.shape[0]] = ya.T
+    dims = ("init_month", "init_year", "target")
+    coords = {"init_month": months, "init_year": years, "target": tgt, "predictor": predictors["predictor"].values}
+    ds = xr.Dataset({k: (dims, v) for k, v in out.items()}, coords=coords)
+    ds["coef"] = (dims + ("predictor",), coef)
+    ds["clim_ens"] = (dims + ("clim_member",), ens)
+    return ds
+
+
+def fair_crps(ens, obs, member_dim="member"):
+    """Fair CRPS of an ensemble (Ferro 2014): mean_i |x_i - y| - sum_ij |x_i - x_j| / (2 m (m - 1)).
+    Members that are NaN are left out (m counts the valid members)."""
+    valid = ens.notnull()
+    m = valid.sum(member_dim)
+    e1 = abs(ens - obs).where(valid).sum(member_dim) / m
+    other, vo = ens.rename({member_dim: "_m2"}), valid.rename({member_dim: "_m2"})
+    e2 = abs(ens - other).where(valid & vo).sum((member_dim, "_m2")) / (2.0 * m * (m - 1))
+    return e1 - e2
+
+
+def crps_gaussian(mu, sigma, y):
+    """CRPS of a Gaussian forecast N(mu, sigma^2) for outcome y (Gneiting et al. 2005)."""
+    from scipy.stats import norm
+    z = (y - mu) / sigma
+    return sigma * (z * (2 * norm.cdf(z) - 1) + 2 * norm.pdf(z) - 1 / np.sqrt(np.pi))
+
+
+def iid_bootstrap_indices(n, n_boot, seed=0):
+    """Plain bootstrap of n positions, drawn as ``bootstrap_years`` and the cv_skill.py intervals do."""
+    rng = np.random.default_rng(seed)
+    return np.array([rng.integers(0, n, n) for _ in range(n_boot)])
+
+
+def block_bootstrap_indices(n, block, n_boot, seed=0):
+    """Moving-block bootstrap (Kunsch 1989) indices (n_boot, n): blocks of ``block`` consecutive positions
+    (not wrapped), starts drawn uniformly from 0..n-block, joined and cut to n. ``block`` = 1 is a plain
+    bootstrap."""
+    rng = np.random.default_rng(seed)
+    nb = int(np.ceil(n / block))
+    starts = rng.integers(0, n - block + 1, size=(n_boot, nb))
+    return (starts[:, :, None] + np.arange(block)[None, None, :]).reshape(n_boot, -1)[:, :n]

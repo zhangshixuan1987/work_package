@@ -174,3 +174,138 @@ def test_acc():
     f = xr.DataArray([1.0, -2.0, 0.5], dims="init_year")
     assert float(cv.acc(f, f)) == pytest.approx(1.0)
     assert float(cv.acc(f, -f)) == pytest.approx(-1.0)
+
+
+# -----------------------------------------------------------------------------
+# Detrended sensitivity, regression benchmarks, CRPS, block bootstrap
+# -----------------------------------------------------------------------------
+def test_fold_level():
+    yrs = [1980, 1981, 1983, 1990]
+    v = np.array([[2.0 * (y - 1980) + 1.0, 5.0] for y in yrs])
+    lev, lev0 = cv.fold_level(yrs, v, 2000, detrend=False)
+    np.testing.assert_allclose(lev0, v.mean(0))
+    lev, lev0 = cv.fold_level(yrs, v, 2000, detrend=True)
+    np.testing.assert_allclose(lev, v)  # exact line and a constant are reproduced
+    np.testing.assert_allclose(lev0, [41.0, 5.0])
+
+
+def test_cv_anomalies_detrended(primary):
+    model, obs = _synthetic(primary)
+    trend = xr.DataArray(0.3 * (np.array(YEARS) - 1999.0), dims="init_year", coords={"init_year": YEARS})
+    ma, oa, _ = cv.cv_anomalies(model + 100 * trend, obs + 50 * trend, primary, detrend=True)
+    mb, ob, _ = cv.cv_anomalies(model, obs, primary, detrend=True)
+    # a linear trend in start year is removed exactly, at every fold including the end years
+    xr.testing.assert_allclose(ma, mb)
+    xr.testing.assert_allclose(oa, ob)
+    # without detrending the trend leaks into the end-year anomalies
+    mc, _, _ = cv.cv_anomalies(model + 100 * trend, obs, primary)
+    assert float(mc.sel(init_year=2018).mean()) > 400
+    # still training-only: a huge 1999 value leaves folds 1998 and 2000 unchanged
+    m2 = model.copy()
+    m2.loc[dict(init_year=1999)] += 1e6
+    md, _, _ = cv.cv_anomalies(m2, obs, primary, detrend=True)
+    for fy in (1998, 2000):
+        xr.testing.assert_allclose(md.sel(init_year=fy), mb.sel(init_year=fy))
+
+
+def test_tercile_probabilities_detrended(primary):
+    model, obs = _synthetic(primary)
+    trend = xr.DataArray(0.3 * (np.array(YEARS) - 1999.0), dims="init_year", coords={"init_year": YEARS})
+    p0, c0, b0 = cv.cv_tercile_probabilities(model, obs, primary, detrend=True)
+    p1, c1, b1 = cv.cv_tercile_probabilities(model + 100 * trend, obs + 50 * trend, primary, detrend=True)
+    xr.testing.assert_allclose(p0, p1)
+    xr.testing.assert_allclose(c0, c1)
+    np.testing.assert_allclose(p0.sum("category"), 1.0)
+    # default (no detrend) is unchanged by the option: same as calling without it
+    pa, ca, ba = cv.cv_tercile_probabilities(model, obs, primary)
+    pb, cb, bb = cv.cv_tercile_probabilities(model, obs, primary, detrend=False)
+    xr.testing.assert_equal(pa, pb)
+    xr.testing.assert_equal(ba, bb)
+
+
+def _predictors_target(primary, seed=1):
+    rng = np.random.default_rng(seed)
+    s0 = rng.normal(size=(2, len(YEARS)))
+    h0 = rng.normal(size=(2, len(YEARS)))
+    X = xr.DataArray(np.stack([s0, h0], -1), dims=("init_month", "init_year", "predictor"),
+                     coords={"init_month": [5, 11], "init_year": YEARS, "predictor": ["S0", "H0"]})
+    return X, rng
+
+
+def test_cv_regression_recovers_and_no_leakage(primary):
+    X, rng = _predictors_target(primary)
+    y = 0.8 * X.sel(predictor="S0") + 0.5 * X.sel(predictor="H0") + 0.01 * rng.normal(size=(2, len(YEARS)))
+    Y = y.expand_dims(target=["L07-09"], axis=-1)
+    r = cv.cv_regression(X, Y, primary, "FOSIR")
+    np.testing.assert_allclose(r["coef"].sel(predictor="S0"), 0.8, atol=0.02)
+    np.testing.assert_allclose(r["coef"].sel(predictor="H0"), 0.5, atol=0.02)
+    np.testing.assert_allclose(r["mean"], r["obs_anom"], atol=0.05)
+    assert float(r["sd"].max()) < 0.03
+    # SST-only fit: the prediction is the first coefficient times the S0 anomaly
+    rs = cv.cv_regression(X.sel(predictor=["S0"]), Y, primary, "FOSIR")
+    np.testing.assert_allclose(rs["mean"], rs["coef"].isel(predictor=0) * rs["persistence"])
+    # the held-out year never enters its own fit
+    Y2 = Y.copy()
+    Y2.loc[dict(init_year=1999)] += 1e6
+    r2 = cv.cv_regression(X, Y2, primary, "FOSIR")
+    for fy in (1998, 1999, 2000):
+        xr.testing.assert_allclose(r2["coef"].sel(init_year=fy), r["coef"].sel(init_year=fy))
+        xr.testing.assert_allclose(r2["sd"].sel(init_year=fy), r["sd"].sel(init_year=fy))
+    assert float(abs(r2["coef"].sel(init_year=1990) - r["coef"].sel(init_year=1990)).max()) > 1
+    # climatological ensemble = training anomalies of the target (35-37 starts)
+    n = r["clim_ens"].notnull().sum("clim_member")
+    assert int(n.min()) >= 35 and int(n.max()) <= 37
+    np.testing.assert_allclose(r["clim_ens"].mean("clim_member", skipna=True), 0.0, atol=1e-12)
+
+
+def test_cv_regression_matches_cv_anomalies(primary):
+    """The regression's observed anomalies are the cv_anomalies observed anomalies (same folds)."""
+    model, obs = _synthetic(primary)
+    o = obs.rename(region="target")
+    X, _ = _predictors_target(primary)
+    for det in (False, True):
+        r = cv.cv_regression(X, o, primary, "FOSIR", detrend=det)
+        _, oa, _ = cv.cv_anomalies(model.rename(region="target"), o, primary, detrend=det)
+        np.testing.assert_allclose(r["obs_anom"], oa.sel(strategy="FOSIR").transpose(*r["obs_anom"].dims), atol=1e-12)
+
+
+def test_fair_crps_values():
+    ens = xr.DataArray([0.0, 2.0, 4.0], dims="member")
+    assert float(cv.fair_crps(ens, 1.0)) == pytest.approx(5 / 3 - 16 / 12)
+    assert float(cv.fair_crps(xr.DataArray([0.0, 1.0], dims="member"), 0.0)) == pytest.approx(0.0)
+    # NaN members are left out
+    padded = xr.DataArray([0.0, 2.0, np.nan, 4.0], dims="member")
+    assert float(cv.fair_crps(padded, 1.0)) == pytest.approx(5 / 3 - 16 / 12)
+    # large ensemble -> Gaussian CRPS
+    rng = np.random.default_rng(0)
+    big = xr.DataArray(rng.normal(0.0, 1.0, 4000), dims="member")
+    assert float(cv.fair_crps(big, 0.7)) == pytest.approx(float(cv.crps_gaussian(0.0, 1.0, 0.7)), abs=0.02)
+
+
+def test_fair_crps_is_unbiased_for_small_ensembles():
+    rng = np.random.default_rng(3)
+    y = rng.normal(size=20000)
+    ens = xr.DataArray(rng.normal(size=(20000, 3)), dims=("case", "member"))
+    fair = float(cv.fair_crps(ens, xr.DataArray(y, dims="case")).mean())
+    assert fair == pytest.approx(float(np.mean(cv.crps_gaussian(0.0, 1.0, y))), abs=0.01)
+
+
+def test_crps_gaussian_value():
+    assert float(cv.crps_gaussian(0.0, 1.0, 0.0)) == pytest.approx(np.sqrt(2 / np.pi) - 1 / np.sqrt(np.pi))
+
+
+def test_block_bootstrap_indices():
+    idx = cv.block_bootstrap_indices(39, 3, 500, seed=0)
+    assert idx.shape == (500, 39)
+    assert idx.min() >= 0 and idx.max() <= 38
+    # positions inside a block are consecutive
+    blocks = idx[:, :36].reshape(500, 12, 3)
+    assert (np.diff(blocks, axis=-1) == 1).all()
+    one = cv.block_bootstrap_indices(39, 1, 200, seed=0)
+    assert one.shape == (200, 39) and one.max() <= 38
+
+
+def test_iid_indices_match_existing_draws():
+    rng = np.random.default_rng(0)
+    ref = np.array([rng.integers(0, 39, 39) for _ in range(5)])
+    np.testing.assert_array_equal(cv.iid_bootstrap_indices(39, 5, seed=0), ref)
