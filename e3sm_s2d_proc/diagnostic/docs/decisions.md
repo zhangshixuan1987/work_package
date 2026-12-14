@@ -314,6 +314,32 @@ Results (primary folds; seasonal targets; 5–95% iid, block in brackets):
   - Statistical and dynamical forecasts both have skill mainly in the Southeast and over CONUS
     (RPSS 0.12–0.28).
 
+## Why the FOSIR vs Reanalysis comparison depends on the trend (2026-12-14, `scripts/error_shift.py`)
+
+Raw ensemble-mean Niño-3.4 error by start year, with the observed target anomaly as covariate; linear trend
+vs a step at 1999 vs the best step year (1985–2013). Correlated years and the searched break make the t
+values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, `ic_shift.csv`, report).
+
+- **The time dependence is a shift near 1999–2000, mainly in Reanalysis.** For Reanalysis, a step fits better
+  than a linear trend at every target with a time signal, and the best break year is 1999 or 2000 each time
+  (May→DJF: +1.09 K, t = 5.6; Nov→DJF: +0.49 K, t = 5.7). FOSIR's time dependence is weaker, with no
+  consistent break year.
+- **Two components:**
+  - Reanalysis-only: +0.15 K at lead 0, growing to +0.6 K by lead 3 (Nov) or 5 (May) and +0.9 to +1.2 K at
+    May leads 7–9. FOSIR shows no shift before lead 7 for May starts.
+  - Common to both: about +0.75 to +0.9 K at leads 12–23 for both strategies. It does not come from the
+    ocean initialization (forcing, model or the observed record; not separated here).
+- At May→DJF (leads 7–9) the shift is 1.09 K for Reanalysis against 0.46 K for FOSIR. A climatology over all
+  training years leaves Reanalysis errors of opposite sign before and after 1999, which the training-fold
+  trend partly absorbs: this is why the FOSIR advantage disappears in the detrended run.
+- **Initial state:** the 0–700 m mean temperature of either strategy shows no shift against EN4 (|shift|
+  < 0.15 °C). Reanalysis − FOSIR shifts only in the east for Nov starts (+0.3 °C, 0–300 m). The cause is
+  therefore not total heat content; it is consistent with the 1998–99 CFSR ocean discontinuity reported for
+  CFSR/CFSv2 (literature not checked here). Confirming it needs the vertical temperature profile (e.g.,
+  thermocline depth) of the restarts, which the raw archive does not hold.
+- **Workflow consequence:** skill comparisons over 1980–2018 that involve Reanalysis should also be shown with
+  a split climatology (1980–1998, 1999–2018), the usual remedy for the CFSv2 shift. Not implemented yet.
+
 ## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/ic_preconditioning.py`)
 
 - **What differs between the strategies**: only the ocean and sea-ice restarts.
