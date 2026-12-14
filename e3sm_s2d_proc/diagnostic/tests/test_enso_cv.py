@@ -309,3 +309,31 @@ def test_iid_indices_match_existing_draws():
     rng = np.random.default_rng(0)
     ref = np.array([rng.integers(0, 39, 39) for _ in range(5)])
     np.testing.assert_array_equal(cv.iid_bootstrap_indices(39, 5, seed=0), ref)
+
+
+def test_fold_level_split():
+    yrs = [1990, 1995, 2000, 2005]
+    v = np.array([1.0, 3.0, 10.0, 14.0])
+    lev, lev0 = cv.fold_level(yrs, v, 1998, split=1999)
+    np.testing.assert_allclose(lev, [2.0, 2.0, 12.0, 12.0])
+    assert lev0 == pytest.approx(2.0)
+    assert cv.fold_level(yrs, v, 2010, split=1999)[1] == pytest.approx(12.0)
+    with pytest.raises(ValueError):
+        cv.fold_level(yrs, v, 2010, split=1980)
+
+
+def test_cv_anomalies_split_removes_step(primary):
+    model, obs = _synthetic(primary)
+    step = xr.DataArray((np.array(YEARS) >= 1999) * 5.0, dims="init_year", coords={"init_year": YEARS})
+    ma, oa, _ = cv.cv_anomalies(model + 10 * step, obs + 3 * step, primary, split=1999)
+    mb, ob, _ = cv.cv_anomalies(model, obs, primary, split=1999)
+    xr.testing.assert_allclose(ma, mb)
+    xr.testing.assert_allclose(oa, ob)
+    p0, c0, _ = cv.cv_tercile_probabilities(model, obs, primary, split=1999)
+    p1, c1, _ = cv.cv_tercile_probabilities(model + 10 * step, obs + 3 * step, primary, split=1999)
+    xr.testing.assert_allclose(p0, p1)
+    xr.testing.assert_allclose(c0, c1)
+    X, _ = _predictors_target(primary)
+    o = obs.rename(region="target")
+    r = cv.cv_regression(X, o + 3 * step, primary, "FOSIR", split=1999)
+    np.testing.assert_allclose(r["obs_anom"], ob.sel(strategy="FOSIR").rename(region="target").transpose(*r["obs_anom"].dims), atol=1e-12)

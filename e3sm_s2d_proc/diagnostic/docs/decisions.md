@@ -338,8 +338,33 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
   at 0–300 m), and is small or absent for May starts. The cause is therefore not total heat content; it is consistent with the 1998–99 CFSR ocean discontinuity reported for
   CFSR/CFSv2 (literature not checked here). Confirming it needs the vertical temperature profile (e.g.,
   thermocline depth) of the restarts, which the raw archive does not hold.
-- **Workflow consequence:** skill comparisons over 1980–2018 that involve Reanalysis should also be shown with
-  a split climatology (1980–1998, 1999–2018), the usual remedy for the CFSv2 shift. Not implemented yet.
+- **Workflow consequence:** skill comparisons over 1980–2018 that involve Reanalysis are also shown with a
+  split climatology (next subsection).
+
+### Split-climatology sensitivity (2026-12-14, `cv_skill.py --split-sensitivity 1999`)
+
+- Every climatology (model, observed, predictors, the tercile training values) is the mean of the fold's
+  training starts on the same side of 1999 as the held-out year (`enso_cv.fold_level(split=1999)`); each
+  training start's anomaly is taken from its own regime's mean. About 16–18 training starts per regime.
+  Both strategies get the same treatment. Outputs: `*_split1999` in `data/cv_skill`; figure 25 (orange).
+- Caveat: the break year was chosen after seeing these errors (`error_shift.py`), with the reported
+  CFSR 1998–99 change as prior motivation; and a regime climatology from half the training starts is noisier.
+- Results (primary folds, seasonal Niño-3.4; CRPS FOSIR − Reanalysis, block 5–95%):
+
+| | base | detrended | split 1999 |
+|---|---|---|---|
+| May→JJA (1–3) | +0.113 [+0.024, +0.177] | +0.123 [+0.041, +0.197] | +0.141 [+0.063, +0.209] |
+| May→DJF (7–9) | −0.136 [−0.262, −0.052] | −0.021 [−0.102, +0.064] | +0.024 [−0.048, +0.098] |
+| Nov→DJF (1–3) | +0.043 [−0.027, +0.147] | +0.096 [+0.034, +0.210] | +0.121 [+0.071, +0.218] |
+| Nov→JJA (7–9) | −0.025 [−0.136, +0.047] | −0.011 [−0.103, +0.070] | −0.007 [−0.093, +0.068] |
+
+  - With the Reanalysis shift accounted for, Reanalysis is as good as or better than FOSIR for every
+    first-season Niño-3.4 target; FOSIR's May→DJF advantage in the base run comes from the shift.
+    Reanalysis May→DJF CRPSS 0.15 → 0.44, MSSS 0.34 → 0.66.
+  - ΔCRPS (M_S − M_SH) is robust: +0.056 and +0.098 for May starts (block intervals exclude 0), near 0 for
+    Nov starts, in all three variants.
+  - DJF precipitation RPSS (FOSIR − Reanalysis): 1 of 20 cases favours FOSIR and 2 favour Reanalysis
+    (block intervals); no consistent change.
 
 ## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/ic_preconditioning.py`)
 

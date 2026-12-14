@@ -2,7 +2,7 @@
 """Cross-validated anomalies, tercile probabilities and skill of the raw ENSO-study archive.
 
     python cv_skill.py --raw-dir RAW --cv-dir CV --output-dir OUT [--schemes primary loyo] [--n-boot 2000]
-        [--block-length 3] [--detrend-sensitivity]
+        [--block-length 3] [--detrend-sensitivity] [--split-sensitivity 1999]
 
 RAW: outputs of extract_raw.py; CV: cv_<scheme>_membership.csv of make_cv_folds.py (the folds are
 read, never rebuilt). For every scheme:
@@ -51,6 +51,9 @@ a start year carries both its May and November starts, which verify in the same 
 --detrend-sensitivity also writes *_detrended files: every climatology (model, observed, predictors,
 tercile training values) is the training starts' linear trend in start year, evaluated at the
 held-out year, instead of their mean (cv.fold_level).
+--split-sensitivity YEAR also writes *_split<YEAR> files: every climatology is the mean of the training
+starts on the same side of YEAR as the held-out year (a regime climatology; for the Reanalysis error shift
+near 1999, decisions.md "Why the FOSIR vs Reanalysis comparison depends on the trend").
 """
 
 from __future__ import annotations
@@ -91,6 +94,8 @@ def parse_args(argv=None):
     p.add_argument("--block-length", type=int, default=3, help="moving-block bootstrap block, in start years")
     p.add_argument("--detrend-sensitivity", action="store_true",
                    help="also write *_detrended outputs (training-fold linear trend removed)")
+    p.add_argument("--split-sensitivity", type=int, default=None, metavar="YEAR",
+                   help="also write *_split<YEAR> outputs (climatology of the held-out year's regime)")
     return p.parse_args(argv)
 
 
@@ -355,26 +360,30 @@ def main(argv=None):
         sn.to_csv(out / f"skill_nino34_{scheme}.csv", index=False)
         sp.to_csv(out / f"skill_precip_{scheme}.csv", index=False)
         extra = []
-        variants = [("", False)] + ([("_detrended", True)] if args.detrend_sensitivity else [])
-        for sfx, det in variants:
-            full, diff = full_analysis(model_t, obs_t, raw_err, pred, table, det, draws,
+        variants = [("", dict(detrend=False, split=None))]
+        if args.detrend_sensitivity:
+            variants.append(("_detrended", dict(detrend=True, split=None)))
+        if args.split_sensitivity is not None:
+            variants.append((f"_split{args.split_sensitivity}", dict(detrend=False, split=args.split_sensitivity)))
+        for sfx, level in variants:
+            full, diff = full_analysis(model_t, obs_t, raw_err, pred, table, level, draws,
                                        out / f"cv_benchmarks_{scheme}{sfx}.nc", attrs)
             full.to_csv(out / f"skill_nino34_full_{scheme}{sfx}.csv", index=False)
             diff.to_csv(out / f"skill_nino34_diff_{scheme}{sfx}.csv", index=False)
-            if det:
-                mad, oad, _ = cv.cv_anomalies(model_n, obs_n, table, detrend=True)
+            if sfx:
+                mad, oad, _ = cv.cv_anomalies(model_n, obs_n, table, **level)
                 xr.Dataset({"nino34_anom": mad.assign_attrs(units="degC"), "nino34_obs_anom": oad.assign_attrs(units="degC")},
-                           attrs=dict(attrs, detrend="training-fold linear trend")).to_netcdf(out / f"cv_nino34_{scheme}{sfx}.nc")
-                mapd, oapd, _ = cv.cv_anomalies(model_p, obs_p, table, detrend=True)
+                           attrs=dict(attrs, detrend=level_desc(level))).to_netcdf(out / f"cv_nino34_{scheme}{sfx}.nc")
+                mapd, oapd, _ = cv.cv_anomalies(model_p, obs_p, table, **level)
                 probd, ocatd, boundsd = cv.cv_tercile_probabilities(model_p, obs_p, table, tuple(cfg["tercile_quantiles"]),
-                                                                    cfg["quantile_method"], detrend=True)
+                                                                    cfg["quantile_method"], **level)
                 xr.Dataset({"precip_anom": mapd.assign_attrs(units="mm"), "precip_obs_anom": oapd.assign_attrs(units="mm"),
                             "tercile_prob": probd, "obs_category": ocatd, "tercile_bounds": boundsd.assign_attrs(units="mm"),
-                            "winter_year": wy}, attrs=dict(attrs, detrend="training-fold linear trend")
+                            "winter_year": wy}, attrs=dict(attrs, detrend=level_desc(level))
                            ).to_netcdf(out / f"cv_precip_{scheme}{sfx}.nc")
                 precip_skill(mapd, oapd, probd, ocatd, draws).to_csv(out / f"skill_precip_{scheme}{sfx}.csv", index=False)
             extra += full_report(full, diff, scheme + sfx)
-            pf, pd_ = precip_full(model_p, obs_p, pred, table, det, cfg, draws,
+            pf, pd_ = precip_full(model_p, obs_p, pred, table, level, cfg, draws,
                                   out / f"cv_benchmarks_precip_{scheme}{sfx}.nc", attrs)
             pf.to_csv(out / f"skill_precip_full_{scheme}{sfx}.csv", index=False)
             pd_.to_csv(out / f"skill_precip_diff_{scheme}{sfx}.csv", index=False)
@@ -401,13 +410,21 @@ def main(argv=None):
     print("\n".join(report))
 
 
-def full_analysis(model_t, obs_t, raw_err, pred, table, detrend, draws, nc_path, attrs):
-    ma, oa, _ = cv.cv_anomalies(model_t, obs_t, table, detrend=detrend)
+def level_desc(level):
+    if level["detrend"]:
+        return "training-fold linear trend"
+    if level["split"] is not None:
+        return f"training-start mean of the held-out year's regime (split at {level['split']})"
+    return "none"
+
+
+def full_analysis(model_t, obs_t, raw_err, pred, table, level, draws, nc_path, attrs):
+    ma, oa, _ = cv.cv_anomalies(model_t, obs_t, table, **level)
     oa1 = oa.sel(strategy="FOSIR", drop=True)
     if not np.allclose(oa1, oa.sel(strategy="Reanalysis", drop=True), equal_nan=True):
         raise ValueError("observed CV anomalies differ between strategies: the folds are not shared")
-    reg_s = cv.cv_regression(pred.sel(predictor=["S0"]), obs_t, table, "FOSIR", detrend)
-    reg_sh = cv.cv_regression(pred, obs_t, table, "FOSIR", detrend)
+    reg_s = cv.cv_regression(pred.sel(predictor=["S0"]), obs_t, table, "FOSIR", **level)
+    reg_sh = cv.cv_regression(pred, obs_t, table, "FOSIR", **level)
     for r in (reg_s, reg_sh):  # the regressions verify the same anomalies as the hindcasts
         if not np.allclose(r["obs_anom"], oa1.transpose(*r["obs_anom"].dims), atol=1e-10):
             raise ValueError("benchmark target anomalies differ from the hindcast CV anomalies")
@@ -419,32 +436,33 @@ def full_analysis(model_t, obs_t, raw_err, pred, table, detrend, draws, nc_path,
                      "M_SH_mean": reg_sh["mean"], "M_SH_sd": reg_sh["sd"],
                      "M_SH_coef": reg_sh["coef"].rename(predictor="predictor_sh"),
                      "climatology_ensemble": reg_s["clim_ens"]},
-                    attrs=dict(attrs, detrend="training-fold linear trend" if detrend else "none",
+                    attrs=dict(attrs, detrend=level_desc(level),
                                processing_level="cross-validated benchmark forecasts (training-only fits)"))
     ds.to_netcdf(nc_path)
     return nino_full(ma.transpose("strategy", "init_month", "init_year", "member", "target"), oa1, raw_err,
                      reg_s, reg_sh, model_t.sizes["member"], draws)
 
 
-def precip_full(model_p, obs_p, pred, table, detrend, cfg, draws, nc_path, attrs):
+def precip_full(model_p, obs_p, pred, table, level, cfg, draws, nc_path, attrs):
     """Benchmarks and every score of first-winter regional precipitation (see the module docstring)."""
     from scipy.stats import norm
-    ma, oa, _ = cv.cv_anomalies(model_p, obs_p, table, detrend=detrend)
+    ma, oa, _ = cv.cv_anomalies(model_p, obs_p, table, **level)
     prob, ocat, bounds = cv.cv_tercile_probabilities(model_p, obs_p, table, tuple(cfg["tercile_quantiles"]),
-                                                     cfg["quantile_method"], detrend=detrend)
+                                                     cfg["quantile_method"], **level)
     oa1, oc1 = oa.sel(strategy="FOSIR", drop=True), ocat.sel(strategy="FOSIR", drop=True)
     if not (np.allclose(oa1, oa.sel(strategy="Reanalysis", drop=True)) and oc1.equals(ocat.sel(strategy="Reanalysis", drop=True))):
         raise ValueError("observed precipitation anomalies or categories differ between strategies")
     tgt = obs_p.rename(region="target")
-    reg_s = cv.cv_regression(pred.sel(predictor=["S0"]), tgt, table, "FOSIR", detrend)
-    reg_sh = cv.cv_regression(pred, tgt, table, "FOSIR", detrend)
+    reg_s = cv.cv_regression(pred.sel(predictor=["S0"]), tgt, table, "FOSIR", **level)
+    reg_sh = cv.cv_regression(pred, tgt, table, "FOSIR", **level)
     oa1t = oa1.rename(region="target")
     for r in (reg_s, reg_sh):
         if not np.allclose(r["obs_anom"], oa1t.transpose(*r["obs_anom"].dims), atol=1e-8):
             raise ValueError("benchmark precipitation anomalies differ from the hindcast CV anomalies")
     # observed tercile bounds as anomalies of the same fold (raw bounds minus the training mean)
     ob = bounds.sel(source="obs", strategy="FOSIR", drop=True).rename(region="target")
-    thr = ob if detrend else ob - (tgt - oa1t)
+    anomaly_bounds = level["detrend"] or level["split"] is not None  # bounds already relative to the level
+    thr = ob if anomaly_bounds else ob - (tgt - oa1t)
     cats = xr.DataArray([-1, 0, 1], dims="category", coords={"category": [-1, 0, 1]})
     ocat_t = oc1.rename(region="target")
     rps, gprob = {}, {}
@@ -465,7 +483,7 @@ def precip_full(model_p, obs_p, pred, table, detrend, cfg, draws, nc_path, attrs
                 "obs_tercile_bounds_anom": thr.assign_attrs(units="mm"), "obs_category": ocat_t,
                 "climatology_ensemble": reg_s["clim_ens"]},
                attrs=dict(attrs, target="first-winter DJF regional precipitation total (mm); target = region",
-                          detrend="training-fold linear trend" if detrend else "none",
+                          detrend=level_desc(level),
                           processing_level="cross-validated benchmark forecasts (training-only fits)")).to_netcdf(nc_path)
 
     def keys(m, t):

@@ -161,7 +161,7 @@ def obs_by_start(obs, init_months, years, leads):
                      ).assign_coords(init_month=list(init_months))
 
 
-def cv_anomalies(model, obs, table, detrend=False):
+def cv_anomalies(model, obs, table, detrend=False, split=None):
     """Cross-validated anomalies of the evaluated starts.
 
     ``model``: (strategy, init_month, init_year, member, ...); ``obs``: (init_month, init_year, ...),
@@ -170,7 +170,8 @@ def cv_anomalies(model, obs, table, detrend=False):
     the observed climatology the mean of the observations of the same starts; both are removed
     from the year-y start. With ``detrend`` (sensitivity) the climatologies are instead the
     least-squares lines in start year through the same training values (model: the training
-    starts' ensemble means), evaluated at year y. Returns (model_anom, obs_anom with a strategy
+    starts' ensemble means), evaluated at year y; with ``split`` (a start year) they are the means of the
+    training starts in year y's regime (``fold_level``). Returns (model_anom, obs_anom with a strategy
     dimension, n_train).
     """
     ma, oa = xr.full_like(model, np.nan), xr.full_like(model.isel(member=0, drop=True), np.nan)
@@ -183,11 +184,11 @@ def cv_anomalies(model, obs, table, detrend=False):
                 yrs = training_years(table, int(fy), str(s), int(m))
                 x = model.sel(strategy=s, init_month=m)
                 o = obs.sel(init_month=m)
-                if detrend:
+                if detrend or split is not None:
                     em = x.sel(init_year=yrs).mean("member").transpose("init_year", ...)
                     ot = o.sel(init_year=yrs).transpose("init_year", ...)
-                    mc = xr.DataArray(fold_level(yrs, em.values, fy, True)[1], dims=em.dims[1:])
-                    oc = xr.DataArray(fold_level(yrs, ot.values, fy, True)[1], dims=ot.dims[1:])
+                    mc = xr.DataArray(fold_level(yrs, em.values, fy, detrend, split)[1], dims=em.dims[1:])
+                    oc = xr.DataArray(fold_level(yrs, ot.values, fy, detrend, split)[1], dims=ot.dims[1:])
                 else:
                     mc, oc = model_climatology(x, yrs), o.sel(init_year=yrs).mean("init_year")
                 ma.loc[dict(strategy=s, init_month=m, init_year=fy)] = x.sel(init_year=fy) - mc
@@ -196,7 +197,8 @@ def cv_anomalies(model, obs, table, detrend=False):
     return ma, oa, ntr
 
 
-def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method="linear", detrend=False):
+def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method="linear", detrend=False,
+                             split=None):
     """Tercile probabilities of the evaluated starts and the observed categories.
 
     For fold y, strategy s and start month m (and each remaining coordinate, e.g. region): model
@@ -205,7 +207,8 @@ def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method
     members in each category (-1, 0, +1). With ``detrend`` (sensitivity) the training-start linear
     trend (``fold_level``; model: of the training starts' ensemble means) is removed from the training
     values and, extrapolated, from the year-y values before the thresholds and categories, so the
-    bounds are then anomalies. Returns (prob (..., category), obs_category, bounds).
+    bounds are then anomalies. ``split`` does the same with the regime means (``fold_level``).
+    Returns (prob (..., category), obs_category, bounds).
     """
     other = [d for d in model.dims if d not in ("strategy", "init_month", "init_year", "member")]
     cats = [-1, 0, 1]
@@ -226,9 +229,9 @@ def cv_tercile_probabilities(model, obs, table, quantiles=(1 / 3, 2 / 3), method
                     ot = np.asarray(o.isel(pt=p).sel(init_year=yrs).values, float)
                     x0 = x.isel(pt=p).sel(init_year=fy).values
                     o0 = float(o.isel(pt=p).sel(init_year=fy).values)
-                    if detrend:
-                        lm, lm0 = fold_level(yrs, xt.mean(1), fy, True)
-                        lo, lo0 = fold_level(yrs, ot, fy, True)
+                    if detrend or split is not None:
+                        lm, lm0 = fold_level(yrs, xt.mean(1), fy, detrend, split)
+                        lo, lo0 = fold_level(yrs, ot, fy, detrend, split)
                         xt, x0, ot, o0 = xt - lm[:, None], x0 - lm0, ot - lo, o0 - lo0
                     bm = terciles(xt.ravel(), quantiles, method)
                     bo = terciles(ot, quantiles, method)
@@ -275,14 +278,25 @@ def bootstrap_years(score, years, n=2000, seed=0):
 # -----------------------------------------------------------------------------
 # Training-fold level (mean or linear trend), benchmarks, CRPS, block bootstrap
 # -----------------------------------------------------------------------------
-def fold_level(train_years, train_values, fold_year, detrend=False):
+def fold_level(train_years, train_values, fold_year, detrend=False, split=None):
     """Reference level of a fold from its training starts only.
 
-    ``train_values`` (n_train, ...). Without ``detrend`` the level is the training mean; with it, the
-    least-squares line in start year through the training values. Returns (level at each training
-    year (n_train, ...), level at ``fold_year`` (...)).
+    ``train_values`` (n_train, ...). By default the level is the training mean. With ``detrend``, the
+    least-squares line in start year through the training values. With ``split`` (a start year), the mean
+    of the training starts on the same side of ``split`` (years >= split or < split): each training year
+    gets its own regime's mean, the fold year the mean of its regime. Returns (level at each training year
+    (n_train, ...), level at ``fold_year`` (...)).
     """
     v = np.asarray(train_values, float)
+    if detrend and split is not None:
+        raise ValueError("detrend and split are exclusive")
+    if split is not None:
+        late = np.asarray(train_years) >= split
+        if late.all() or not late.any():
+            raise ValueError(f"split {split}: the training starts lie on one side only")
+        m_late, m_early = v[late].mean(0), v[~late].mean(0)
+        lev = np.where(late.reshape((-1,) + (1,) * (v.ndim - 1)), m_late, m_early)
+        return lev, (m_late if fold_year >= split else m_early)
     mean = v.mean(0)
     if not detrend:
         return np.broadcast_to(mean, v.shape), mean
@@ -292,7 +306,7 @@ def fold_level(train_years, train_values, fold_year, detrend=False):
     return mean + slope * tt, mean + slope * (float(fold_year) - np.mean(train_years))
 
 
-def cv_regression(predictors, target, table, strategy, detrend=False):
+def cv_regression(predictors, target, table, strategy, detrend=False, split=None):
     """Cross-validated linear regressions of observed targets on observed predictors.
 
     ``predictors``: (init_month, init_year, predictor); ``target``: (init_month, init_year, target).
@@ -300,7 +314,7 @@ def cv_regression(predictors, target, table, strategy, detrend=False):
     the training level (``fold_level``); least squares of the target anomalies on the predictor anomalies
     (the anomalies have zero training mean, so this equals a fit with intercept); predictive standard
     deviation s * sqrt(1 + 1/n + x0' (X'X)^-1 x0), s the residual standard deviation with n - p - 1
-    degrees of freedom (n - p - 2 with ``detrend``). Also returns the persistence forecast of the first
+    degrees of freedom (n - p - 2 with ``detrend`` or ``split``, which fit one more level parameter). Also returns the persistence forecast of the first
     predictor (its anomaly, unscaled) with the RMS of its training errors, and the climatological
     ensemble (the training target anomalies). Dataset (init_month, init_year, target[, clim_member]).
     """
@@ -315,13 +329,13 @@ def cv_regression(predictors, target, table, strategy, detrend=False):
         Y = target.sel(init_month=m).transpose("init_year", "target")
         for j, fy in enumerate(years):
             yrs = training_years(table, int(fy), strategy, int(m))
-            xl, x0l = fold_level(yrs, X.sel(init_year=yrs).values, fy, detrend)
-            yl, y0l = fold_level(yrs, Y.sel(init_year=yrs).values, fy, detrend)
+            xl, x0l = fold_level(yrs, X.sel(init_year=yrs).values, fy, detrend, split)
+            yl, y0l = fold_level(yrs, Y.sel(init_year=yrs).values, fy, detrend, split)
             xa, ya = X.sel(init_year=yrs).values - xl, Y.sel(init_year=yrs).values - yl
             x0, y0 = X.sel(init_year=fy).values - x0l, Y.sel(init_year=fy).values - y0l
             b, *_ = np.linalg.lstsq(xa, ya, rcond=None)  # (p, target)
             n = len(yrs)
-            dof = n - p - (2 if detrend else 1)
+            dof = n - p - (2 if (detrend or split is not None) else 1)
             s = np.sqrt(((ya - xa @ b) ** 2).sum(0) / dof)
             lev = 1.0 + 1.0 / n + x0 @ np.linalg.solve(xa.T @ xa, x0)
             out["mean"][i, j], out["sd"][i, j] = x0 @ b, s * np.sqrt(lev)
