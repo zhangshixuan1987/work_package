@@ -1,0 +1,121 @@
+# `s2s_heatwave_history`: heat wave onset in the 1980-2018 May-1 coupled E3SMv3 S2S hindcasts
+
+**Purpose: background for the 2012 study** ([`../hind_heatwave_2012`](../hind_heatwave_2012/METHODS.md)): does
+E3SMv3 represent heat wave onset over the central U.S. in general (frequency, duration, warming across the onset,
+intensity, antecedent rain / soil water / evaporative fraction, the ridge), does it forecast the observed events at
+1-3-month leads, and is 2012 an exceptional or an ordinary case?
+
+**A different system from the 2012 hindcasts.** These are fully coupled WCYCL20TR hindcasts (interactive ocean and
+sea ice, one start on 1 May, BruteForce / FOSIRL initial states, 10 members); the 2012 study uses F20TR hindcasts
+(atmosphere and land with prescribed SST and sea ice, May 16-31 starts, 20 members). The atmosphere and land
+components are the same (EAM / ELM v3), so:
+
+* **transfers, as background**: the model's ability to produce realistic onsets and their land and ridge
+  preconditioning (a property of the atmosphere-land model), and the observed-event climatology (where 2012 ranks
+  among 1980-2018 events);
+* **does not transfer**: forecast skill, timing and drift (they depend on the coupled ocean, the initial states and
+  the start date); the May-1 climatology and thresholds are not used for the 2012 F20TR hindcasts.
+
+**Configuration check (2026-12-15; run namelists and history-file metadata of BruteForce 2012-05-01 EN00 and
+F20TR CLIM_BASE 2012-05-16 EN01).** Same: EAM v3 (`EAM%CMIP6`: 80 layers, P3, ZM, CLUBB, chemUCI/Linozv3/MAM5) and
+ELM (`ELM%CNPRDCTCBCTOP`), every physics and tuning entry of `atm_in` and `lnd_in`, the ne30pg2_r05 grid, the
+topography file, transient PFTs from the same land-use timeseries, no crop model. Different: the ocean and sea ice
+(compset `20TRSOI` with MPAS-Ocean and MPAS-Seaice vs `20TR` with DOCN and prescribed sea ice); `ieflx_opt` 3 vs 0
+(the coupled energy-flux correction to the ocean); the base ELM surface dataset (simyr1850 vs simyr2010; the PFT
+fractions come from the shared transient land-use timeseries in both); the build (E3SM maint-3.0 34bd782d18,
+16 Jun 2026, vs 1eda4d4dca, whose source tree is no longer on disk, so a code diff was not possible); and the
+initial states.
+
+One notebook: `01_compute_and_plot_historical_baseline.ipynb`. Settings `HeatwaveHistorySettings`
+(`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and
+`figure/s2s_heatwave_history/`. Region, ridge box and event rules are those of the 2012 study.
+
+## 1. Data and methods
+
+* **Hindcasts**: the E3SMv3 S2S hindcasts (`HeatwaveHistorySettings`; fully coupled WCYCL20TR with interactive ocean
+  and sea ice, ne30pg2/r05/IcoswISC30E3r5; the 2012 F20TR hindcasts instead prescribe SST and sea ice),
+  two sources: Reanalysis (BruteForce) and FOSIRL (JRA55_FOSIRL); start 1 May 1980-2018, 10 members (EN00-EN09),
+  daily output 1 May-31 July (lead 1-92; 2-year runs, only the first summer used). 390 integrations per source; FOSIRL
+  has no daily land output in 9 years (its land variables are NaN there). Root: notebook input `S2S_HINDCAST_ROOT`.
+* **Observations**: ERA5 1-degree daily means (TREFHT, PRECT, LHFLX, SHFLX, Z500) and ERA5-Land soil water above
+  10 cm (joint_v1, ELM layers, summed over 0-10 cm; model SOILWATER_10CM).
+* **Series**: regional daily means over the land of 35-45N, 105-85W (Z500 over the ridge box 35-50N, 110-80W, all
+  points), as in `hind_heatwave_2012`; EF = LHFLX / (LHFLX + SHFLX) of the regional means.
+* **Reference (leave one year out)**: for scored year Y, the climatology and the 90th percentile of every calendar day
+  (= lead day) come from the other 38 start years, pooled over +-7 days (and over members for the model). The model
+  climatology minus ERA5's is the lead-dependent drift. The 2012 row is built without 2012. No detrending (the
+  1980-2018 warming stays in both).
+* **Thresholds**: *observed* (ERA5 percentile, raw model temperature against the ERA5 climatology: magnitude) and
+  *model* (the hindcasts' percentile and climatology: an unusual event for the model's own climate). Both kept.
+* **Events**: at least 3 days above the threshold, onset 1 June-31 July. Metrics as in `hind_heatwave_2012` notebooks 04/11: duration,
+  peak, onset-phase anomaly (onset to peak), pre-onset anomaly (7 days), warming across the onset, accumulated
+  exceedance; rain over the 30 days before, soil water over the 3 days before, EF, SHFLX and the ridge over the
+  pre-onset week, the ridge over the onset phase. Process anomalies are against each one's own climatology.
+* **Representation** (dates ignored): statistics of ERA5 events against member events; ratio (heat metrics) or
+  difference (process anomalies) with the interval from the same resampled years. Onset-aligned composites compare
+  ERA5 and model events selected by the same threshold crossing (like with like).
+* **Skill**: daily member fraction above the threshold and inside a heat wave; BSS against the leave-one-year-out
+  climatological frequency, ROC area, by half-month window and for June-July; ACC of the window-mean ensemble-mean
+  anomaly. Per observed event: matched (an event within +-7 days) minus the chance rate of the member series
+  (`onset_metrics`, `hind_heatwave_2012` notebook 04), and the member warming at the observed onset.
+* **Clustering**: members share the verifying year; every interval (5-95 %) resamples start years with all their
+  members, never members as independent events.
+* **2012 placement**: the observed 2012 event (largest accumulated exceedance from June against the 1980-2018
+  threshold) ranked among all ERA5 events; the 2012 forecast (matched - chance, member warming) among the forecasts
+  of the other observed events.
+* **Implication** (`implication`): onset warming systematically too weak (model-threshold warming ratio, 95 % bound
+  below 0.8) -> a common forecast-system / process deficiency; otherwise realistic warming but observed events poorly
+  timed (matched - chance, 5 % bound at or below 0) -> predictability, atmospheric evolution and probability skill;
+  otherwise represented in general but not in 2012 (2012 matched - chance below the 10th percentile of the other
+  events) -> the 2012 circulation and land preconditioning. The table reports the evidence; the reading is ours.
+* **Transfer of the reference**: the May-1 drift is compared with the AMIP bias (`model_climatology`) that `hind_heatwave_2012`
+  notebooks 04-14 remove from the F20TR hindcasts (2001-2014 without 2012). A different system (fully coupled, interactive
+  ocean and sea ice, initialized 1 May) drifts differently, so the May-1 reference is not used for the May 16-31 F20TR starts unless the two agree.
+* **Not done**: a May-1 reanalysis-atmosphere / DART-land experiment (no May-1 DART land state exists: the May
+  cycling starts on 16 May); the May 16-31 factorial stays the controlled design.
+
+## 2. Results
+
+**First results (2026-12-15, 1980-2018, both sources; 5-95 % year-resampled intervals).**
+
+| Aspect | ERA5 | Reanalysis | FOSIRL | Reading |
+|---|---|---|---|---|
+| events per summer, model threshold (ERA5 threshold) | 0.80 | 0.85 (3.09) | 0.85 (3.04) | model threshold: realistic frequency; raw model: about 4 x too many (drift) |
+| duration (days), model threshold | 4.8 | 5.0 | 4.8 | realistic |
+| warming across the onset (K, median) | 2.83 | 3.02 (ratio 1.07, 0.91-1.21) | 3.09 (1.09, 0.92-1.23) | **realistic** |
+| onset-phase / peak anomaly (K, median) | 3.84 / 4.46 | 4.59 / 5.14 | 4.58 / 5.20 | 15-20 % too strong |
+| antecedent rain / pre-onset EF anomaly | -0.48 mm/day / -0.027 | -0.40 / -0.024 | -0.50 / -0.029 | same preconditioning as ERA5 |
+| pre-onset soil water anomaly (kg m-2, 0-10 cm) | -2.7 | -1.3 | -1.5 | half of ERA5's drying |
+| ridge Z500 anomaly pre-onset / onset phase (m) | +22 / +42 | +25 / +59 | +23 / +58 | ridge-driven like ERA5; onset-phase ridge stronger |
+| pre-onset EF (raw) | 0.74 | 0.63 | 0.63 | the coupled model is drier in absolute terms |
+| matched - chance, 31 observed events | | -0.05 (-0.08 to -0.02) | +0.02 (-0.01 to +0.05) | **no timing information** |
+| member warming at the observed onsets (K) | 2.8 | about 0 | about 0 | observed onsets not forecast |
+| event-day BSS / ROC area, June-July (model threshold) | | -0.09 / 0.54 | -0.10 / 0.53 | no probabilistic skill beyond climatology |
+| ACC of the June-July mean anomaly | | 0.31 (0.07-0.53) | 0.35 (0.09-0.56) | some seasonal-mean skill |
+
+* **Implication: realistic warming, observed events poorly timed** for both sources. The model represents
+  heat wave onset (frequency, duration, warming, rain/EF preconditioning and the ridge all as in ERA5, the onset-phase
+  intensity even 15-20 % too strong). It does not place the observed events at 1-3-month leads: matched - chance is
+  zero, BSS below zero, members do not warm at the observed onsets.
+* **Role: supporting, not calibrating.** The May-1 hindcasts are a different system (fully coupled with interactive
+  ocean and sea ice where the F20TR runs prescribe SST and sea ice; one start on
+  1 May, BruteForce / FOSIRL initial states, 10 members, a different drift) from the F20TR 2012 hindcasts of
+  `hind_heatwave_2012`. They show that the model *family* can produce realistic onsets and that observed onsets are rarely placed
+  at these leads, which makes weak timing in 2012 unsurprising; they do not set thresholds, references or expected
+  skill for the 2012 experiments, and they do not show why the 2012 hindcasts miss the onset (`hind_heatwave_2012/METHODS.md` sections 4b and 5).
+  The boundary conditions also differ in information: the F20TR runs are given the observed SST and sea ice of the
+  forecast period (information about the target dates), while the coupled runs must predict them and can drift
+  (the +2.3 to +2.8 K warm drift by 27 June, below). Coupled skill is therefore not an upper or lower bound for the
+  F20TR runs, and ocean-atmosphere feedbacks present here are absent from the F20TR runs.
+* **2012 is not an exceptional forecast failure**: its forecast sits at the median of the other observed events
+  (matched - chance percentile 0.50 Reanalysis, 0.46 FOSIRL). What is exceptional is **the observed event**: with the
+  1980-2018 threshold it also starts on 27 June (to 7 July, 11 days); among the 31 ERA5 events of 1980-2018 it is
+  the longest but one (96th percentile), has the largest accumulated exceedance (100th), the driest antecedent rain
+  (0th), soil water (4th) and EF (4th) and the largest pre-onset sensible heat (100th), with an ordinary ridge
+  before the onset (54th) and a weaker one in the onset phase (36th). The 2012 onset was land-preconditioned to an
+  extreme with an ordinary ridge, which is where land initialization could matter most.
+* **Transfer of the reference: no.** The May-1 coupled hindcasts drift warm faster than the AMIP bias that `hind_heatwave_2012`
+  notebooks 04-14 remove: TREFHT +2.8 K (Reanalysis) / +2.3 K (FOSIRL) on 27 June against +1.0 K for AMIP; ridge-box Z500
+  +39 / +33 m against +28 m. The May-1 reference is used only within this directory.
+* **Caveats**: 31 observed events in 39 years; FOSIRL soil water missing in 9 years; no detrending.
+

@@ -181,11 +181,11 @@ class HeatwaveSettings(_Settings):
 
 @dataclass(frozen=True)
 class HeatwaveHistorySettings(_Settings):
-    """jupyter/hind_heatwave_2012 notebook 13: heat wave onset in the E3SMv3 S2S May-1 hindcasts 1980-2018
-    (coupled WCYCL20TR, 10 members, daily output 1 May-31 July), the historical baseline for the 2012 study.
+    """jupyter/s2s_heatwave_history: heat wave onset in the E3SMv3 S2S May-1 hindcasts 1980-2018
+    (coupled WCYCL20TR, 10 members, daily output 1 May-31 July), background for the 2012 study.
 
     The region, ridge box and event rules are those of ``HeatwaveSettings``; the climatologies and thresholds
-    are rebuilt from the 39 hindcast years, leaving the scored year out (``METHODS.md`` section 4e).
+    are rebuilt from the 39 hindcast years, leaving the scored year out (``s2s_heatwave_history/METHODS.md``).
     """
     paths: RunPaths
     hindcast_root: Path                         # S2S hindcast archive: <root>/<case>/<ENxx>/post/... (notebook input)

@@ -1,6 +1,6 @@
-"""Heat wave onset in the E3SMv3 S2S May-1 hindcasts 1980-2018 (``jupyter/hind_heatwave_2012`` notebook 13).
+"""Heat wave onset in the coupled E3SMv3 S2S May-1 hindcasts 1980-2018 (``jupyter/s2s_heatwave_history``).
 
-The historical baseline for the 2012 initialization study (``METHODS.md`` section 4e): can the coupled model
+Background for the 2012 initialization study (``jupyter/s2s_heatwave_history/METHODS.md``): can the coupled model
 represent heat wave onset in general, does it forecast the observed events, and is 2012 an exceptional or a
 systematic failure? Two hindcast sources (``HeatwaveHistorySettings.sources``), 39 start years x 10 members,
 daily output 1 May-31 July; ERA5 (daily means, 1 degree) and ERA5-Land (soil water) as the observations.
@@ -720,7 +720,7 @@ def compatibility(cfg, model: dict, obs: xr.Dataset, *, observation_root, amip_r
 # Workflow: cached products
 # ---------------------------------------------------------------------------
 class HeatwaveHistory:
-    """Cached products of notebook 13 (``history_*`` files in the hind_heatwave_2012 data directory)."""
+    """Cached products of ``jupyter/s2s_heatwave_history`` (``history_*`` files in its data directory)."""
 
     def __init__(self, settings: HeatwaveHistorySettings, *, force_compute: bool = False, force_inputs: bool = False):
         self.cfg = settings

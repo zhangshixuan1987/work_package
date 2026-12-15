@@ -251,6 +251,14 @@ The 2012 central U.S. heat wave onset study: how atmospheric and land initializa
 8. `08_compute_and_plot_contrasts.ipynb` - ensemble contrasts.
 9. `09_compute_and_plot_threshold_sensitivity.ipynb` - sensitivity of the event definition.
 
+10-12 and 14 (early verification, land pathway, onset fidelity, circulation on the observed dates): see [`hind_heatwave_2012/README.md`](hind_heatwave_2012/README.md).
+
+## `s2s_heatwave_history/`
+
+Background for the 2012 heat wave study: heat wave onset over the central U.S. in the 1980-2018 May-1 fully coupled E3SMv3 S2S hindcasts (WCYCL20TR; Reanalysis = BruteForce and FOSIRL = JRA55_FOSIRL, 39 years x 10 members) against ERA5 and ERA5-Land. Same atmosphere and land model configuration as the F20TR hindcasts, interactive ocean and sea ice instead of prescribed SST: onset representation is background, skill and drift are not transferred. Data, methods and results: [`s2s_heatwave_history/METHODS.md`](s2s_heatwave_history/METHODS.md). Settings `HeatwaveHistorySettings` (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and `figure/s2s_heatwave_history/`.
+
+1. `01_compute_and_plot_historical_baseline.ipynb` - lead-dependent reference and drift, event representation, probability and event skill, 2012 placement, compatibility with the AMIP bias of the 2012 study.
+
 ## `hind_ic_test/`
 
 Data, methods and results: [`hind_ic_test/METHODS.md`](hind_ic_test/METHODS.md).
