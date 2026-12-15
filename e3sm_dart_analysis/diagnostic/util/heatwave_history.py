@@ -616,6 +616,18 @@ def _rank(values, x) -> float:
     return float((v < x).mean() + 0.5 * (v == x).mean()) if v.size and np.isfinite(x) else np.nan
 
 
+def _event_info(ev) -> dict:
+    return dict(onset=ev.onset, end=ev.end, days=int(ev.days), peak_anomaly=float(ev.peak_anomaly),
+                onset_warming=float(ev.onset_warming))
+
+
+def observed_event_2012(cfg, events: pd.DataFrame) -> dict:
+    """The observed target-year event: the ERA5 event with the largest accumulated exceedance (onset, end, days,
+    peak anomaly, onset warming); empty if ERA5 has none that year."""
+    obs = events[(events.group == "ERA5") & (events.year == cfg.target_year)]
+    return _event_info(obs.sort_values("accumulated_exceedance", ascending=False).iloc[0]) if len(obs) else {}
+
+
 def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[dict, pd.DataFrame]:
     """The observed 2012 event (the largest accumulated exceedance with onset in ``search_window``) among all ERA5
     events, and the 2012 forecasts among the forecasts of the other observed events (percentile ranks)."""
@@ -644,9 +656,7 @@ def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[
         x = float(this.member_warming.iloc[0] / this.obs_warming.iloc[0])
         rows.append(dict(kind="forecast of the observed event", source=s, statistic="warming_ratio",
                          value_2012=x, historical_median=float(w.median()), percentile=_rank(w, x)))
-    info = dict(onset=ev.onset, end=ev.end, days=int(ev.days), peak_anomaly=float(ev.peak_anomaly),
-                onset_warming=float(ev.onset_warming))
-    return info, pd.DataFrame(rows)
+    return _event_info(ev), pd.DataFrame(rows)
 
 
 def implication(cfg, rep: pd.DataFrame, ess: pd.DataFrame, place: pd.DataFrame, *, weak_ratio: float = 0.8,
@@ -1025,7 +1035,7 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
 
 
 # ---------------------------------------------------------------------------
-# Bridge to the 2012 F20TR hindcasts (notebook 02 here; hind_heatwave_2012 notebook 15)
+# Bridge to the 2012 F20TR hindcasts (notebook 05 here; hind_heatwave_2012 notebook 15)
 # ---------------------------------------------------------------------------
 # The coupled and the F20TR hindcasts share the EAM v3 / ELM physics (METHODS.md here), so the within-model relation
 # between the onset temperature, the ridge and the pre-onset evaporative fraction is estimated here from many

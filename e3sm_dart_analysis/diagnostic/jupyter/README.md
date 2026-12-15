@@ -257,8 +257,13 @@ The 2012 central U.S. heat wave onset study: how atmospheric and land initializa
 
 Background for the 2012 heat wave study: heat wave onset over the central U.S. in the 1980-2018 May-1 fully coupled E3SMv3 S2S hindcasts (WCYCL20TR; Reanalysis = BruteForce and FOSIRL = JRA55_FOSIRL, 39 years x 10 members) against ERA5 and ERA5-Land. Same atmosphere and land model configuration as the F20TR hindcasts, interactive ocean and sea ice instead of prescribed SST: onset representation is background, skill and drift are not transferred. Data, methods and results: [`s2s_heatwave_history/METHODS.md`](s2s_heatwave_history/METHODS.md). Settings `HeatwaveHistorySettings` (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and `figure/s2s_heatwave_history/`.
 
-1. `01_compute_and_plot_historical_baseline.ipynb` - lead-dependent reference and drift, event representation, probability and event skill, 2012 placement, compatibility with the AMIP bias of the 2012 study.
-2. `02_compute_and_plot_onset_sensitivity.ipynb` - the model's onset sensitivity to the ridge and the pre-onset EF on fixed windows: the bridge applied in `hind_heatwave_2012/15`.
+One diagnostic and one message per notebook; 01 reads the hindcasts once and caches the series, 02-05 reuse the cache.
+
+1. `01_compute_and_plot_reference_and_drift.ipynb` - lead-dependent reference and drift (leave one year out) and its compatibility with the AMIP bias of the 2012 study: the May-1 drift does not transfer.
+2. `02_compute_and_plot_event_representation.ipynb` - heat wave events against ERA5 (model and observed thresholds), onset-aligned composites: onset is represented realistically.
+3. `03_compute_and_plot_forecast_skill.ipynb` - probability skill (BSS, ROC, ACC) and matched - chance per observed event: no timing information at 1-3-month leads.
+4. `04_compute_and_plot_2012_placement.ipynb` - 2012 among the observed events and their forecasts, and the implication table: a typical forecast miss of an observed event extreme in land preconditioning.
+5. `05_compute_and_plot_onset_sensitivity.ipynb` - the model's onset sensitivity to the ridge and the pre-onset EF on fixed windows: the bridge applied in `hind_heatwave_2012/15`.
 
 ## `hind_ic_test/`
 

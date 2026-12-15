@@ -26,7 +26,7 @@ fractions come from the shared transient land-use timeseries in both); the build
 16 Jun 2026, vs 1eda4d4dca, whose source tree is no longer on disk, so a code diff was not possible); and the
 initial states.
 
-Notebooks: `01_compute_and_plot_historical_baseline.ipynb` (sections 1-2), `02_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study). Settings `HeatwaveHistorySettings`
+Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `02_compute_and_plot_event_representation.ipynb` (representation), `03_compute_and_plot_forecast_skill.ipynb` (skill), `04_compute_and_plot_2012_placement.ipynb` (2012 placement and implication) for sections 1-2; `05_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study). Settings `HeatwaveHistorySettings`
 (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and
 `figure/s2s_heatwave_history/`. Region, ridge box and event rules are those of the 2012 study.
 
@@ -119,7 +119,7 @@ Notebooks: `01_compute_and_plot_historical_baseline.ipynb` (sections 1-2), `02_c
   +39 / +33 m against +28 m. The May-1 reference is used only within this directory.
 * **Caveats**: 31 observed events in 39 years; FOSIRL soil water missing in 9 years; no detrending.
 
-## 3. The onset sensitivity: a bridge to the 2012 study (notebook 02)
+## 3. The onset sensitivity: a bridge to the 2012 study (notebook 05)
 
 **Purpose.** Link the two directories through a property of the shared atmosphere-land model rather than through
 skill: how strongly the onset-phase temperature depends on the ridge and on the pre-onset land state. Estimated
