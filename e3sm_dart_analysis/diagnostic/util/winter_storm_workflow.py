@@ -1,4 +1,4 @@
-"""Workflow of the January 2012 Pacific Northwest storm notebooks (``hind_lead_eval/07a-07d``).
+"""Workflow of the January 2012 Pacific Northwest storm notebooks (``hind_lead_eval/08a-08d``).
 
 ``WinterStormCase`` holds one set of ``WinterStormSettings`` and gives every notebook the same products,
 each computed once and cached on disk with the settings it depends on:

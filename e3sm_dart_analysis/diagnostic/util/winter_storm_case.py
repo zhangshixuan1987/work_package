@@ -1,4 +1,4 @@
-"""Case study of the January 2012 Pacific Northwest storm in the F20TR hindcasts (``hind_lead_eval/07``).
+"""Case study of the January 2012 Pacific Northwest storm in the F20TR hindcasts (``hind_lead_eval/08a-08d``).
 
 The Dec 2011 starts are verified on a fixed observed window (16-20 Jan 2012): regional daily
 temperature and precipitation of every member against ERA5 and GPCP, member event metrics, event

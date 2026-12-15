@@ -1,4 +1,4 @@
-"""Radiative/chemical tracer initialization of the F20TR hindcasts (``hind_lead_eval/08``).
+"""Radiative/chemical tracer initialization of the F20TR hindcasts (``hind_lead_eval/S3``).
 
 HYB_BASE starts from the bare ERA5 eam.i (T, U, V, Q, PS, CLDLIQ, CLDICE): ozone, the linoz gases the radiation
 reads (``rad_climate``: H2OLNZ, O3, N2OLNZ, CH4LNZ), aerosols and chemistry start near zero. ERA5CLIMFILL is the
@@ -136,7 +136,7 @@ def _stats(diff: xr.DataArray, var_of_diff: xr.DataArray, member_var: xr.DataArr
 def last_lead(flag: np.ndarray, leads: np.ndarray) -> int:
     """Last lead day on which ``flag`` is True (0 when never)."""
     hit = np.flatnonzero(np.asarray(flag, dtype=bool))
-    return int(leads[hit[-1]]) if hit.size else 0
+    return np.asarray(leads)[hit[-1]].item() if hit.size else 0   # int for lead days, float for 6-hourly leads
 
 
 def recovery(stats: xr.Dataset, k: float, z_crit: float) -> dict:
@@ -145,7 +145,7 @@ def recovery(stats: xr.Dataset, k: float, z_crit: float) -> dict:
     leads = stats.lead.values
     d = stats.delta.values
     peak = int(np.nanargmax(np.abs(d))) if np.isfinite(d).any() else 0
-    return dict(day1=float(d[0]), peak=float(d[peak]), peak_lead=int(leads[peak]),
+    return dict(day1=float(d[0]), peak=float(d[peak]), peak_lead=np.asarray(leads)[peak].item(),
                 spread_at_peak=float(stats.spread.values[peak]),
                 outside_spread_until=last_lead(np.abs(d) > k * stats.spread.values, leads),
                 significant_until=last_lead(np.abs(stats.z.values) > z_crit, leads))
@@ -235,9 +235,11 @@ def plot_regional_series(series: dict, obs: dict, variables, *, seasons, region_
 
 @readable
 def plot_contrast_curves(table: pd.DataFrame, variables, *, contrasts: dict, seasons, region: str, region_label: str,
-                         units: dict, k: float, z_crit: float, max_lead: int = 56) -> plt.Figure:
+                         units: dict, k: float, z_crit: float, max_lead: int = 56,
+                         labels: dict | None = None, xlabel: str = "Lead day") -> plt.Figure:
     """Contrasts a - b by lead day (rows ``variables``, columns ``seasons``): the difference with its +-z_crit
-    standard-error band, and the +-k x member spread of the first contrast (grey), its recovery day dotted."""
+    standard-error band, and the +-k x member spread of the first contrast (grey), its recovery day dotted.
+    ``labels`` ({name: legend text}) names contrasts that are not a pair (default ``contrast_label(pair)``)."""
     t = table[table.region == region]
     names = [n for n in contrasts if n in set(t.contrast)]
     fig, axes = _season_grid(variables, seasons)
@@ -252,8 +254,9 @@ def plot_contrast_curves(table: pd.DataFrame, variables, *, contrasts: dict, sea
                 if n == names[0]:
                     ax.fill_between(d.lead, -k * d.spread, k * d.spread, color="0.85", linewidth=0, zorder=0)
                     out = d.lead[np.abs(d.delta) > k * d.spread]
-                    if len(out) and out.max() < max_lead:
-                        ax.axvline(out.max() + 1, color=color, linestyle=":", linewidth=1.4)
+                    step = float(np.median(np.diff(d.lead))) if len(d) > 1 else 1.0   # 1 day, or 0.25 (6-hourly)
+                    if len(out) and out.max() < d.lead.max():
+                        ax.axvline(out.max() + step, color=color, linestyle=":", linewidth=1.4)
                 ax.fill_between(d.lead, d.delta - z_crit * d.se, d.delta + z_crit * d.se, color=color, alpha=0.25,
                                 linewidth=0)
                 ax.plot(d.lead, d.delta, color=color, linewidth=2.2 if n == names[0] else 1.6)
@@ -261,9 +264,9 @@ def plot_contrast_curves(table: pd.DataFrame, variables, *, contrasts: dict, sea
             _lead_days(ax, max_lead)
         axes[i, 0].set_ylabel(f"Δ{v} [{units.get(v, '')}]")
     for ax in axes[-1]:
-        ax.set_xlabel("Lead day")
+        ax.set_xlabel(xlabel)
     handles = [Line2D([], [], color=c, linewidth=2) for _, c in zip(names, CONTRAST_COLORS)]
-    labels = [contrast_label(contrasts[n]) for n in names]
+    labels = [labels[n] if labels and n in labels else contrast_label(contrasts[n]) for n in names]
     handles += [Patch(color="0.85"), Line2D([], [], color=CONTRAST_COLORS[0], linestyle=":")]
     labels += [f"±{k:g} x member spread", "recovered (inside the spread from then on)"]
     fig.legend(handles, labels, loc="outside lower center", ncols=min(len(labels), 3), **LEGEND_BOX)

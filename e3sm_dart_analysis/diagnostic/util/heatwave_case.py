@@ -1,4 +1,4 @@
-"""Case study of the summer 2012 central U.S. heat wave in the F20TR hindcasts (``hind_lead_eval/06``).
+"""Case study of the summer 2012 central U.S. heat wave in the F20TR hindcasts (``jupyter/hind_heatwave_2012``, notebooks 01-09).
 
 Steps: the simulation coverage of the observed event, the event defined from observations
 (calendar-day percentile of daily-mean 2-m temperature), regional daily series of every member
@@ -75,7 +75,8 @@ def _load_member_box(args):
     """One (start, member) daily field on the box, loaded: (lead, lat, lon) (a process-pool task)."""
     config, init, member, variable, n_days, box, data_root, land_support_dir, names = args
     set_case_names(names)   # the caller's case names, whatever the worker start method
-    da = open_member_daily(config, init, member, variable, max_lead=n_days, data_root=data_root,
+    from util.land_atm import open_member_field   # catalog, derived (e.g. SM_1M) and soil-layer variables
+    da = open_member_field(config, init, member, variable, max_lead=n_days, data_root=data_root,
                            land_support_dir=land_support_dir, box=box)
     return to_box(da, box).drop_vars("time", errors="ignore").load()
 
@@ -255,6 +256,85 @@ def heat_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, area: np.ndarray
 
 
 # ---------------------------------------------------------------------------
+# Onset: events of each member against the observed onset
+# ---------------------------------------------------------------------------
+def series_events(anom: np.ndarray, times, thr_anom: np.ndarray, min_days: int = 3) -> list[dict]:
+    """Runs of at least ``min_days`` days with ``anom`` above ``thr_anom`` (the observed event definition applied
+    to any regional anomaly series): onset, end, length, peak anomaly and date."""
+    t = pd.DatetimeIndex(times)
+    flag = np.isfinite(anom) & (anom > thr_anom)
+    out = []
+    for a, b in runs(flag):
+        if b - a + 1 >= min_days:
+            k = a + int(np.nanargmax(anom[a:b + 1]))
+            out.append(dict(onset=t[a], end=t[b], days=b - a + 1, peak=t[k], peak_anomaly=float(anom[k])))
+    return out
+
+
+def onset_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, window, peak, obs_events: pd.DataFrame, *,
+                  min_days: int = 3, tolerance_days: int = 7, pre_days: int = 7, skip_days: int = 7) -> dict:
+    """Onset diagnostics of one regional anomaly series against the observed event ``window`` (onset, end)
+    and ``peak``.
+
+    Events are found as for the observations (``series_events``). An event **matches** when it overlaps the
+    observed window widened by ``tolerance_days`` on each side; of several, the one sharing most days with the
+    observed window (then the one with the closest onset). ``onset_error_days`` = matched onset - observed onset
+    (NaN when missed). **Early events** end before the widened window; an early event is **false** when it
+    overlaps no observed event (``obs_events``). Continuous (no event needed): the mean anomaly of the onset
+    phase (observed onset to observed peak) and of the ``pre_days`` before the onset, and their difference
+    (the warming across the onset, the early intensification).
+
+    ``chance_match``: the matched rate this series would have by chance. The widened window is slid one day at a
+    time over the series' days from day ``skip_days`` + 1 on (the first week is close to the initial state), and
+    ``chance_match`` is the fraction of positions that hold an event: the base rate given how often the series
+    is above the threshold. ``matched`` - ``chance_match`` is the timing information.
+    """
+    t = pd.DatetimeIndex(times)
+    w0, w1, pk = pd.Timestamp(window[0]), pd.Timestamp(window[1]), pd.Timestamp(peak)
+    tol = pd.Timedelta(days=tolerance_days)
+    ev = series_events(anom, times, thr_anom, min_days)
+    cand = [e for e in ev if e["end"] >= w0 - tol and e["onset"] <= w1 + tol]
+
+    def shared(e):
+        return max(0, (min(e["end"], w1) - max(e["onset"], w0)).days + 1)
+
+    match = (sorted(cand, key=lambda e: (-shared(e), abs((e["onset"] - w0).days)))[0] if cand else None)
+    obs_spans = [(pd.Timestamp(r.onset), pd.Timestamp(r.end)) for r in obs_events.itertuples()]
+    early = [e for e in ev if e["end"] < w0 - tol]
+    false_early = [e for e in early if not any(e["onset"] <= b and e["end"] >= a for a, b in obs_spans)]
+
+    def mean_over(a, b):
+        sel = (t >= a) & (t <= b)
+        return float(np.nanmean(anom[sel])) if sel.any() and np.isfinite(anom[sel]).any() else np.nan
+
+    span0, span1 = t[0] + pd.Timedelta(days=skip_days), t[-1]
+    hits, n_pos = 0, 0
+    for d in range((span0 - (w0 - tol)).days, (span1 - (w1 + tol)).days + 1):
+        a, b = w0 - tol + pd.Timedelta(days=d), w1 + tol + pd.Timedelta(days=d)
+        n_pos += 1
+        hits += any(e["end"] >= a and e["onset"] <= b for e in ev)
+    chance = hits / n_pos if n_pos else np.nan
+    phase = mean_over(w0, pk)
+    pre = mean_over(w0 - pd.Timedelta(days=pre_days), w0 - pd.Timedelta(days=1))
+    return dict(matched=int(match is not None), chance_match=chance,
+                onset_error_days=float((match["onset"] - w0).days) if match else np.nan,
+                end_error_days=float((match["end"] - w1).days) if match else np.nan,
+                matched_days=float(match["days"]) if match else np.nan,
+                matched_peak_anomaly=match["peak_anomaly"] if match else np.nan,
+                matched_onset=str(match["onset"].date()) if match else "",
+                n_events=len(ev), n_early_events=len(early), n_false_early_events=len(false_early),
+                onset_phase_anomaly=phase, pre_onset_anomaly=pre, onset_warming=phase - pre)
+
+
+def exceedance_probability(anoms: np.ndarray, thr_anom: np.ndarray) -> np.ndarray:
+    """Fraction of members (axis 0) above the threshold on each day (NaN where no member has a value)."""
+    ok = np.isfinite(anoms)
+    n = ok.sum(axis=0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n > 0, ((anoms > thr_anom) & ok).sum(axis=0) / n, np.nan)
+
+
+# ---------------------------------------------------------------------------
 # Ensemble scores: CRPS, S2S lead windows, unpaired contrasts
 # ---------------------------------------------------------------------------
 def crps_ensemble(members, obs: float) -> float:
@@ -310,24 +390,56 @@ def _date_axis(ax):
 
 @readable
 def plot_coverage(cov: pd.DataFrame, window, obs_series: xr.DataArray, threshold: xr.DataArray, *, title: str):
-    """Observed regional anomaly with its threshold and the window, and each start's simulated span."""
-    fig, (ax, bx) = plt.subplots(2, 1, figsize=fig_size(10, 5.2), sharex=True, gridspec_kw=dict(height_ratios=(3, 1.3)))
+    """Observed regional anomaly with its threshold, exceedances, the event window and its peak (top), and each
+    start's simulated days with the lead days of the event (bottom)."""
+    fig, (ax, bx) = plt.subplots(2, 1, figsize=fig_size(11, 6.4), sharex=True,
+                                 gridspec_kw=dict(height_ratios=(3, 1.6)))
     t = pd.DatetimeIndex(obs_series.time.values)
-    ax.plot(t, obs_series, color="k", lw=2, label="ERA5 anomaly (regional mean)")
-    ax.plot(t, threshold, color="firebrick", lw=1.2, ls="--", label="90th percentile minus climatology")
-    ax.fill_between(t, threshold, obs_series, where=obs_series > threshold, color="firebrick", alpha=0.3, lw=0)
+    w0, w1 = pd.Timestamp(window[0]), pd.Timestamp(window[1])
     for a in (ax, bx):
-        a.axvspan(pd.Timestamp(window[0]), pd.Timestamp(window[1]), color="0.85", zorder=0)
+        a.axvspan(w0 - pd.Timedelta(hours=12), w1 + pd.Timedelta(hours=12), color="0.88", zorder=0, lw=0)
+    ax.fill_between(t, threshold, obs_series, where=obs_series > threshold, interpolate=True, color="firebrick",
+                    alpha=0.35, lw=0)
+    ax.plot(t, threshold, color="firebrick", lw=1.5, ls="--")
+    ax.plot(t, obs_series, color="k", lw=2)
     ax.axhline(0, color="0.4", lw=0.8)
+    seg = obs_series.sel(time=slice(w0, w1))
+    k = int(np.nanargmax(seg.values))
+    tp, vp = pd.Timestamp(seg.time.values[k]), float(seg.values[k])
+    ax.plot(tp, vp, "o", color="firebrick", mec="k", ms=9, zorder=5)
+    ax.annotate(f"peak {tp:%d %b}: {vp:+.1f} K", (tp, vp), xytext=(10, 0), textcoords="offset points",
+                fontsize=fs("legend") * 0.9, va="bottom", ha="left")
+    ax.text(pd.Timestamp((w0.value + w1.value) // 2), 0.03, f"observed event\n{w0:%d %b}-{w1:%d %b}",
+            transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=fs("legend") * 0.9)
     ax.set_ylabel("TREFHT anomaly (K)")
-    ax.legend(loc="upper left", **LEGEND_BOX)
-    ax.set_title(title)
-    for k, r in cov.iterrows():
-        bx.plot([pd.Timestamp(r.init), pd.Timestamp(r.last_day)], [k, k], lw=6, color="tab:purple", solid_capstyle="butt")
-        bx.text(pd.Timestamp(r.last_day), k, f"  lead {r.lead_at_onset}-{r.lead_at_end}", va="center")
-    bx.set_yticks(range(len(cov)), [f"start {r.init[5:]}" for _, r in cov.iterrows()])
-    bx.set_ylim(-0.7, len(cov) - 0.3)
+    lo, hi = float(np.nanmin(obs_series)), float(np.nanmax(obs_series))
+    ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.15 * (hi - lo))                 # room for the peak label
+    ax.set_title(title, loc="left")
+
+    n = len(cov)
+    half = pd.Timedelta(hours=12)        # daily means are stamped at their day: each day spans +-12 h
+    for k, r in cov.reset_index(drop=True).iterrows():
+        i0, i1 = pd.Timestamp(r.init), pd.Timestamp(r.last_day)
+        bx.plot([i0 - half, i1 + half], [k, k], lw=7, color="#c9b3e0", solid_capstyle="butt")
+        bx.plot([w0 - half, w1 + half], [k, k], lw=7, color="tab:purple", solid_capstyle="butt")
+        bx.plot(i0 - half, k, ">", color="tab:purple", ms=10, mec="k")
+        lead_pk = int((tp - i0) / pd.Timedelta(days=1)) + 1
+        bx.text(w0 - pd.Timedelta(days=1), k + 0.3, f"event at lead days {r.lead_at_onset}-{r.lead_at_end} "
+                f"(peak {lead_pk})", ha="right", va="center", fontsize=fs("legend") * 0.9)
+    bx.set_yticks(range(n), [f"{pd.Timestamp(r.init):%d %b} 00Z" for _, r in cov.iterrows()])
+    bx.set_ylim(-0.6, n - 0.15)
+    bx.grid(axis="y", visible=False)
+    bx.set_title("simulated days of each start (lead day 1 = start date)", loc="left", fontsize=fs("legend"))
+    x0 = min(t[0], pd.Timestamp(cov.init.min())) - pd.Timedelta(days=1)
+    x1 = max(t[-1], pd.Timestamp(cov.last_day.max())) + pd.Timedelta(days=2)
+    bx.set_xlim(x0, x1)
     _date_axis(bx)
+    h = [plt.Line2D([], [], color="k", lw=2), plt.Line2D([], [], color="firebrick", lw=1.5, ls="--"),
+         plt.Rectangle((0, 0), 1, 1, color="firebrick", alpha=0.35, lw=0), plt.Rectangle((0, 0), 1, 1, color="0.88"),
+         plt.Line2D([], [], color="#c9b3e0", lw=7), plt.Line2D([], [], color="tab:purple", lw=7)]
+    bx.legend(h, ["ERA5 regional-mean anomaly", "90th percentile minus climatology", "above the threshold",
+                  "observed event window", "simulated days", "simulated days in the event"],
+              loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=3, **LEGEND_BOX)
     return fig
 
 
@@ -457,6 +569,81 @@ def plot_event_probability(prob: pd.DataFrame, configs: list[str], styles: dict,
 
 
 @readable
+def plot_exceedance_probability(prob: xr.DataArray, obs_flag: xr.DataArray, configs: list[str], styles: dict, window,
+                                *, title: str, days_before: int = 21, days_after: int = 10):
+    """One panel per start: daily fraction of members above the threshold (``prob``: config, init, time),
+    the observed hot days (black ticks at the top), the observed event (grey) and its onset (dashed)."""
+    inits = list(prob.init.values)
+    w0, w1 = pd.Timestamp(window[0]), pd.Timestamp(window[1])
+    x0, x1 = w0 - pd.Timedelta(days=days_before), w1 + pd.Timedelta(days=days_after)
+    fig, axes = plt.subplots(1, len(inits), figsize=fig_size(3.6 * len(inits), 3.6), sharey=True, squeeze=False)
+    for ax, init in zip(axes[0], inits):
+        ax.axvspan(w0 - pd.Timedelta(hours=12), w1 + pd.Timedelta(hours=12), color="0.88", zorder=0, lw=0)
+        ax.axvline(w0, color="k", ls="--", lw=1)
+        for c in configs:
+            p = prob.sel(config=c, init=init).sel(time=slice(x0, x1))
+            ax.plot(pd.DatetimeIndex(p.time.values), p, label=config_label(c), **styles.get(c, {}))
+        of = obs_flag.sel(time=slice(x0, x1))
+        hot = pd.DatetimeIndex(of.time.values)[of.values.astype(bool)]
+        ax.plot(hot, np.full(len(hot), 1.04), "|", color="k", ms=10, mew=2, clip_on=False)
+        i0 = pd.Timestamp(init)
+        ax.set_title(f"start {i0:%d %b} (onset at lead day {(w0 - i0).days + 1})", fontsize=fs("legend"))
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(0, 1.08)
+        ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+        ax.tick_params(axis="x", rotation=45)
+    axes[0, 0].set_ylabel("member fraction above threshold")
+    h, l = axes[0, 0].get_legend_handles_labels()
+    h += [plt.Line2D([], [], color="k", marker="|", ls="none", ms=10, mew=2), plt.Rectangle((0, 0), 1, 1, color="0.88")]
+    l += ["observed hot day", "observed event"]
+    fig.legend(h, l, loc="outside lower center", ncol=min(len(l), 7), **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+@readable
+def plot_onset_outcomes(members: pd.DataFrame, configs: list[str], styles: dict, *, title: str, tolerance_days: int):
+    """Per start and configuration: (a) fraction of members with an event matching the observed one,
+    (b) onset error of the matched members (median, 10-90 % bar, member dots), (c) early false events per member."""
+    inits = sorted(members.init.unique())
+    fig, axes = plt.subplots(1, 3, figsize=fig_size(15, 4.4))
+    width = 0.8 / max(len(configs), 1)
+    for k, c in enumerate(configs):
+        col = styles.get(c, {}).get("color")
+        off = (k - (len(configs) - 1) / 2) * width
+        for x, init in enumerate(inits):
+            g = members[(members.config == c) & (members.init == init)]
+            if g.empty:
+                continue
+            lab = config_label(c) if x == 0 else None
+            axes[0].bar(x + off, g.matched.mean(), width, color=col, label=lab)
+            axes[0].plot([x + off - width / 2, x + off + width / 2], [g.chance_match.mean()] * 2, color="k", lw=2.5)
+            e = g.onset_error_days.dropna()
+            if not e.empty:
+                axes[1].plot(np.full(len(e), x + off), e, ".", color=col, alpha=0.35, ms=5)
+                axes[1].plot([x + off] * 2, [e.quantile(0.1), e.quantile(0.9)], color=col, lw=1.5)
+                axes[1].plot(x + off, e.median(), "o", color=col, mec="k", ms=7)
+            axes[2].bar(x + off, g.n_false_early_events.mean(), width, color=col)
+    labels = [f"{pd.Timestamp(i):%d %b}" for i in inits]
+    for ax in axes:
+        ax.set_xticks(range(len(inits)), labels)
+        ax.set_xlabel("start")
+    axes[0].set_ylim(0, 1)
+    axes[0].set_title(f"(a) matched event (±{tolerance_days} d); black: chance", loc="left")
+    axes[0].set_ylabel("member fraction")
+    axes[1].axhline(0, color="k", lw=1.2)
+    axes[1].axhspan(-tolerance_days, tolerance_days, color="0.93", zorder=0)
+    axes[1].set_title("(b) onset error of matched members", loc="left")
+    axes[1].set_ylabel("days (member - observed)")
+    axes[2].set_title("(c) early false events", loc="left")
+    axes[2].set_ylabel("events per member")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncol=len(configs), **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+@readable
 def plot_contrasts(table: pd.DataFrame, metrics: list[str], *, title: str, units: dict | None = None):
     """One panel per metric: each contrast (y) and start (marker), the difference and its bootstrap
     interval; zero marked."""
@@ -476,10 +663,13 @@ def plot_contrasts(table: pd.DataFrame, metrics: list[str], *, title: str, units
                 ax.plot(r["diff"].iloc[0], yy, markers[init], color="tab:blue", ms=4,
                         label=f"start {str(init)[:10]}" if y == 0 else None)
         ax.axvline(0, color="k", lw=0.8)
+        for y in range(1, len(contrasts)):             # dashed line where the reference (b) changes
+            if str(contrasts[y]).split(" - ")[-1] != str(contrasts[y - 1]).split(" - ")[-1]:
+                ax.axhline(y - 0.5, color="0.5", lw=0.8, ls="--")
         ax.set_title(_metric_title(m, units))
-        ax.set_yticks(range(len(contrasts)), [relabel(str(c)) for c in contrasts])
-        ax.invert_yaxis()
-    axes[0, 0].legend(**LEGEND_BOX)
+    axes[0, 0].set_yticks(range(len(contrasts)), [relabel(str(c)) for c in contrasts])
+    axes[0, 0].set_ylim(len(contrasts) - 0.5, -0.5)     # first contrast at the top (shared axis: set once)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=len(inits), **LEGEND_BOX)
     fig.suptitle(title)
     return fig
 

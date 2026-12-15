@@ -117,8 +117,10 @@ They run on Perlmutter and write under
 The F20TR initialization-strategy hindcasts (`F20TR_ne30pg2_r05_IcoswISC30E3r5_*`:
 CLIM_BASE, ERA5CLIMFILL, DA_ATM, DA_LND_CLIMFILL, DA_COUPLED, CLIMO_ATM,
 CLIMO_LND and the superseded HYB_BASE; 20 members, 8 starts) are
-evaluated in `jupyter/hind_lead_eval/` (lead-day performance, weekly S2S skill,
-land skill and coupling, MJO), with `configs/fcst_init_experiment_config.py`,
+evaluated in `jupyter/hind_lead_eval/` (organized by the land-atmosphere
+initialization storyline: initial state, early adjustment, drift, surface energy
+and water exchanges, coupling, attribution, case studies; weekly S2S skill, MJO
+and tracer initialization as supplements), with `configs/fcst_init_experiment_config.py`,
 `util/fcst_init_data.py`, `util/fcst_init_skill.py`, and
 `util/fcst_init_plotting.py`. Their `post/` tree (full-length daily and
 6-hourly 180x360 series, plus the monthly and native-grid products) is made by

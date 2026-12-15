@@ -1,4 +1,4 @@
-"""Workflow of the tracer-initialization notebook (``hind_lead_eval/08``).
+"""Workflow of the tracer-initialization notebook (``hind_lead_eval/S3``).
 
 ``TracerInitCase`` holds one set of ``TracerInitSettings`` and gives the notebook its products, each cached on
 disk with the settings it depends on:

@@ -1,5 +1,6 @@
-"""Case settings of the hind_lead_eval case notebooks: 05 (initialization benefits), 06 (summer 2012
-heat wave), 07 (January 2012 Pacific Northwest storm) and 08 (tracer initialization).
+"""Case settings of the hind_lead_eval case notebooks: 01, 02, 04, 05 (land-atmosphere initialization: initial
+state, early adjustment, surface energy and water exchanges, coupling), 06 (initialization benefits), 07 (summer
+2012 heat wave), 08 (January 2012 Pacific Northwest storm) and S3 (tracer initialization).
 
 Every notebook of a series builds its settings from these defaults plus its parameter cell (paths, run
 options and ``CASE_OVERRIDES``), so a definition changed here changes it in every notebook of the series.
@@ -31,7 +32,7 @@ class _Settings:
         return json.dumps({n: getattr(self, n) for n in names}, sort_keys=True, default=str)
 
 
-# Notebook series 05: the 2 x 2 designs (roles: first digit atmosphere, second land; 1 = DART), one per
+# Notebook series 06: the 2 x 2 designs (roles: first digit atmosphere, second land; 1 = DART), one per
 # question of CONFIG_GROUPS (configs/fcst_init_experiment_config.py). "reference": the E00 initial states the
 # DART benefits are measured against.
 INIT_BENEFIT_DESIGNS = {
@@ -46,13 +47,13 @@ INIT_BENEFIT_DESIGNS = {
 
 @dataclass(frozen=True)
 class InitBenefitSettings(_Settings):
-    """Notebook series 05: DART initialization benefits for subseasonal 2-m temperature.
+    """Notebook series 06: DART initialization benefits for subseasonal 2-m temperature.
 
     A 2 x 2 of the atmosphere and land initial states (first digit atmosphere, second land; 1 = DART), one of
     ``INIT_BENEFIT_DESIGNS`` (``design``; build with ``for_design``):
 
     * ``dart_vs_capt`` (default, question c): E00 ERA5CLIMFILL (CAPT-like reference: ERA5 atmosphere +
-      DATM-forced land), E11 DA_COUPLED (coupled DART analyses), and the two mixed, land-atmosphere-inconsistent
+      DATM-forced land), E11 DA_COUPLED (coupled DART analyses), and the two mixed
       experiments E10 DA_ATM (DART atmosphere + DATM-forced land) and E01 DA_LND_CLIMFILL (ERA5 atmosphere +
       DART land). CLIM_BASE (no assimilation) is outside it.
     * ``lnd_vs_atm`` (question b): E00 CLIM_BASE (free-running climate states), E10 CLIMO_LND (DART atmosphere
@@ -64,12 +65,12 @@ class InitBenefitSettings(_Settings):
     paths: RunPaths
     design: str = "dart_vs_capt"            # name of the product set (subdirectory); roles set the experiments
     roles: dict = field(default_factory=lambda: dict(INIT_BENEFIT_DESIGNS["dart_vs_capt"]["roles"]))
-    # name: (roles added, roles subtracted). Centred on the full (coupled) initialization:
-    # atmosphere S11 - S01, land S11 - S10, interaction (land-atmosphere consistency) S11 - S10 - S01 + S00,
-    # total S11 - S00 = atmosphere + land - interaction. Without E01 (e.g. roles["E01"] = None) use the
-    # sequential set {"atmosphere": (("E10",), ("E00",)), "land": (("E11",), ("E10",)), "total": (("E11",), ("E00",))}.
-    contrasts: dict = field(default_factory=lambda: {"atmosphere": (("E11",), ("E01",)),
-                                                     "land": (("E11",), ("E10",)),
+    # name: (roles added, roles subtracted). The factorial decomposition of METHODS.md section 1 on the skill S,
+    # from the baseline E00: atmosphere A = S10 - S00, land L = S01 - S00, interaction (non-additivity)
+    # I = S11 - S10 - S01 + S00, total S11 - S00 = A + L + I. The effects conditional on the other component being
+    # DART-initialized are A + I = S11 - S01 and L + I = S11 - S10 (the definitions used before 2026-12-14).
+    contrasts: dict = field(default_factory=lambda: {"atmosphere": (("E10",), ("E00",)),
+                                                     "land": (("E01",), ("E00",)),
                                                      "interaction": (("E11", "E00"), ("E10", "E01")),
                                                      "total": (("E11",), ("E00",))})
     max_members: int | None = None          # e.g. 3 for a quick test
@@ -79,7 +80,7 @@ class InitBenefitSettings(_Settings):
                                                       mask="land"))
     seasons: tuple = ("DJF", "JJA")
     max_lead: int = 56                      # lead days (8 weeks)
-    clim_years: tuple = (2001, 2014)        # as notebook 02
+    clim_years: tuple = (2001, 2014)        # as notebook S1
     amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
     biases: tuple = ("amip", "none")        # forecast anomaly vs the AMIP or the observed climatology
     model_truth_role: str = "E11"           # panel (c): held-out members of this role are the truth
@@ -94,7 +95,7 @@ class InitBenefitSettings(_Settings):
         """Settings of a design of ``INIT_BENEFIT_DESIGNS`` (its roles), with ``overrides`` applied on top."""
         if design not in INIT_BENEFIT_DESIGNS:
             raise ValueError(f"No 05-series design {design!r}; choose from {list(INIT_BENEFIT_DESIGNS)} "
-                             f"(CONFIG_GROUP of notebooks 05a-05c)")
+                             f"(CONFIG_GROUP of notebooks 06a-06c)")
         return cls(paths=paths, **{"design": design, "roles": dict(INIT_BENEFIT_DESIGNS[design]["roles"]),
                                    **overrides})
 
@@ -107,9 +108,10 @@ class InitBenefitSettings(_Settings):
 
 @dataclass(frozen=True)
 class HeatwaveSettings(_Settings):
-    """Notebook series 06: the summer 2012 central U.S. heat wave (May 2012 starts)."""
+    """jupyter/hind_heatwave_2012 (01-09): the 2012 central U.S. heat wave onset (May 2012 starts)."""
     paths: RunPaths
-    configs: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "DA_ATM", "DA_LND_CLIMFILL")  # Q1/Q2, then Q3
+    configs: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_ATM", "DA_LND_CLIMFILL", "DA_COUPLED", "CLIMO_ATM",
+                      "CLIMO_LND")              # CONFIG_GROUPS["heatwave_2012"]: METHODS.md of hind_heatwave_2012
     primary: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED")                               # Q1 and Q2
     ic_defect: tuple = ()                       # configs started without radiative tracers: QC only (none now)
     season: str = "JJA"
@@ -128,14 +130,33 @@ class HeatwaveSettings(_Settings):
     min_event_days: int = 3
     event_window: tuple | None = None           # e.g. ("2012-06-27", "2012-07-07"); None: largest event from June on
     peak_tolerance_days: int = 7
+    onset_tolerance_days: int = 7               # heatwave 04: a member event matches when it overlaps the window +- this
+    pre_onset_days: int = 7                     # heatwave 04: days before the observed onset (warming across the onset)
     biases: tuple = ("none", "amip")
     spread: tuple = (0.1, 0.9)                  # member quantiles shaded in the series
     lead_windows: dict = field(default_factory=lambda: {"week 1": (1, 7), "week 2": (8, 14), "weeks 3-4": (15, 28),
                                                         "weeks 5-6": (29, 42), "weeks 7-8": (43, 56)})
-    contrasts: tuple = (("DA_COUPLED", "CLIM_BASE"), ("DA_ATM", "CLIM_BASE"), ("DA_COUPLED", "DA_ATM"),
-                        ("ERA5CLIMFILL", "CLIM_BASE"), ("DA_COUPLED", "ERA5CLIMFILL"),
-                        ("DA_LND_CLIMFILL", "CLIM_BASE"))  # a minus b
+    # a minus b, single-factor effects against the Y00 of each design (METHODS.md section 2): the strategy design
+    # (Y00 ERA5/DATM) total, A and L; the information design (Y00 CLIM/CLIM) total, A (CLIMO_LND) and L (CLIMO_ATM);
+    # and ERA5/DATM against climate states (what the CAPT-like reference already gains)
+    contrasts: tuple = (("DA_COUPLED", "ERA5CLIMFILL"), ("DA_ATM", "ERA5CLIMFILL"), ("DA_LND_CLIMFILL", "ERA5CLIMFILL"),
+                        ("DA_COUPLED", "CLIM_BASE"), ("CLIMO_LND", "CLIM_BASE"), ("CLIMO_ATM", "CLIM_BASE"),
+                        ("ERA5CLIMFILL", "CLIM_BASE"))
     n_boot: int = 2000
+    # heatwave 10 (early verification): lead windows (lead 1 = start date) then the calendar phases of the event
+    # (pre-onset and onset phase, from the observed onset and peak); variables and their references; contrasts at
+    # matched initial land (atmosphere: DART - ERA5 with DATM land, then with DART land) and matched atmosphere
+    verify_windows: dict = field(default_factory=lambda: {"days 1-5": (1, 5), "days 6-10": (6, 10),
+                                                          "days 11-20": (11, 20)})
+    verify_variables: tuple = ("TREFHT", "TMQ", "T850", "Q850", "U850", "V850", "Z500", "U200",
+                               "PRECT", "PRECT_IMERG", "FLUT")
+    verify_contrasts: tuple = (("DA_ATM", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_LND_CLIMFILL"),
+                               ("DA_LND_CLIMFILL", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_ATM"),
+                               ("DA_COUPLED", "ERA5CLIMFILL"), ("CLIMO_LND", "CLIM_BASE"), ("CLIMO_ATM", "CLIM_BASE"))
+    verify_boot: int = 500                      # member resamples of the ensemble-mean RMSE
+    # heatwave 11 (land pathway): regional means over the region's land points; the antecedent period runs from
+    # the start to the day before the pre-onset week
+    pathway_variables: tuple = ("PRECT", "FSDS", "SM_1M", "SOILM_5CM", "LHFLX", "SHFLX", "EFLX_LH_TOT", "FSH")
     sens_threshold_years: tuple = ((2001, 2014), (1991, 2020))   # threshold periods tested (exclude_years left out)
     sens_percentiles: tuple = (0.85, 0.9, 0.95)
     workers: int = 4                            # processes reading model output (cache builds only)
@@ -143,7 +164,7 @@ class HeatwaveSettings(_Settings):
 
 @dataclass(frozen=True)
 class WinterStormSettings(_Settings):
-    """Notebook series 07: the January 2012 Pacific Northwest storm (Dec 2011 starts)."""
+    """Notebook series 08: the January 2012 Pacific Northwest storm (Dec 2011 starts)."""
     paths: RunPaths
     configs: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "DA_ATM", "DA_LND_CLIMFILL")
     primary: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED")
@@ -171,7 +192,7 @@ class WinterStormSettings(_Settings):
     workers: int = 4
 
 
-# Notebook 08: the variables of each step of the chain from the missing tracers to the forecast (variable, region
+# Notebook S3: the variables of each step of the chain from the missing tracers to the forecast (variable, region
 # shown in the summary figures). Every variable is read whole; the regions only select what the figures show.
 TRACER_CHAIN = {
     "tracers": ("TOZ", "SCO", "TCO"),                               # total, stratospheric, tropospheric ozone (DU)
@@ -184,7 +205,7 @@ TRACER_CHAIN = {
 
 @dataclass(frozen=True)
 class TracerInitSettings(_Settings):
-    """Notebook 08: the radiative/chemical tracer initialization (question a, ``CONFIG_GROUPS["tracer_init"]``).
+    """Notebook S3: the radiative/chemical tracer initialization (question a, ``CONFIG_GROUPS["tracer_init"]``).
 
     ``test`` (HYB_BASE: the ERA5 eam.i without ozone, linoz gases, aerosols and chemistry) against ``control``
     (ERA5CLIMFILL: the same ERA5 state, DART perturbations and DATM-forced land, the missing fields taken from
@@ -210,7 +231,7 @@ class TracerInitSettings(_Settings):
         "TROPICS": dict(lat=(-30.0, 30.0), lon=(0.0, 360.0)),
         "NH_EXTRATROPICS": dict(lat=(30.0, 90.0), lon=(0.0, 360.0)),
         "SH_EXTRATROPICS": dict(lat=(-90.0, -30.0), lon=(0.0, 360.0)),
-        "NH_MIDLAT_LAND": dict(lat=(30.0, 60.0), lon=(0.0, 360.0), mask="land"),   # as notebooks 05
+        "NH_MIDLAT_LAND": dict(lat=(30.0, 60.0), lon=(0.0, 360.0), mask="land"),   # as notebooks 06a-06c
     })
     lead_windows: dict = field(default_factory=lambda: {"days 1-3": (1, 3), "days 4-10": (4, 10),
                                                         "days 11-28": (11, 28), "days 29-56": (29, 56)})
@@ -222,5 +243,102 @@ class TracerInitSettings(_Settings):
     workers: int = 4                            # processes reading model output (summary builds only)
 
 
+# Notebooks 01, 02, 04, 05 (sections A, B, D, E): land-atmosphere initialization. Regions where soil moisture
+# controls evaporation in the warm season of either start set (Koster et al. 2004; Dirmeyer 2011): JJA (May starts)
+# in the northern, DJF (December starts) in the southern hemisphere. Longitudes 0-360 (lon0 > lon1 wraps).
+LAND_ATM_REGIONS = {
+    "NH_MIDLAT_LAND": dict(lat=(30.0, 60.0), lon=(0.0, 360.0), mask="land"),
+    "SH_LAND": dict(lat=(-60.0, -10.0), lon=(0.0, 360.0), mask="land"),
+    "TROPICAL_LAND": dict(lat=(-10.0, 10.0), lon=(0.0, 360.0), mask="land"),
+    "GREAT_PLAINS": dict(lat=(30.0, 50.0), lon=(255.0, 270.0), mask="land"),
+    "CENTRAL_US": dict(lat=(35.0, 45.0), lon=(255.0, 275.0), mask="land"),       # the 2012 heat wave box (jupyter/hind_heatwave_2012)
+    "SAHEL": dict(lat=(10.0, 18.0), lon=(345.0, 35.0), mask="land"),
+    "INDIA": dict(lat=(15.0, 30.0), lon=(70.0, 88.0), mask="land"),
+    "EUROPE": dict(lat=(40.0, 55.0), lon=(0.0, 40.0), mask="land"),
+    "LA_PLATA": dict(lat=(-35.0, -15.0), lon=(295.0, 315.0), mask="land"),
+    "SOUTHERN_AFRICA": dict(lat=(-30.0, -10.0), lon=(15.0, 35.0), mask="land"),
+    "AUSTRALIA": dict(lat=(-35.0, -15.0), lon=(115.0, 150.0), mask="land"),
+}
+# warm-season hotspots shown per start set (both are always computed)
+LAND_ATM_SEASON_REGIONS = {"JJA": ("NH_MIDLAT_LAND", "GREAT_PLAINS", "CENTRAL_US", "SAHEL", "INDIA", "EUROPE"),
+                           "DJF": ("SH_LAND", "LA_PLATA", "SOUTHERN_AFRICA", "AUSTRALIA", "TROPICAL_LAND")}
+
+# variables of each section (util/land_atm.py: catalog, derived and soil-layer variables)
+LAND_ATM_VARIABLES = {
+    # A: initial state; soil profiles of the top 10 layers
+    "initial_state": ("SOILM_5CM", "SOILWATER_10CM", "SM_1M", "TWS", "H2OSNO", "TSOI_10CM", "TG", "TSA", "TREFHT", "QREFHT",
+                      "SKIN_AIR", "LHFLX", "SHFLX", "EF_ATM"),
+    "soil_profile": tuple(f"H2OSOI_L{k}" for k in range(1, 11)) + tuple(f"TSOI_L{k}" for k in range(1, 11)),
+    # B: early adjustment, 6-hourly (derived ones from util.land_atm.SIXHOURLY_DERIVED)
+    "early_6hourly": ("TREFHT", "QREFHT", "TS", "LHFLX", "SHFLX", "RNET_ATM", "EF_ATM", "LCL", "PRECT", "CLDLOW",
+                      "TMQ"),
+    # B: early adjustment, daily land state
+    "early_daily": ("SOILWATER_10CM", "TSOI_10CM", "TG", "SKIN_AIR"),
+    # D: surface energy and water exchanges (land model) and the atmosphere-side fluxes verified against ERA5
+    "budget": ("RNET_LND", "FSH", "EFLX_LH_TOT", "GFLX", "EF", "ET", "QVEGT", "QSOIL", "QVEGE", "TFRAC",
+               "PRECIP_LND", "QRUNOFF", "DTWS", "WB_RESID", "LHFLX", "SHFLX", "RNET_ATM", "EF_ATM"),
+    # E: coupling inputs
+    "coupling": ("SOILWATER_10CM", "SM_1M", "EFLX_LH_TOT", "EF", "LCL", "TSA", "PRECT"),
+}
+
+
+@dataclass(frozen=True)
+class LandAtmSettings(_Settings):
+    """Notebooks 01, 02, 04, 05: how the two initialization strategies differ in the coupled land-atmosphere
+    state and how the difference evolves (``util/land_atm.py``, ``util/land_atm_workflow.py``).
+
+    The strategies are ``reference`` (ERA5CLIMFILL: ERA5 interpolated to the model grid + DATM-forced land) and
+    ``test`` (DA_COUPLED: EAM-DART atmosphere and land analyses). The 2 x 2 design ``roles`` (first digit
+    atmosphere, second land; 1 = DART) splits their difference: ``contrasts`` are {name: {role or config: weight}}.
+    CLIM_BASE (free-running states) is the no-information reference.
+    """
+    paths: RunPaths
+    configs: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_ATM", "DA_LND_CLIMFILL", "DA_COUPLED")
+    reference: str = "ERA5CLIMFILL"
+    test: str = "DA_COUPLED"
+    roles: dict = field(default_factory=lambda: dict(INIT_BENEFIT_DESIGNS["dart_vs_capt"]["roles"]))
+    # The factorial decomposition of METHODS.md section 1 (Y00 = E00 the baseline): total = atmosphere + land +
+    # interaction. The first contrast is drawn with its spread band and convergence day.
+    contrasts: dict = field(default_factory=lambda: {
+        "total": {"E11": 1, "E00": -1},                            # Y11 - Y00: DART/DART - ERA5/DATM
+        "atmosphere": {"E10": 1, "E00": -1},                       # A = Y10 - Y00: DART - ERA5 atmosphere, DATM land
+        "land": {"E01": 1, "E00": -1},                             # L = Y01 - Y00: DART - DATM land, ERA5 atmosphere
+        "interaction": {"E11": 1, "E10": -1, "E01": -1, "E00": 1},  # I = Y11 - Y10 - Y01 + Y00: non-additivity
+    })
+    seasons: tuple = ("DJF", "JJA")
+    max_lead: int = 56
+    max_members: int | None = None              # e.g. 3 for a quick test
+    require_all_members: bool = True
+    regions: tuple = ("LAND",) + tuple(LAND_ATM_REGIONS)
+    custom_regions: dict = field(default_factory=lambda: dict(LAND_ATM_REGIONS))
+    lead_windows: dict = field(default_factory=lambda: {"day 1": (1, 1), "days 2-5": (2, 5), "days 6-14": (6, 14),
+                                                        "weeks 3-4": (15, 28), "weeks 5-8": (29, 56)})
+    early_days: int = 10                        # 02: 6-hourly series of the first days
+    early_windows: dict = field(default_factory=lambda: {"0-6 h": (0.0, 0.25), "day 1": (0.0, 1.0),
+                                                         "days 2-3": (1.0, 3.0), "days 4-10": (3.0, 10.0)})
+    recovery_k: float = 1.0                     # converged once |difference| stays within k x the member spread
+    z_crit: float = 2.0
+    within_start: bool = True                   # 05: coupling anomalies from each start's ensemble mean
+    coupling_pairs: dict = field(default_factory=lambda: {
+        "terrestrial": ("SOILWATER_10CM", "EFLX_LH_TOT"),          # SM -> LH (W m-2)
+        "terrestrial_root": ("SM_1M", "EFLX_LH_TOT"),
+        "sm_ef": ("SOILWATER_10CM", "EF"),
+        "atmospheric": ("EFLX_LH_TOT", "LCL"),                     # LH -> LCL (m)
+        "two_legged": ("SOILWATER_10CM", "LCL"),                   # SM -> LCL (m)
+        "sm_tsa": ("SOILWATER_10CM", "TSA"),
+        "sm_precip": ("SOILWATER_10CM", "PRECT"),
+    })
+    memory_variable: str = "SOILWATER_10CM"
+    workers: int = 4                            # processes reading model output
+
+    def role_configs(self) -> dict:
+        return dict(self.roles)
+
+    def contrast_weights(self, name: str) -> dict:
+        """{config: weight} of a contrast (roles resolved)."""
+        return {self.roles.get(k, k): w for k, w in self.contrasts[name].items()}
+
+
 __all__ = ["RunPaths", "INIT_BENEFIT_DESIGNS", "InitBenefitSettings", "HeatwaveSettings", "WinterStormSettings",
-           "TRACER_CHAIN", "TracerInitSettings"]
+           "TRACER_CHAIN", "TracerInitSettings", "LAND_ATM_REGIONS",
+           "LAND_ATM_SEASON_REGIONS", "LAND_ATM_VARIABLES", "LandAtmSettings"]

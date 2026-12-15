@@ -1,4 +1,4 @@
-"""Workflow of the summer 2012 heat-wave notebooks (``hind_lead_eval/06a-06h``).
+"""Workflow of the 2012 central U.S. heat wave notebooks (``jupyter/hind_heatwave_2012``, 01-09).
 
 ``HeatwaveCase`` holds one set of ``HeatwaveSettings`` and gives every notebook the same products,
 each computed once and cached on disk with the settings it depends on:
@@ -7,7 +7,9 @@ each computed once and cached on disk with the settings it depends on:
   (cached, ``observed_fields.nc``), and from them the observed events, event window, metrics, coverage;
 * ``field(config, variable)``: daily member fields on the map box (cached, ``box_<CONFIG>_<SEASON>_<VAR>.nc``);
 * ``series``: regional series of every configuration, start and member (from the two above, in memory);
-* ``metrics``: heat metrics of every member on the event window (cached, ``heat_metrics.csv``).
+* ``metrics``: heat metrics of every member on the event window (cached, ``heat_metrics.csv``);
+* ``onset_metrics``, ``onset_scores``, ``exceedance``: onset diagnostics of every member, their ensemble summary
+  and the daily member fraction above the threshold (04; cached).
 
 A product is read when its file exists with the same settings, unless ``force_compute`` (this case's
 results) or ``force_inputs`` (also the model and observation reads) is set. Methods: ``util/heatwave_case.py``.
@@ -27,11 +29,11 @@ from configs.hind_lead_eval_cases import HeatwaveSettings
 from configs.output_paths import workflow_output_dirs
 from util.fcst_init_data import region_masks
 from util.heatwave_case import (bootstrap_contrast, calendar, climatologies, coverage_table, crps_ensemble,
-                                heat_metrics, lead_window_scores, model_box, observed_box, observed_events,
-                                percentile_threshold, region_mean, region_weights, runs)
+                                exceedance_probability, heat_metrics, lead_window_scores, model_box, observed_box,
+                                observed_events, onset_metrics, percentile_threshold, region_mean, region_weights,
+                                runs)
 from util.hind_case_io import cached_dataset, cached_table
 
-SUBDIR = "heatwave_2012"
 VARIABLES = ("TREFHT", "PRECT")
 REFERENCE_LABELS = {"none": "observed-reference anomalies, no mean-bias adjustment (differences = absolute error)",
                     "amip": "AMIP-reference anomalies (AMIP mean bias removed; drift kept)"}
@@ -52,6 +54,10 @@ _OBS_KEYS = ("map_box", "region", "obs_period", "clim_years", "exclude_years", "
              "half_window")
 _EVENT_KEYS = _OBS_KEYS + ("min_event_days", "event_window", "peak_tolerance_days")
 _MODEL_KEYS = ("configs", "season", "n_days", "max_members", "map_box")
+_ONSET_KEYS = ("onset_tolerance_days", "pre_onset_days")
+ONSET_METRICS = ["onset_error_days", "onset_phase_anomaly", "pre_onset_anomaly", "onset_warming"]
+METRIC_UNITS.update(onset_error_days="days", end_error_days="days", onset_phase_anomaly="K", pre_onset_anomaly="K",
+                    onset_warming="K", matched_days="days", matched_peak_anomaly="K")
 
 
 class HeatwaveCase:
@@ -64,7 +70,7 @@ class HeatwaveCase:
         self._fields = {}
         check_configs(list(settings.configs))
         p = settings.paths
-        self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, SUBDIR, output_root=p.diagnostic_output_root)
+        self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, output_root=p.diagnostic_output_root)
         self.scored = [c for c in settings.configs if c not in settings.ic_defect]   # scores, rankings, contrasts
         self.primary = [c for c in settings.primary if c in self.scored]
         self.inits = list(init_dates([settings.season])[settings.season])
@@ -73,7 +79,7 @@ class HeatwaveCase:
                       if y not in settings.exclude_years]
         r = settings.region
         self.label = (f"{r['name']} land ({r['lat'][0]:g}-{r['lat'][1]:g}N, "
-                      f"{360 - r['lon'][1]:g}-{360 - r['lon'][0]:g}W)")
+                      f"{360 - r['lon'][0]:g}-{360 - r['lon'][1]:g}W)")
         print(f"[DATA] {self.data_dir}\n[FIGURE] {self.figure_dir}\n[SCORED] {self.scored}\n"
               f"[QC ONLY] {list(settings.ic_defect)}")
 
@@ -252,6 +258,82 @@ class HeatwaveCase:
     def metrics(self) -> pd.DataFrame:
         """Heat metrics of every member, start, configuration and bias treatment on the event window (cached)."""
         return cached_table(self.data_dir / "heat_metrics.csv", self._metrics, self.metrics_stamp, force=self.force)
+
+    # ------------------------------------------------------------------
+    # Onset (notebook 04)
+    # ------------------------------------------------------------------
+    def _onset_kwargs(self) -> dict:
+        cfg = self.cfg
+        return dict(min_days=cfg.min_event_days, tolerance_days=cfg.onset_tolerance_days, pre_days=cfg.pre_onset_days)
+
+    @cached_property
+    def obs_onset(self) -> dict:
+        """The onset diagnostics of the observed series (its own event: onset error 0)."""
+        o = self.obs
+        return onset_metrics(o.a.values, o.times, o.thr_anom.values, o.window, o.peak, o.events, **self._onset_kwargs())
+
+    def onset_metrics(self) -> pd.DataFrame:
+        """Onset diagnostics of every member, start, configuration and bias treatment (cached)."""
+        o, s = self.obs, self.series
+
+        def build():
+            rows = []
+            for c in self.cfg.configs:
+                for init in self.inits:
+                    t = s.absT[c, init].time.values
+                    th = o.thr_anom.sel(time=t).values
+                    for b in self.cfg.biases:
+                        a = s.anom[b, c, init]
+                        for k, m in enumerate(a.member.values):
+                            r = onset_metrics(a.isel(member=k).values, t, th, o.window, o.peak, o.events,
+                                              **self._onset_kwargs())
+                            rows.append(dict(bias=b, config=c, init=str(init), member=str(m), **r))
+            return pd.DataFrame(rows)
+        return cached_table(self.data_dir / "onset_metrics.csv", build,
+                            self.metrics_stamp + self.cfg.stamp(*_ONSET_KEYS) + "chance1", force=self.force)
+
+    def onset_scores(self) -> pd.DataFrame:
+        """Per configuration, start and bias treatment: matched fraction, onset error of the matched members
+        (median, 10/90 %, mean absolute), early (false) events per member, and the ensemble-mean error of the
+        onset-phase anomaly and of the warming across the onset."""
+        om, ob = self.onset_metrics(), self.obs_onset
+        rows = []
+        for (b, c, i), g in om.groupby(["bias", "config", "init"], sort=False):
+            e = g.onset_error_days.dropna()
+            rows.append(dict(bias=b, config=c, init=i, n_members=len(g), matched_fraction=g.matched.mean(),
+                             chance_fraction=g.chance_match.mean(),
+                             matched_minus_chance=g.matched.mean() - g.chance_match.mean(),
+                             onset_error_median=e.median() if len(e) else np.nan,
+                             onset_error_p10=e.quantile(0.1) if len(e) else np.nan,
+                             onset_error_p90=e.quantile(0.9) if len(e) else np.nan,
+                             onset_error_mae=e.abs().mean() if len(e) else np.nan,
+                             early_events_per_member=g.n_early_events.mean(),
+                             false_early_events_per_member=g.n_false_early_events.mean(),
+                             onset_phase_error=g.onset_phase_anomaly.mean() - ob["onset_phase_anomaly"],
+                             onset_warming_error=g.onset_warming.mean() - ob["onset_warming"]))
+        return pd.DataFrame(rows)
+
+    def exceedance(self) -> xr.Dataset:
+        """Daily member fraction above the observed threshold, ``p_<bias>`` (config, init, time) on the observed
+        period, and the observed hot days ``obs_hot`` (cached)."""
+        o, s = self.obs, self.series
+        days = pd.date_range(*self.cfg.obs_period, freq="D").values
+
+        def build():
+            out = {}
+            for b in self.cfg.biases:
+                per_c = []
+                for c in self.cfg.configs:
+                    per_i = []
+                    for init in self.inits:
+                        a = s.anom[b, c, init].reindex(time=days)
+                        p = exceedance_probability(a.transpose("member", "time").values, o.thr_anom.sel(time=days).values)
+                        per_i.append(xr.DataArray(p, coords={"time": days}, dims="time"))
+                    per_c.append(xr.concat(per_i, pd.Index(np.array(self.inits, dtype="datetime64[ns]"), name="init")))
+                out[f"p_{b}"] = xr.concat(per_c, pd.Index(list(self.cfg.configs), name="config"))
+            out["obs_hot"] = (o.a > o.thr_anom).astype("int8").reindex(time=days)
+            return xr.Dataset(out)
+        return cached_dataset(self.data_dir / "exceedance_probability.nc", build, self.metrics_stamp, force=self.force)
 
     @property
     def scored_metrics(self) -> pd.DataFrame:

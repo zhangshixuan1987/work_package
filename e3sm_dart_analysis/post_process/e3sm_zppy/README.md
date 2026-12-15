@@ -20,4 +20,11 @@ They are run by `../run_process_e3sm_post.sh` (one product of one member) and
   (`OK files=... records=... range=...`), which the hindcast notebooks check. This replaces the former
   `post_process/regen_f20tr_ts.sh`: identical files for CLIM_BASE_2011123100/EN01 (atm, rof bit-identical;
   2 lnd fields differ by at most 1 float32 ulp from threaded remapping).
+- Land budget (`ts_lnd_daily_budget_180x360_aave`, added 2026-12-14; not zppy's): the land energy and water budget,
+  near-surface state and soil profiles of the ELM daily history (`elm.h1`: FSA, FIRA, FSH, EFLX_LH_TOT, QVEGT,
+  QVEGE, QSOIL, QRUNOFF, RAIN, SNOW, TG, TBOT, Q2M, RH2M, TSOI, SOILLIQ, SOILICE, ...), made like the lnd daily
+  product into the same `lnd/180x360_aave/ts/daily/0yr` directory, with its own status files
+  (`ts_lnd_daily_budget_180x360_aave_<tag>.status`, `regen_ts_lnd_daily_budget.status`). For the
+  land-atmosphere notebooks 01, 02, 04 and 05 of `hind_lead_eval`. Not in the default `KINDS` of the sbatch:
+  `KINDS=ts_lnd_daily_budget_180x360_aave CASES="..." sbatch submit_process_e3sm_post.sbatch` (about 5 min a member).
 - Climatologies (`clim_*`): kept but not run; `ncclimo` needs whole years of monthly files.

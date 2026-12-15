@@ -1,4 +1,4 @@
-"""Atmospheric and land initialization benefits of the F20TR hindcasts (``hind_lead_eval/05``).
+"""Atmospheric and land initialization benefits of the F20TR hindcasts (``hind_lead_eval/06a-06c``).
 
 The benefit of an initialization change is a difference of skill between two experiments that
 differ only in that change, e.g. DA_ATM - ERA5CLIMFILL (DART atmosphere instead of ERA5 + DART

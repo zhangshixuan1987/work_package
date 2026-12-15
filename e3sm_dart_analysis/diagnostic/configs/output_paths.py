@@ -28,6 +28,7 @@ WORKFLOW_NAMES = (
     "fcst_s2s_pcc",
     "fcst_s2s_tcc",
     "hind_lead_eval",
+    "hind_heatwave_2012",
     "hind_atm_mjo",
     "hind_atm_eval",
 )

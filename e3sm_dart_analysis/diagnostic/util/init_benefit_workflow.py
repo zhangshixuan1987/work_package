@@ -1,4 +1,4 @@
-"""Workflow of the initialization-benefit notebooks (``hind_lead_eval/05a-05c``).
+"""Workflow of the initialization-benefit notebooks (``hind_lead_eval/06a-06c``).
 
 ``InitBenefitCase`` holds one set of ``InitBenefitSettings`` and gives every notebook the same products:
 

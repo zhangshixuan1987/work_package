@@ -47,8 +47,9 @@ atmosphere x land table for factorial contrasts:
   CLIM_BASE, CLIMO_LND (DART atm), CLIMO_ATM (DART lnd), DA_COUPLED.
 * ``dart_vs_capt`` (c) DART vs CAPT-like initialization: the 2 x 2 of {ERA5, DART} atmosphere x
   {DATM-forced, DART} land (ERA5CLIMFILL = CAPT-like, DA_ATM, DA_LND_CLIMFILL, DA_COUPLED) plus CLIM_BASE.
-* ``coupling_consistency`` (d) land-atmosphere consistency: every complete-IC run, consistent pairs
+* ``coupling_consistency`` (d) matched vs mixed initial states: every complete-IC run, matched pairs
   (CLIM/CLIM, ERA5/DATM, DART/DART) and mixed ones (DART/DATM, ERA5/DART, CLIM/DART, DART/CLIM).
+* ``heatwave_2012``: the complete-IC configurations of the heat wave study (baseline, strategy 2 x 2, CLIMO).
 * ``all``.
 
 CLIM_BASE, ERA5CLIMFILL and HYB_BASE use members EN01-EN20; the DART-based runs (DA_*, CLIMO_*) use 20
@@ -104,8 +105,11 @@ CONFIG_GROUPS = {
         question="(c) DART vs CAPT-like: {ERA5, DART} atmosphere x {DATM-forced, DART} land",
         configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_ATM", "DA_LND_CLIMFILL", "DA_COUPLED")),
     "coupling_consistency": dict(
-        question="(d) land-atmosphere consistency: consistent vs mixed atmosphere/land initial states",
+        question="(d) matched vs mixed atmosphere/land initial states (the states of one system vs a mix of two)",
         configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "DA_ATM", "DA_LND_CLIMFILL", "CLIMO_ATM", "CLIMO_LND")),
+    "heatwave_2012": dict(
+        question="2012 heat wave onset (jupyter/hind_heatwave_2012): baseline, the strategy 2 x 2 and the CLIMO references",
+        configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_ATM", "DA_LND_CLIMFILL", "DA_COUPLED", "CLIMO_ATM", "CLIMO_LND")),
     "all": dict(question="every experiment", configs=tuple(EXPERIMENTS)),
 }
 
@@ -208,10 +212,13 @@ STREAMS = {
     ("atm", "daily"): "atm/180x360_aave/ts/daily/0yr",
     ("atm", "6hourly"): "atm/180x360_aave/ts/6hourly/0yr",
     ("lnd", "daily"): "lnd/180x360_aave/ts/daily/0yr",
+    # surface energy/water budget, near-surface state and soil profiles (ts_lnd_daily_budget_180x360_aave):
+    # same directory as the lnd daily stream, its own status file
+    ("lnd", "daily_budget"): "lnd/180x360_aave/ts/daily/0yr",
     ("rof", "daily"): "rof/180x360_aave/ts/daily/0yr",
 }
 _STATUS = {("atm", "daily"): "atm_daily", ("atm", "6hourly"): "atm_6hourly",
-           ("lnd", "daily"): "lnd_daily", ("rof", "daily"): "rof_daily"}
+           ("lnd", "daily"): "lnd_daily", ("lnd", "daily_budget"): "lnd_daily_budget", ("rof", "daily"): "rof_daily"}
 
 
 def check_configs(configs) -> tuple[str, ...]:

@@ -80,6 +80,7 @@ VARIABLES: dict[str, VarSpec] = {
     "TREFHT": VarSpec("atm", "TREFHT", "6hourly", "daily_mean", "ERA5", "TREFHT", "K"),
     "TS": VarSpec("atm", "TS", "6hourly", "daily_mean", "ERA5", "TS", "K"),
     "PRECT": VarSpec("atm", "PRECT", "daily", "daily_mean", "GPCP", "PRECT", "mm day-1"),   # GPCP V3.3 (global)
+    "PRECT_IMERG": VarSpec("atm", "PRECT", "daily", "daily_mean", "IMERG", "PRECT", "mm day-1"),   # second reference
     "FLUT": VarSpec("atm", "FLUT", "daily", "daily_mean", "NOAA_OLR", "FLUT", "W m-2"),
     "TMQ": VarSpec("atm", "TMQ", "6hourly", "daily_mean", "ERA5", "TMQ", "kg m-2"),
     # vertically integrated water vapour flux (eastward, northward): ERA5 VIWVE/VIWVN, same units and sign
@@ -90,7 +91,7 @@ VARIABLES: dict[str, VarSpec] = {
     **{f"{n}{p}": VarSpec("atm", f"{n}{p}", "daily", "00z", "ERA5", f"{n}{p}", u)
        for n, u in (("U", "m s-1"), ("V", "m s-1"), ("T", "K"), ("Q", "g kg-1"), ("Z", "m"))
        for p in (200, 500, 700, 850, 925)},
-    # radiative-tracer diagnostics (notebook 08): clear-sky fluxes (ERA5 daily means, same sign conventions),
+    # radiative-tracer diagnostics (notebook S3): clear-sky fluxes (ERA5 daily means, same sign conventions),
     # total ozone (model TOZ, 6-hourly states; ERA5 TCO, total column in kg m-2), model-only ozone columns
     # (TCO tropospheric, SCO stratospheric, chemistry tropopause) and stratospheric 00Z temperatures
     **{v: VarSpec("atm", v, "6hourly", "daily_mean", "ERA5", v, "W m-2") for v in ("FLDSC", "FSDSC", "FLUTC", "FSNTOAC")},
@@ -102,8 +103,31 @@ VARIABLES: dict[str, VarSpec] = {
     "TSA": VarSpec("lnd", "TSA", "daily", "daily_mean", "ERA5", "TREFHT", "K"),
     "SOILM_5CM": VarSpec("lnd", "H2OSOI", "daily", "daily_mean", "ESA_CCI", "H2OSOI", "m3 m-3"),
     "SOILWATER_10CM": VarSpec("lnd", "SOILWATER_10CM", "daily", "daily_mean", "", "", "kg m-2"),
+    "TSOI_10CM": VarSpec("lnd", "TSOI_10CM", "daily", "daily_mean", "", "", "K"),
     "TWS": VarSpec("lnd", "TWS", "daily", "daily_mean", "", "", "mm"),
     "H2OSNO": VarSpec("lnd", "H2OSNO", "daily", "daily_mean", "", "", "mm"),
+    # near-surface humidity and low cloud (EAM h2 6-hour means); ERA5 has no daily specific humidity here
+    "QREFHT": VarSpec("atm", "QREFHT", "6hourly", "daily_mean", "", "", "g kg-1"),
+    "RHREFHT": VarSpec("atm", "RHREFHT", "6hourly", "daily_mean", "", "", "%"),
+    "CLDLOW": VarSpec("atm", "CLDLOW", "6hourly", "daily_mean", "", "", "1"),
+    "PS": VarSpec("atm", "PS", "6hourly", "daily_mean", "", "", "hPa"),
+    "FLNS": VarSpec("atm", "FLNS", "6hourly", "daily_mean", "ERA5", "FLNS", "W m-2"),
+    # land energy/water budget and soil state (ELM h1 daily means; ts_lnd_daily_budget_180x360_aave, stream
+    # "daily_budget"); land-model fluxes are not verified (ERA5 is compared with the EAM-side LHFLX/SHFLX)
+    **{v: VarSpec("lnd", v, "daily_budget", "daily_mean", "", "", "W m-2")
+       for v in ("FSA", "FIRA", "FSH", "EFLX_LH_TOT")},
+    **{v: VarSpec("lnd", v, "daily_budget", "daily_mean", "", "", "mm day-1")
+       for v in ("QVEGT", "QVEGE", "QSOIL", "QRUNOFF", "QSNOMELT", "RAIN", "SNOW")},
+    **{v: VarSpec("lnd", v, "daily_budget", "daily_mean", "", "", "K") for v in ("TG", "TBOT")},
+    "Q2M": VarSpec("lnd", "Q2M", "daily_budget", "daily_mean", "", "", "g kg-1"),
+    "RH2M": VarSpec("lnd", "RH2M", "daily_budget", "daily_mean", "", "", "%"),
+    "TLAI": VarSpec("lnd", "TLAI", "daily_budget", "daily_mean", "", "", "m2 m-2"),
+    "FSNO": VarSpec("lnd", "FSNO", "daily_budget", "daily_mean", "", "", "1"),
+    # soil profiles (levgrnd kept): read with util.land_atm (layer selection and vertical sums)
+    "TSOI": VarSpec("lnd", "TSOI", "daily_budget", "daily_mean", "", "", "K"),
+    "SOILLIQ": VarSpec("lnd", "SOILLIQ", "daily_budget", "daily_mean", "", "", "kg m-2"),
+    "SOILICE": VarSpec("lnd", "SOILICE", "daily_budget", "daily_mean", "", "", "kg m-2"),
+    "H2OSOI": VarSpec("lnd", "H2OSOI", "daily", "daily_mean", "", "", "m3 m-3"),
 }
 
 
@@ -117,20 +141,26 @@ def _convert(field: xr.DataArray, variable: str) -> xr.DataArray:
     """Model and reference fields in catalog units."""
     units = str(field.attrs.get("units", ""))
     name = variable.rstrip("0123456789")
-    if variable == "PSL" and units == "Pa":
+    if variable in ("PSL", "PS") and units == "Pa":
         field = field * 0.01
     elif name == "Z" and units.startswith("m**2"):
         field = field / _G
     elif name == "Q" and variable != "Q" and units.lower().startswith("kg"):
         field = field * 1000.0
-    elif variable == "PRECT" and units in {"m/s", "m s-1"}:
+    elif variable in ("PRECT", "PRECT_IMERG") and units in {"m/s", "m s-1"}:
         field = field * 86400 * 1000
-    elif variable == "PRECT" and units in {"kg m-2 s-1", "kg/m2/s"}:
+    elif variable in ("PRECT", "PRECT_IMERG") and units in {"kg m-2 s-1", "kg/m2/s"}:
         field = field * 86400
     elif variable == "TMQ" and units.startswith("g m"):  # ERA5 monthly product
         field = field * 0.001
     elif variable == "TOZ" and units.startswith("kg"):   # ERA5 total column ozone
         field = field / _KG_M2_PER_DU
+    elif variable in ("QREFHT", "Q2M") and units.lower().startswith("kg"):
+        field = field * 1000.0
+    elif spec(variable).units == "mm day-1" and units in {"mm/s", "mm s-1", "kg m-2 s-1", "kg/m2/s"}:
+        field = field * 86400.0
+    elif variable == "CLDLOW" and units == "%":
+        field = field * 0.01
     field = field.astype("float32")
     field.attrs = dict(units=spec(variable).units)
     return field

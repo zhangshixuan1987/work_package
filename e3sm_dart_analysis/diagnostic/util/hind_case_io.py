@@ -1,4 +1,4 @@
-"""Run plumbing shared by the hind_lead_eval case notebooks (05, 06, 07): products cached on disk with
+"""Run plumbing shared by the hind_lead_eval case notebooks (01, 02, 04-08, S3): products cached on disk with
 the settings they were built from, and figure saving.
 
 A product is read from its file when the file exists, carries the same settings stamp and no recompute

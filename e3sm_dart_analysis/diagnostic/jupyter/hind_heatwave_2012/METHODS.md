@@ -1,0 +1,231 @@
+# `hind_heatwave_2012`: data, methods and plan
+
+**Subseasonal predictability of the 2012 central U.S. heat wave onset: sensitivity to atmospheric and land
+initialization.** A focused application of the land-atmosphere initialization framework of
+[`../hind_lead_eval/METHODS.md`](../hind_lead_eval/METHODS.md). The experiments, members and initial states, the
+factorial design and its attribution terms, what else differs between the factorial runs, the time conventions, the
+observations, the climatologies and the bias treatments are defined there (sections 1-5) and used unchanged here.
+Code: settings `HeatwaveSettings` (`configs/hind_lead_eval_cases.py`), products `util/heatwave_workflow.py`, methods
+`util/heatwave_case.py`; outputs `data/hind_heatwave_2012/` and `figure/hind_heatwave_2012/`. Last revised 2026-12-14.
+
+## 1. Question, hypotheses and scope
+
+**Question.** How do atmospheric and land initialization influence the subseasonal prediction of the onset and early
+intensification of the June-July 2012 central U.S. heat wave, and through which atmospheric and land pathways?
+
+* **H1** (onset): the prediction of onset timing and of the temperature magnitude depends on the initialization and
+  the lead. The first results (section 4) suggest that at 27-42 days the initialization changes the warm background
+  (pre-onset anomaly, threshold exceedances) more than the onset timing, and that no initialization captures the
+  abrupt onset.
+* **H2** (atmosphere): atmospheric initialization mainly affects the development and timing of the circulation
+  anomalies (ridge).
+* **H3** (land): land initialization affects the near-surface temperature through soil-moisture availability and
+  surface energy partitioning.
+* **H4** (coupling): the coupled land-atmosphere evolution affects the magnitude and early intensification.
+
+The hypotheses guide the analysis; the results decide whether the atmosphere or the land dominates. A plausible and
+interesting outcome is that the circulation controls the onset while the land controls the amplification.
+
+**Bounded objective.** The EAM-DART analyses exist for May 2012 only (the cycled DART run ends on 1 June), so the
+onset of 27 June cannot be tested at short range. The defensible objective is: *assess whether EAM-DART
+initialization provides subseasonal heat-wave-onset information through atmospheric evolution and land-surface
+memory*. It is not a test of whether EAM-DART can predict the onset at short range. Section 4b asks whether DART adds
+information in May, whether it persists, and whether it reaches the onset through the land.
+
+**Scope.** One event, the four May 2012 starts (the December starts stay in `hind_lead_eval` and its 08a-08d storm
+study): a case study of initialization sensitivity, not a climatological evaluation of subseasonal skill. The
+2012-2013 AMIP hindcasts (Jan 2012 starts) give SST-forced context only and are kept out of the statistics; the DART
+May 2012 cycle and the DATM-forced land run characterize the initial states.
+
+## 2. Experiments and comparison matrix
+
+Four starts (00Z 16, 21, 26, 31 May 2012) x 7 configurations x 20 members = 560 runs of 61 days (to 00Z 16, 21, 26,
+31 July). The seven configurations are not one factorial; they form two 2 x 2 designs that share DART/DART:
+
+| Design | Y00 | Y10 (DART atmosphere) | Y01 (DART land) | Y11 | A and L measure |
+|---|---|---|---|---|---|
+| strategy (`dart_vs_capt`) | ERA5/DATM ERA5CLIMFILL | DART/DATM DA_ATM | ERA5/DART DA_LND_CLIMFILL | DART/DART DA_COUPLED | what DART adds over the ERA5 strategy |
+| information (`lnd_vs_atm`) | CLIM/CLIM CLIM_BASE | DART/CLIM CLIMO_LND | CLIM/DART CLIMO_ATM | DART/DART DA_COUPLED | what DART adds over free-running states (close to each component's total contribution) |
+
+Atmospheric effect A = Y10 - Y00, land effect L = Y01 - Y00, interaction I = Y11 - Y10 - Y01 + Y00, total
+Y11 - Y00 = A + L + I. I is the non-additivity of the model response, not by itself evidence of more consistent
+states. A contrast is read as an atmospheric or land effect only where the initial states differ in that component
+alone:
+
+| Component | strategy design | information design |
+|---|---|---|
+| atmosphere (T, U, V, Q, PS, clouds) | ERA5 vs DART: the factor | CLIM vs DART: the factor |
+| land (ELM restart) | DATM-forced ensemble vs DART: the factor | one CLIM state (no land spread) vs DART: the factor |
+| ozone, linoz gases, aerosols, chemistry | from CLIM_BASE (ERA5 states) vs DART's own: **enters A** | CLIM vs DART's own: part of the atmosphere factor |
+| sea ice (hybrid reference case) | DATM run for Y00, Y10, Y01; DART case for Y11: **enters I and total** (polar) | to check |
+| land spread | DATM ensemble (20 states) vs DART (20 states): both ensembles | one CLIM state in Y00 and Y10 vs 20 DART states: **L mixes land information and land spread** |
+| namelists (resolved), SST | identical (checked, 21 May EN03) | identical (checked, 21 May EN03) |
+| build | same source commit (1542db2265) and modules (gcc-native 12.3, cray-mpich 8.1.30); Y00, Y01 built 11 Nov from the CFS copy (at 1542db2265 until its 14 Nov rebase), Y10, Y11 in Jul-Sep from a scratch copy of the same commit. Not tested bit for bit | same; Y10, Y01 (CLIMO) built 11 Nov, Y00, Y11 in Sep |
+| sea ice | as above | each CLIMO set has its own restart set; not resolved (polar only, far from the box) |
+| members | BASE EN01-EN20 (Y00) vs the season's 20 DART numbers; exchangeable, used whole | CLIM_BASE EN01 unperturbed + 19 perturbations, CLIMO_ATM 20 perturbations |
+
+### Hindcast selection
+
+| Set | Use | Reason |
+|---|---|---|
+| ERA5CLIMFILL, DA_ATM, DA_LND_CLIMFILL, DA_COUPLED (May starts) | **primary**: onset prediction and the A, L, I attribution | the cleanest design: only the atmosphere and land initial states differ by intent; the remaining differences (trace constituents in A, sea ice in I) are named above |
+| CLIM_BASE | **primary baseline** | the same model without information about the target dates beyond the prescribed SST: the reference for "does initialization help at all" |
+| CLIMO_ATM, CLIMO_LND | **secondary**: the information design | complete states, same namelists, but L mixes land information with land spread (one CLIM land state); report next to, not pooled with, the strategy design |
+| HYB_BASE, the removed DA_LND | **excluded** | ERA5 atmosphere without radiative tracers, ozone, aerosols: 6-7 K too cold over land for weeks (`hind_lead_eval/METHODS.md` section 8) |
+| December 2011 starts | **excluded** (general evaluation, storm study) | other season and event |
+| 2012-2013 AMIP runs (single member, 1 Jan 2012 starts: CTRL1, DART1, ERA51, ERA5BL, ERA5DL, DARTBL, DARTBA, DARTAE, CAPT01) | **context only** | one member each, 6-month lead; the ERA5 ones (ERA51, ERA5BL, ERA5DL) start from the Betacast ERA5 state without tracers and 60-85 K too warm near the ground over high terrain |
+| DART May 2012 cycle, DATM-forced land run | **initial-state characterization** | the analyses the initial states come from |
+
+The notebooks select these with `CONFIG_GROUP = "heatwave_2012"` (`CONFIG_GROUPS`: CLIM_BASE, the four strategy
+configurations, CLIMO_ATM, CLIMO_LND); `HeatwaveSettings.configs` has the same default. Checked 2026-12-14: no
+hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
+
+## 3. Event definition, periods and coverage
+
+* **Region**: land of 35-45N, 105-85W (`HeatwaveSettings.region`; `CENTRAL_US` in the `hind_lead_eval` land
+  notebooks).
+* **Observed event** (01): ERA5 daily-mean TREFHT, area-weighted over the region, above its calendar-day 90th
+  percentile (2001-2014 without 2012, +-7 days) for at least 3 days; the event is the run from June on with the
+  largest accumulated exceedance: **27 June-7 July 2012** (11 days), regional anomaly peak **4 July, +6.22 K**, event
+  mean +5.32 K. The anomaly is against the observed climatology of `hind_lead_eval/METHODS.md` section 4 (2001-2014
+  without 2012, monthly means interpolated to the day); against a calendar-day mean (+-7 days) the peak is +5.94 K.
+  ("+5.1 K" in earlier notes is superseded.) ERA5 also exceeds the threshold on 26-28 May, 18-20 June, 16-19 July and
+  22-25 July (shorter events).
+* **Periods**: antecedent 16 May-26 June (preconditioning), pre-onset 20-26 June, onset 27-30 June, early
+  intensification 1-4 July, peak 4 July (secondary target).
+* **Coverage** (`coverage.csv`): every start covers the whole event. Onset at lead day 43, 38, 33, 28 (42, 37, 32, 27
+  days after the start), end at lead day 53, 48, 43, 38, peak at lead day 50, 45, 40, 35 (lead day 1 = start date).
+* The definition is fixed from the observations and applied unchanged to every configuration, start and member; the
+  forecast anomaly is against the observed (`none`) or the AMIP (`amip`) climatology.
+
+## 4. Onset prediction (WP2)
+
+| Diagnostic | Notebook |
+|---|---|
+| regional TREFHT series of all members by start (ensemble mean, 10-90 %), observed series and threshold | 03 |
+| **onset**: member events over the whole run; **matched** when overlapping the observed window +- `onset_tolerance_days` (7), else **miss**; **onset error** of matched members; **chance match** (the same widened window slid over the member's own run after week 1: the rate expected from how often the member is hot, so matched - chance is the timing information); **early (false) events**; onset-phase and pre-onset anomalies and the **warming across the onset**; daily member fraction above the threshold | 04 |
+| event-window metrics: event-mean and peak anomaly, peak-date error (exact and +-7 days), exceedance days, longest run, accumulated exceedance, area fraction, event precipitation; maps by start | 05 |
+| event probability (exact and timing-tolerant), Brier score, CRPS of the event-mean anomaly | 06 |
+| lead-window scores (bias, RMSE, CRPS) by start (lead-centred, secondary) | 07 |
+| two-configuration contrasts with bootstrap intervals: the single-factor effects against each Y00 (strategy: total, A, L against ERA5/DATM; information: total, A = CLIMO_LND, L = CLIMO_ATM against CLIM/CLIM) and ERA5/DATM − CLIM/CLIM | 08 |
+| threshold sensitivity (percentile, threshold years) | 09 |
+
+**First results** (04 and 08, the 7 configurations of `heatwave_2012`, 20 members, `none`; 14 Dec 2026):
+
+* Onset timing: every initialized configuration matches the event at about the chance rate (matched - chance
+  0.05-0.07 pooled over the starts; about 0 with `amip`), so onset timing at 27-42 days carries little information.
+  CLIM/CLIM is +0.17 above its (low) chance rate only because its members rarely exceed the threshold at all.
+* The initialized runs exceed the threshold through June (0.34-0.57 early false events per member; CLIM/CLIM 0.08).
+* No configuration captures the abrupt onset: ERA5 warms by +2.6 K across the onset, the members 1.8-2.7 K less; the
+  onset-phase anomaly is 2.7-3.6 K too weak in all.
+* Event-mean anomaly and CRPS (08, bootstrap 90% intervals, * = excludes 0): ERA5/DATM is warmer and better than
+  CLIM/CLIM at every start (+0.75 to +1.35 K, CRPS -0.76 to -1.43 K; significant at 21, 26, 31 May). DART/DART is
+  better than CLIM/CLIM at 16 and 21 May (+0.85, +0.92 K). In the information design the gain is atmospheric
+  (CLIMO_LND - CLIM/CLIM +0.2 to +0.9 K, significant at 21 and 26 May), not land (CLIMO_ATM - CLIM/CLIM 0.0 to
+  +0.5 K, not significant). Within the strategy design no single factor is significant at 16 or 21 May; at 26 May
+  DART/DART and ERA5/DART are colder and worse than ERA5/DATM (-1.37 K, -0.85 K; CRPS +1.30, +0.80 K).
+* The continuous diagnostics (onset-phase anomaly, warming across the onset, pre-onset anomaly) are therefore
+  primary, the binary event metrics secondary.
+
+To add: separate onset (27-30 June) and intensification (1-4 July) phases; maps around 27 June and 4 July; the
+four-configuration A/L/I of the onset metrics (section 7).
+
+## 4b. May information, its persistence and the land pathway (notebooks 10, 11)
+
+With May-only DART analyses three outcomes are possible and are told apart by verifying the early leads, not only
+the heat wave:
+
+| Outcome | Interpretation |
+|---|---|
+| DART improves the early forecasts, the advantage is gone by the onset | an initial benefit that does not persist to the onset |
+| no early advantage is detected | this setup has not shown an initial benefit relevant to these forecasts |
+| some variables improve, the onset does not | better atmospheric prediction need not give better extreme-event prediction |
+
+**10, early verification.** Ensemble-mean RMSE, mean error and member spread for lead days 1-5, 6-10, 11-20, the
+pre-onset week and the onset phase; 2-m temperature, column water vapour, T/Q/U/V at 850 hPa, Z500, U200 (ERA5),
+precipitation (GPCP V3.3 and IMERG) and OLR (NOAA CDR); CONUS box and central U.S. land. Contrasts at matched initial
+land (DART/DATM - ERA5/DATM; DART/DART - ERA5/DART) and matched atmosphere (ERA5/DART - ERA5/DATM; DART/DART -
+DART/DATM), the total and the information design; RMSE pooled over the starts, member-resampling intervals; an outcome
+class per contrast and variable (`early_outcomes.csv`). **Reference neutrality:** ERA5 favours the ERA5-started runs
+for the first days (they start on it), a DART analysis would favour the DART runs; GPCP, IMERG and the NOAA OLR are
+independent of both and carry the days 1-10 comparison. A symmetric check against the DART analysis (posterior
+`eam.i` of the cycled run, daily to 1 June) is possible for the first 1-16 days of the 16-26 May starts but not built.
+Withheld observations (radiosondes or surface stations not assimilated) are not available in the archive.
+
+**11, land pathway.** Over the central U.S. land points, per member: rain in days 1-10, day-1 soil water (top 1 m and
+5 cm), accumulated rain and mean shortwave from the start to 19 June, pre-onset-week soil water, evaporative fraction
+(ELM and EAM) and sensible heat, onset-phase sensible heat and the temperature metrics of 04. (a) Ensemble-mean
+differences along the chain for the contrasts of 10; (b) member-level links within each configuration and start
+(rain -> soil water -> evaporative fraction -> sensible heat and temperature -> onset warming); (c) the chain against
+GPCP/IMERG, ERA5 fluxes and shortwave (model products) and ESA CCI surface soil moisture. ESA CCI may be among the
+soil-moisture retrievals the DART land analysis assimilated (its land obs_seq files carry `SMAP_A_SOIL_MOISTURE` and
+`MODIS_LEAF_AREA_INDEX`; the 2012 source was not confirmed): it is not counted as independent for the DART-land runs.
+Root-zone soil water has no reference here.
+
+**The land-state exchange is already in the matrix.** The 31 May start of ERA5/DART vs ERA5/DATM (and DART/DART vs
+DART/DATM) exchanges land states of documented, different origin (DART land analysis vs ERA5-forced DATM spin-up)
+under the same atmosphere, which is what a 31 May restart swap would build. It is analysed first (10, 11). A new
+restart experiment that swaps the land states *generated along the forecasts* is worth running only if 11 finds a
+persistent DART-related land signal; if it does, check the surface energy and water budgets after the swap
+(adjustment), and read the result as sensitivity to the exchanged land state, not as the whole land-atmosphere
+coupling.
+
+## 5. Atmospheric circulation precursors (WP3, to build)
+
+From the 00Z states of the model h1 stream and ERA5 (`ERA5/1x1/6hourly`), on the CONUS map box, 16 May-10 July: Z500
+and Z200 anomalies, the ridge (box-mean Z500 over 35-50N, 110-80W, its maximum and longitude, persistence), T850 and
+the horizontal temperature advection -V.grad(T) at 850 hPa (U850, V850, T850), OMEGA500 (subsidence; the variable
+catalog still needs OMEGA500, which both the model h1 stream and ERA5 hold); Z500 pattern correlation with ERA5 by
+day; the member relation between ridge error and regional temperature error. This separates a failure to predict the
+circulation from a failure to turn it into near-surface heat.
+
+## 6. Land preconditioning and energy partitioning (WP4)
+
+From the `hind_lead_eval` land-atmosphere notebooks on `CENTRAL_US`: initial soil water and soil temperature, their
+spread and the day-1 verification against ESA CCI (`hind_lead_eval` 01); evapotranspiration and its parts, sensible
+and latent heat, evaporative fraction, net radiation and the budget residuals (`hind_lead_eval` 04); ensemble
+SM-LH-LCL coupling (`hind_lead_eval` 05). Stage A: is the observed late-May soil-moisture deficit in each initial
+state, and does it overlap the heat wave region? Stage B: soil-moisture depletion in June and the flux evolution
+before the onset. To build here: the same quantities **on calendar days by start** (`LandAtmCase.summary` keeps them
+per start and member), and the Bowen ratio. Pathway to test, not to assume: soil moisture -> ET and energy partition
+-> sensible heating and T2m -> onset and intensification; the circulation acts on every step.
+
+## 7. Attribution and synthesis (WP5, to build)
+
+A, L, I and the total of the section 4 metrics, the section 5 circulation indices and the section 6 land quantities,
+per start and pooled, with the standard errors of `hind_lead_eval/METHODS.md` section 10 (members unpaired, starts
+independent) or a bootstrap over members within starts (`util/land_atm.combo_stats` for the weighted
+four-configuration contrasts; 08 gives two-configuration differences only). Member-level relations over the 80
+member-starts of a configuration: June soil moisture, sensible heat, ridge strength against the onset-phase anomaly
+(associations, not causes). Comparison with DeAngelis et al. (2020), the SubX prediction of the 2012 Great Plains
+flash drought.
+
+## 8. Figures
+
+| Figure | Content | Sources |
+|---|---|---|
+| 1 | Observed event and antecedent conditions (regional T, threshold, Z500, soil moisture) | 01, ERA5, ESA CCI |
+| 2 | Initial land and near-surface differences and factorial contrasts over the box | `hind_lead_eval` 01, 02 |
+| 3 | Regional temperature evolution across the four starts and onset metrics | 03, 04 (05, 06) |
+| 4 | Circulation evolution (Z500 ridge, T850 advection, subsidence) | section 5 |
+| 5 | Soil moisture and surface energy budget (SM, LH, SH, ET, EF) | `hind_lead_eval` 04, 05; section 6 |
+| 6 | Attribution and member relationships (A, L, I per start; regressions) | section 7 |
+
+## 9. Status and order of work
+
+1. Establish the event: definition and onset metric (01, 04), observed evolution (01), coverage and members (all
+   starts complete, no missing members): **done**; forecast comparison: all 7 configurations.
+2. Initialization sensitivity: comparison matrix (both designs checked: namelists, build, members); ensemble
+   means (03, 05), onset timing and magnitude (04), spread and probability (04, 06), contrasts (08): done for the 7
+   configurations of `heatwave_2012`.
+3. Mechanisms: land-budget post-processing done; land notebooks running (`hind_lead_eval` 01, 02, 04, 05); circulation
+   (section 5) and calendar-day land series (section 6) to build.
+4. Synthesis: attribution and member relations (section 7), comparison with DeAngelis et al. (2020), figures.
+
+## 10. Cautions
+
+* One event and four starts 5 days apart: a case study; the starts are not independent samples.
+* 20 members per configuration: probabilities are coarse (steps of 0.05); do not over-read them.
+* The event definition is fixed from the observations; 09 tests its threshold.
+* An atmospheric or land effect is claimed only where section 2 shows the component isolated.
+* The initialized runs are warm in June: binary event metrics need the chance baseline (section 4).
