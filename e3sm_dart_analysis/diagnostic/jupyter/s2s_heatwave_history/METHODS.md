@@ -51,6 +51,10 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   peak, onset-phase anomaly (onset to peak), pre-onset anomaly (7 days), warming across the onset, accumulated
   exceedance; rain over the 30 days before, soil water over the 3 days before, EF, SHFLX and the ridge over the
   pre-onset week, the ridge over the onset phase. Process anomalies are against each one's own climatology.
+* **Ridge indices** (as in the 2012 study): the *ridge-box* Z500 anomaly (35-50N, 110-80W), the *CONUS mean*
+  (map box 24.5-50.5N, 125.5-65.5W) and the *eddy ridge* (box minus CONUS mean). The box index cannot separate a
+  stronger wave from a domain-wide height rise (a column 1 K warmer between 1000 and 500 hPa is about 20 m
+  thicker); the eddy ridge can.
 * **Representation** (dates ignored): statistics of ERA5 events against member events; ratio (heat metrics) or
   difference (process anomalies) with the interval from the same resampled years. Onset-aligned composites compare
   ERA5 and model events selected by the same threshold crossing (like with like).
@@ -86,7 +90,10 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
 | onset-phase / peak anomaly (K, median) | 3.84 / 4.46 | 4.59 / 5.14 | 4.58 / 5.20 | 15-20 % too strong |
 | antecedent rain / pre-onset EF anomaly | -0.48 mm/day / -0.027 | -0.40 / -0.024 | -0.50 / -0.029 | same preconditioning as ERA5 |
 | pre-onset soil water anomaly (kg m-2, 0-10 cm) | -2.7 | -1.3 | -1.5 | half of ERA5's drying |
-| ridge Z500 anomaly pre-onset / onset phase (m) | +22 / +42 | +25 / +59 | +23 / +58 | ridge-driven like ERA5; onset-phase ridge stronger |
+| ridge-box Z500 anomaly pre-onset / onset phase (m) | +22 / +42 | +25 / +59 | +23 / +58 | onset-phase box +17 / +15 m (significant) |
+| eddy ridge pre-onset / onset phase (m) | +11 / +34 | +14 / +39 | +13 / +37 | **wave as in ERA5** (onset phase +5 / +4 m, -4 to +10) |
+| CONUS-mean Z500 pre-onset / onset phase (m) | +9 / +9 | +14 / +17 | +12 / +17 | **domain-wide rise +8 m** (2 to 14): most of the box excess |
+| composites (days -20 to +10) | | | | soil drying starts later (ERA5 -1.3 kg m-2 at day -20, model -0.4); model EF keeps falling through the event |
 | pre-onset EF (raw) | 0.74 | 0.63 | 0.63 | the coupled model is drier in absolute terms |
 | matched - chance, 31 observed events | | -0.05 (-0.08 to -0.02) | +0.02 (-0.01 to +0.05) | **no timing information** |
 | member warming at the observed onsets (K) | 2.8 | about 0 | about 0 | observed onsets not forecast |
@@ -95,7 +102,10 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
 
 * **Implication: realistic warming, observed events poorly timed** for both sources. The model represents
   heat wave onset (frequency, duration, warming, rain/EF preconditioning and the ridge all as in ERA5, the onset-phase
-  intensity even 15-20 % too strong). It does not place the observed events at 1-3-month leads: matched - chance is
+  intensity even 15-20 % too strong). The eddy ridge (the wave) is as in ERA5; the onset-phase excess of the box
+  index (+15-17 m) is mostly a CONUS-wide height rise (+8 m) that grows through the event, consistent with a
+  warmer, thicker column over a wider area rather than a stronger wave. Before onset the model soil dries later
+  than ERA5's (most of it in the final week): model onsets lean on the atmosphere more than on weeks of land drying. It does not place the observed events at 1-3-month leads: matched - chance is
   zero, BSS below zero, members do not warm at the observed onsets.
 * **Role: supporting, not calibrating.** The May-1 hindcasts are a different system (fully coupled with interactive
   ocean and sea ice where the F20TR runs prescribe SST and sea ice; one start on
@@ -111,9 +121,11 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   (matched - chance percentile 0.50 Reanalysis, 0.46 FOSIRL). What is exceptional is **the observed event**: with the
   1980-2018 threshold it also starts on 27 June (to 7 July, 11 days); among the 31 ERA5 events of 1980-2018 it is
   the longest but one (96th percentile), has the largest accumulated exceedance (100th), the driest antecedent rain
-  (0th), soil water (4th) and EF (4th) and the largest pre-onset sensible heat (100th), with an ordinary ridge
-  before the onset (54th) and a weaker one in the onset phase (36th). The 2012 onset was land-preconditioned to an
-  extreme with an ordinary ridge, which is where land initialization could matter most.
+  (0th), soil water (4th) and EF (4th) and the largest pre-onset sensible heat (100th). The ridge depends on the
+  index: the box index is ordinary before the onset (54th) and weak in the onset phase (36th), but the CONUS mean is
+  low (onset phase 32nd), and the **eddy ridge is strong before the onset (+28.5 m, 86th percentile, 5th of 31)** and
+  median in the onset phase (50th). The 2012 onset was land-preconditioned to an extreme with the wave already in
+  place a week earlier, not under an ordinary circulation: both the land and an early ridge set it up.
 * **Transfer of the reference: no.** The May-1 coupled hindcasts drift warm faster than the AMIP bias that `hind_heatwave_2012`
   notebooks 04-14 remove: TREFHT +2.8 K (Reanalysis) / +2.3 K (FOSIRL) on 27 June against +1.0 K for AMIP; ridge-box Z500
   +39 / +33 m against +28 m. The May-1 reference is used only within this directory.

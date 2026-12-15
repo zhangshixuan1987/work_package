@@ -412,12 +412,14 @@ land-use timeseries; the configuration check is in that METHODS), used as **back
 heat wave onset**, not to calibrate these experiments:
 
 * E3SMv3 represents onset realistically (frequency, duration, warming across the onset; antecedent rain, EF and the
-  ridge as in ERA5; onset-phase intensity 15-20 % too strong), so a weak 2012 onset is not a general inability of
+  ridge as in ERA5; onset-phase intensity 15-20 % too strong, with the excess box-ridge height mostly a CONUS-wide
+  rise rather than a stronger eddy ridge), so a weak 2012 onset is not a general inability of
   the atmosphere-land model to produce onsets;
 * it does not place the observed events at 1-3-month leads (matched - chance about 0, BSS below 0); the 2012
   forecast is typical of the other events;
 * the observed 2012 event is extreme in land preconditioning (driest antecedent rain, 4th percentile soil water and
-  EF, largest pre-onset sensible heat) with an ordinary ridge;
+  EF, largest pre-onset sensible heat); its ridge-box Z500 is ordinary (54th percentile before onset) but its eddy
+  ridge is strong a week before onset (86th) under low CONUS-wide heights;
 * skill and drift do not transfer: the coupled May-1 runs drift +2.3 to +2.8 K by 27 June against the +1.0 K AMIP
   bias removed here, and they predict the SST and sea ice the F20TR runs are given.
 

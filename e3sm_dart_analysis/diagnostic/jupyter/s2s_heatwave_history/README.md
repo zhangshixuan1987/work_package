@@ -13,13 +13,14 @@ hindcasts once and caches the regional series), then 02-05 in any order (each re
    year out); compatibility of the May-1 drift with the AMIP bias of the 2012 study. *Message*: the coupled runs drift
    warm with lead (+2.3 to +2.8 K by 27 June against +1.0 K AMIP); the May-1 reference stays in this directory.
 2. `02_compute_and_plot_event_representation.ipynb` - heat wave events 1 June-31 July against ERA5 (model and observed
-   thresholds) and onset-aligned composites. *Message*: frequency, duration, onset warming and the rain/EF/ridge
-   preconditioning are realistic; onset-phase intensity 15-20 % too strong.
+   thresholds) and onset-aligned composites, with the box, CONUS-mean and eddy ridge. *Message*: frequency,
+   duration, onset warming, the rain/EF preconditioning and the eddy ridge are realistic; onset-phase intensity is
+   15-20 % too strong with a CONUS-wide height rise, not a stronger wave; model soil dries later than ERA5's.
 3. `03_compute_and_plot_forecast_skill.ipynb` - BSS, ROC area, ACC and matched - chance per observed event.
    *Message*: no timing information at 1-3-month leads; some skill in the June-July mean.
 4. `04_compute_and_plot_2012_placement.ipynb` - 2012 among the observed events and their forecasts; the implication
-   table. *Message*: the 2012 forecast miss is typical; the observed 2012 event is extreme in land preconditioning
-   under an ordinary ridge.
+   table. *Message*: the 2012 forecast miss is typical; the observed 2012 event is extreme in land preconditioning,
+   with an eddy ridge already strong a week before onset (86th percentile) under low CONUS-wide heights.
 5. `05_compute_and_plot_onset_sensitivity.ipynb` - the bridge to the 2012 study: T2m(onset) = a ridge + b EF(pre-onset)
    on fixed calendar windows (no event selection), within and across years, against ERA5; its seasonality and
    linearity in EF. Read by `../hind_heatwave_2012` notebook 15.

@@ -276,12 +276,27 @@ def anomalies(cfg, model: dict, obs: xr.Dataset, ref: xr.Dataset) -> dict:
     return out
 
 
+def add_eddy_anomalies(cfg, an: dict, dom: dict) -> dict:
+    """``an`` with two more anomaly arrays for ERA5 and every source: ``Z500_dom``, the map-box (``map_box``) mean
+    Z500 against its leave-one-year-out climatology (as the ridge-box Z500), and ``Z500_eddy``, the ridge-box anomaly
+    minus it (the eddy ridge of the 2012 study: the ridge without a domain-wide height change, e.g. the thickness
+    of a warmer column). A new dict; the arrays of ``an`` are shared, not copied."""
+    out = dict(an)
+    h = cfg.half_window
+    for g, key in [("ERA5", "obs")] + [(s, s) for s in cfg.sources]:
+        d = dom[g].values
+        d_anom = d - (loyo_mean(d, h) if g == "ERA5" else loyo_mean(d, h)[:, None, :])
+        out[key] = {**an[key], "Z500_dom": d_anom, "Z500_eddy": an[key]["Z500"] - d_anom}
+    return out
+
+
 def event_metrics(anom_t: np.ndarray, thr: np.ndarray, proc: dict, raw: dict, cfg) -> list[dict]:
     """Events of one series (TREFHT anomaly ``anom_t`` above ``thr``) with onset in ``search_window`` and their
     metrics: duration, peak, onset-phase anomaly (onset to peak), pre-onset anomaly (``pre_onset_days``), warming
     across the onset, accumulated exceedance, and the process anomalies (``proc``) and raw values (``raw``) before
     the onset: rain over ``antecedent_days``, soil water over the 3 days before, EF, SHFLX, LHFLX over the
-    pre-onset week, the ridge (Z500) over the pre-onset week and the onset phase."""
+    pre-onset week, the ridge (Z500) over the pre-onset week and the onset phase; with ``Z500_eddy`` in ``proc``
+    (``add_eddy_anomalies``) also the eddy ridge and the map-box mean over the same two windows."""
     days = calendar_days(cfg)
     k_lo, k_hi = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
     pre, ant = cfg.pre_onset_days, cfg.antecedent_days
@@ -306,6 +321,9 @@ def event_metrics(anom_t: np.ndarray, thr: np.ndarray, proc: dict, raw: dict, cf
             ef_pre=mean(proc["EF"], k0 - pre, k0), shflx_pre=mean(proc["SHFLX"], k0 - pre, k0),
             lhflx_pre=mean(proc["LHFLX"], k0 - pre, k0), ridge_pre=mean(proc["Z500"], k0 - pre, k0),
             ridge_phase=mean(proc["Z500"], k0, kp + 1),
+            **({} if "Z500_eddy" not in proc else dict(
+                ridge_eddy_pre=mean(proc["Z500_eddy"], k0 - pre, k0), ridge_eddy_phase=mean(proc["Z500_eddy"], k0, kp + 1),
+                zdom_pre=mean(proc["Z500_dom"], k0 - pre, k0), zdom_phase=mean(proc["Z500_dom"], k0, kp + 1))),
             precip_antecedent_raw=mean(raw["PRECT"], k0 - ant, k0), sm_pre_raw=mean(raw["SOILWATER_10CM"], k0 - 3, k0),
             ef_pre_raw=mean(raw["EF"], k0 - pre, k0), shflx_pre_raw=mean(raw["SHFLX"], k0 - pre, k0)))
     return rows
@@ -318,7 +336,7 @@ def event_table(cfg, model: dict, obs: xr.Dataset, an: dict) -> pd.DataFrame:
     vars_ = list(obs.data_vars)
     for i, y in enumerate(obs.year.values):
         raw = {v: obs[v].values[i] for v in vars_}
-        proc = {v: an["obs"][v][i] for v in vars_}
+        proc = {v: x[i] for v, x in an["obs"].items()}
         for r in event_metrics(an["obs"]["TREFHT"][i], an["thr_obs"][i], proc, raw, cfg):
             rows.append(dict(group="ERA5", threshold="observed", year=int(y), member=-1, **r))
     for s in model:
@@ -327,7 +345,7 @@ def event_table(cfg, model: dict, obs: xr.Dataset, an: dict) -> pd.DataFrame:
                 raw = {v: model[s][v].values[i, j] for v in vars_}
                 if not np.isfinite(raw["TREFHT"]).any():
                     continue
-                proc = {v: an[s][v][i, j] for v in vars_}
+                proc = {v: x[i, j] for v, x in an[s].items()}
                 for mode, a_t, thr in (("model", an[s]["TREFHT"][i, j], an[(s, "thr_model")][i]),
                                        ("observed", an[(s, "obsclim")][i, j], an[(s, "thr_obs")][i])):
                     for r in event_metrics(a_t, thr, proc, raw, cfg):
@@ -384,6 +402,8 @@ REP_METRICS = {   # metric: (statistic, compare as ratio to ERA5)
     "onset_phase_anomaly": (np.median, True), "peak_anomaly": (np.median, True),
     "precip_antecedent": (np.median, False), "sm_pre": (np.median, False), "ef_pre": (np.median, False),
     "shflx_pre": (np.median, False), "ridge_pre": (np.median, False), "ridge_phase": (np.median, False),
+    "ridge_eddy_pre": (np.median, False), "ridge_eddy_phase": (np.median, False), "zdom_pre": (np.median, False),
+    "zdom_phase": (np.median, False),
     "ef_pre_raw": (np.median, False), "precip_antecedent_raw": (np.median, False)}
 
 
@@ -427,7 +447,7 @@ def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, year
 # ---------------------------------------------------------------------------
 # Onset-aligned composites
 # ---------------------------------------------------------------------------
-COMPOSITE_VARS = ("TREFHT", "PRECT", "SOILWATER_10CM", "EF", "SHFLX", "Z500")
+COMPOSITE_VARS = ("TREFHT", "PRECT", "SOILWATER_10CM", "EF", "SHFLX", "Z500", "Z500_eddy", "Z500_dom")
 
 
 def composites(cfg, events: pd.DataFrame, an: dict) -> xr.Dataset:
@@ -639,7 +659,8 @@ def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[
     ev = e12.iloc[0]
     rows = []
     for m in ("days", "peak_anomaly", "onset_phase_anomaly", "onset_warming", "accumulated_exceedance",
-              "precip_antecedent", "sm_pre", "ef_pre", "shflx_pre", "ridge_pre", "ridge_phase"):
+              "precip_antecedent", "sm_pre", "ef_pre", "shflx_pre", "ridge_pre", "ridge_phase", "ridge_eddy_pre",
+              "ridge_eddy_phase", "zdom_phase"):
         rows.append(dict(kind="observed event (ERA5)", source="ERA5", statistic=m, value_2012=float(ev[m]),
                          historical_median=float(obs[obs.year != ty][m].median()),
                          percentile=_rank(obs[obs.year != ty][m], float(ev[m]))))
@@ -775,6 +796,17 @@ class HeatwaveHistory:
             self._an = anomalies(self.cfg, self.model(), self.obs(), self.reference())
         return self._an
 
+    def anomalies_eddy(self) -> dict:
+        """``anomalies`` with the map-box mean and eddy-ridge Z500 (``add_eddy_anomalies``; reads ``domain``)."""
+        if not hasattr(self, "_an_eddy"):
+            self._an_eddy = add_eddy_anomalies(self.cfg, self.anomalies(), self.domain())
+        return self._an_eddy
+
+    @property
+    def event_stamp(self) -> str:
+        """Stamp of the event products (events, representation, composites): they carry the eddy ridge."""
+        return self.stamp + self.cfg.stamp("map_box") + "|eddy1"
+
     def coverage(self) -> pd.DataFrame:
         rows = []
         for s, ds in self.model().items():
@@ -786,7 +818,8 @@ class HeatwaveHistory:
 
     def events(self) -> pd.DataFrame:
         return cached_table(self.data_dir / "history_events.csv",
-                            lambda: event_table(self.cfg, self.model(), self.obs(), self.anomalies()), self.stamp,
+                            lambda: event_table(self.cfg, self.model(), self.obs(), self.anomalies_eddy()),
+                            self.event_stamp,
                             force=self.force)
 
     def series(self) -> pd.DataFrame:
@@ -794,14 +827,14 @@ class HeatwaveHistory:
 
     def representation(self, years=None) -> pd.DataFrame:
         name = "history_representation.csv" if years is None else "history_representation_subset.csv"
-        stamp = self.stamp + (f"|years={list(years)}" if years is not None else "")
+        stamp = self.event_stamp + (f"|years={list(years)}" if years is not None else "")
         return cached_table(self.data_dir / name,
                             lambda: representation_summary(self.events(), self.series(), self.cfg, years), stamp,
                             force=self.force)
 
     def composites(self) -> xr.Dataset:
         return cached_dataset(self.data_dir / "history_composites.nc",
-                              lambda: composites(self.cfg, self.events(), self.anomalies()), self.stamp,
+                              lambda: composites(self.cfg, self.events(), self.anomalies_eddy()), self.event_stamp,
                               force=self.force)
 
     def probability_skill(self) -> pd.DataFrame:
@@ -892,13 +925,16 @@ REP_PANELS = (("events_per_summer", "events per summer"), ("days", "duration (da
               ("onset_warming", "warming across onset (K)"), ("onset_phase_anomaly", "onset-phase anomaly (K)"),
               ("peak_anomaly", "peak anomaly (K)"), ("precip_antecedent", "antecedent rain anomaly (mm/day)"),
               ("sm_pre", "pre-onset soil water anomaly (kg/m2)"), ("ef_pre", "pre-onset EF anomaly"),
-              ("ridge_pre", "pre-onset ridge Z500 anomaly (m)"))
+              ("shflx_pre", "pre-onset sensible heat anomaly (W/m2)"),
+              ("ridge_pre", "pre-onset ridge-box Z500 (m)"), ("ridge_phase", "onset-phase ridge-box Z500 (m)"),
+              ("ridge_eddy_pre", "pre-onset eddy ridge (m)"), ("ridge_eddy_phase", "onset-phase eddy ridge (m)"),
+              ("zdom_phase", "onset-phase CONUS-mean Z500 (m)"))
 
 
 def plot_representation(cfg, rep: pd.DataFrame, events: pd.DataFrame, info12: dict, labels: dict, *, title: str):
     """Statistic and year-cluster 5-95 % interval of each event metric: ERA5 and each source with the model-relative
     (filled) and observed (open) threshold; the observed 2012 event (star)."""
-    fig, axes = plt.subplots(3, 3, figsize=(16, 12))
+    fig, axes = plt.subplots(4, 4, figsize=(21, 16))
     groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
     e12 = events[(events.group == "ERA5") & (events.year == cfg.target_year) & (events.onset == info12.get("onset"))]
     for ax, (metric, lab) in zip(axes.flat, REP_PANELS):
@@ -918,20 +954,25 @@ def plot_representation(cfg, rep: pd.DataFrame, events: pd.DataFrame, info12: di
         ax.set_title(lab)
         ax.axhline(0, color="0.7", lw=0.8)
         ax.grid(axis="y", alpha=0.3)
-    axes.flat[0].legend(frameon=False)
+    for ax in axes.flat[len(REP_PANELS):]:
+        ax.set_visible(False)
+    starred = [ax for ax in axes.flat if ax.get_legend_handles_labels()[0]]
+    if starred:
+        starred[0].legend(frameon=False)
     fig.suptitle(title)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.98))
     return fig
 
 
 COMP_LABELS = {"TREFHT": "TREFHT anomaly (K)", "PRECT": "rain anomaly (mm/day)", "SOILWATER_10CM": "soil water 0-10 cm (kg/m2)",
-               "EF": "evaporative fraction", "SHFLX": "sensible heat (W/m2)", "Z500": "ridge-box Z500 (m)"}
+               "EF": "evaporative fraction", "SHFLX": "sensible heat (W/m2)", "Z500": "ridge-box Z500 (m)",
+               "Z500_eddy": "eddy ridge: ridge box - CONUS mean (m)", "Z500_dom": "CONUS-mean Z500 (m)"}
 
 
 def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = "model", title: str):
     """Onset-aligned mean anomalies (year-cluster 5-95 % shading): ERA5 events (black) and the member events of each
     source with ``threshold``."""
-    fig, axes = plt.subplots(2, 3, figsize=(17, 9), sharex=True)
+    fig, axes = plt.subplots(2, 4, figsize=(22, 9), sharex=True)
     lag = comp.lag.values
     for ax, v in zip(axes.flat, comp.variable.values):
         for g in ["ERA5|observed"] + [f"{s}|{threshold}" for s in cfg.sources]:
