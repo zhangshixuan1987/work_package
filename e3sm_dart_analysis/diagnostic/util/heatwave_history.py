@@ -648,7 +648,7 @@ def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[
 
 def implication(cfg, rep: pd.DataFrame, ess: pd.DataFrame, place: pd.DataFrame, *, weak_ratio: float = 0.8,
                 low_percentile: float = 0.1) -> pd.DataFrame:
-    """The reading of ``METHODS.md`` section 4e for each source (evidence, then the implied focus):
+    """The reading of ``s2s_heatwave_history/METHODS.md`` for each source (evidence, then the implied focus):
     * onset warming systematically too weak: the model-relative warming of member events against ERA5 events has
       its 95 % bound below ``weak_ratio`` -> a common forecast-system or process deficiency;
     * else realistic warming but observed events poorly timed: matched - chance over the observed events has its
