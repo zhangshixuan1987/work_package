@@ -208,8 +208,9 @@ RMSE changes are (a - b) / b; "significant" means the 5-95 % member-resampling i
 * Days 11-20: DART is better in the large-scale fields (Z500 -19 %, U850 -6 to -9 %, U200 -7 %, TMQ -8 %) and
   slightly in IMERG precipitation (-4 %) and OLR (-5 %, DART land): a benefit that appears after the first ten days.
 * Pre-onset week: no significant difference.
-* Onset phase: Z500 is much worse (+49 to +56 %): the DART-started runs have a -31 m Z500 mean error (a weaker ridge)
-  where the ERA5-started runs have +8 m. The total (DART/DART - ERA5/DATM) is worse in 2-m temperature (+12 %),
+* Onset phase: Z500 is much worse (+49 to +56 %): the DART-started runs have a -31 m Z500 mean error where the
+  ERA5-started runs have +8 m. This is mostly a domain-wide height offset, not a weaker ridge: with the domain mean
+  removed the DART-started ridge is as strong as the ERA5-started one (4c, section 5). The total (DART/DART - ERA5/DATM) is worse in 2-m temperature (+12 %),
   IMERG precipitation (+8 %) and OLR (+9 %).
 * Outcome: by the planning table, *some variables improve (large-scale circulation at days 6-20), the onset does
   not*; the independent precipitation shows an early degradation, not a benefit.
@@ -304,27 +305,39 @@ Member-level and ensemble, `none` reference (`onset_fidelity.csv`, `onset_fideli
 | early false events per member | 0.08 | 0.50 | 0.58 | 0.39 | 0.34 | |
 | warming across the onset, member median (K) | 0.78 | 0.30 | 0.35 | 0.38 | 0.72 | 2.64 |
 | onset-phase anomaly, member median (K) | 1.66 | 2.71 | 2.22 | 2.19 | 2.03 | 5.29 |
-| ridge Z500 anomaly, pre-onset / onset phase (m) | +5 / +12 | +26 / +26 | -13 / -12 | -15 / -17 | +5 / +14 | +26 / +38 |
+| ridge Z500 anomaly (box), pre-onset / onset phase (m) | +5 / +12 | +26 / +26 | -13 / -12 | -15 / -17 | +5 / +14 | +26 / +38 |
+| domain-mean Z500 anomaly (map box), onset phase (m) | +6 | +13 | -23 | -27 | +8 | +1 |
+| eddy ridge (box minus domain), pre-onset / onset phase (m) | +1 / +6 | +11 / +13 | +8 / +12 | +10 / +11 | 0 / +6 | +26 / +37 |
+| members reaching half of ERA5, onset phase, box / eddy | 0.39 / 0.26 | 0.57 / 0.48 | 0.15 / 0.35 | 0.14 / 0.38 | 0.42 / 0.35 | |
 | antecedent rain / GPCP | 1.66 | 1.40 | 1.33 | 1.32 | 1.66 | 1 |
 | pre-onset evaporative fraction error (EAM vs ERA5) | +0.10 | +0.06 | +0.06 | +0.08 | +0.07 | |
 
 Ridge: box-mean Z500 over 35-50N, 110-80W; model anomalies against the free-running AMIP climatology (mean bias
-removed; against the ERA5 climatology CLIM/CLIM would show a spurious +35 m "ridge"), ERA5 against its own.
+removed; against the ERA5 climatology CLIM/CLIM would show a spurious +35 m "ridge"), ERA5 against its own. Eddy
+ridge: the same anomaly minus the domain-mean anomaly over the CONUS map box (24.5-50.5N, 125.5-65.5W), which removes
+a domain-wide height offset; the `ridge` verdict of `onset_fidelity.csv` needs half of ERA5 on both indices
+(otherwise "heights high, shape weak" or "shape present, heights low").
 
 * **Occurrence and timing:** matched - chance is above zero for every configuration but small (0.05-0.07 for the
   initialized runs); the event probability near 27 June is raised, but so is early June's (false events 0.3-0.6
   per member). Not a distinct timing signal.
 * **Rapid warming and intensity:** not reproduced by any configuration (warming 0.3-0.8 K against 2.6 K;
   onset-phase anomaly 1.7-2.7 K against 5.3 K; 15-25 % of members reach 75 % of the ERA5 anomaly).
-* **Physical evolution:** ERA5/DATM builds the ridge (pre-onset +26 m as ERA5; onset phase +26 against +38 m).
-  Every run started from the DART atmosphere has *no* ridge (-12 to -17 m): at the 26 and 31 May starts the DART
-  atmosphere begins 40-60 m below ERA5 in the ridge box and never recovers it. Every configuration is too wet
-  before the onset (rain 1.3-1.7 x GPCP) with too much evaporation (evaporative fraction +0.06 to +0.10).
+* **Physical evolution:** on the box index ERA5/DATM builds the ridge (pre-onset +26 m as ERA5; onset phase +26
+  against +38 m) and the DART-atmosphere runs have none (-12 to -17 m). Most of that difference is a domain-wide
+  offset: the DART-atmosphere runs sit 23-27 m below the AMIP climatology over the whole map box in the onset phase
+  (ERA5/DATM +13 m, ERA5 +1 m), and at the 26 and 31 May starts they begin 40-60 m low and never recover it. The
+  ridge shape (eddy index) is weak in *every* configuration: +6 to +13 m in the onset phase against +37 m, with the
+  DART-atmosphere runs (+11 to +12 m) as strong as ERA5/DATM (+13 m) and stronger than the climatological
+  atmosphere (+6 m); ERA5/DATM's box-index ridge is in part its +13 m domain-wide offset. 26-48 % of members reach
+  half of the ERA5 eddy ridge. Every configuration is too wet before the onset (rain 1.3-1.7 x GPCP) with too much
+  evaporation (evaporative fraction +0.06 to +0.10).
 * **Framing that follows:** the onset is not reproduced, so the study asks *how atmospheric and land
   initialization affect the processes leading toward the onset, and where the simulated evolution departs from the
-  observed event*, a diagnosis of onset failure, not an attribution of the observed onset. For the DART-atmosphere
-  runs the ridge is missing, so their weak warming cannot be attributed mainly to the land; for ERA5/DATM the ridge
-  is present but the soils stay too wet and evaporation too strong, where a land-amplification deficit is plausible.
+  observed event*, a diagnosis of onset failure, not an attribution of the observed onset. In no configuration does
+  the ridge reach the observed strength, so the weak warming cannot be attributed mainly to the land in any of
+  them; in all, the soils stay too wet and evaporation too strong, where a land-amplification deficit is also
+  plausible. The DART-atmosphere runs add a domain-wide height deficit whose cause is not established.
 * **Member-onset-aligned composites** (11, `onset_aligned_warming.csv`): members with a matched event warm 2.1-2.7 K
   around their own onset (ERA5 2.5 K) but 0.2-0.9 K around the observed onset. These members are *selected* by their
   threshold crossing, which builds warming into the composite: exploratory only, not primary evidence; the

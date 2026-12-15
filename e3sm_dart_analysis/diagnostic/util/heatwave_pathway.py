@@ -944,49 +944,74 @@ def plot_onset_composites(ds: xr.Dataset, styles: dict, *, title: str):
 def ridge_series(case) -> xr.Dataset:
     """Box-mean Z500 (``ridge_box``, cos-lat weights, 00Z) of every member on the calendar days of the observed
     period (dims config, init, member_index, time), ERA5 2012 and the ERA5 calendar-day climatology of the
-    climatology years (``clim_years`` without ``exclude_years``; 31-day running mean)."""
+    climatology years (``clim_years`` without ``exclude_years``; 31-day running mean). The same for the mean over
+    the whole map box (``*_dom``): the eddy ridge (``eddy_ridge``) is the box anomaly minus the domain anomaly,
+    the ridge without a domain-wide height offset."""
     from util.fcst_init_data import _reference_series
     cfg, p = case.cfg, case.cfg.paths
     box = cfg.ridge_box
     days = pd.date_range(*cfg.obs_period, freq="D").values
 
-    def bmean(da):
-        da = da.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+    def bmean(da, b=box):
+        da = da.sel(lat=slice(*b["lat"]), lon=slice(*b["lon"]))
         w = np.cos(np.deg2rad(da.lat))
         return da.weighted(w).mean(("lat", "lon"))
-    per_c = []
+
+    def dmean(da):
+        return bmean(da, cfg.map_box)
+    per_c, per_d = [], []
     for c in case.scored:
         f = case.field(c, "Z500")
-        per_i = []
+        per_i, per_j = [], []
         for init in case.inits:
             x = f.sel(init=np.datetime64(init, "ns"))
             x = x.assign_coords(lead=calendar(init, x.lead.values).astype("datetime64[ns]")).rename(lead="time")
             per_i.append(bmean(x).reindex(time=days).drop_vars("member").rename(member="member_index"))
-        per_c.append(xr.concat(per_i, pd.Index(np.array(case.inits, dtype="datetime64[ns]"), name="init")))
-    ds = xr.Dataset({"Z500": xr.concat(per_c, pd.Index(case.scored, name="config"))})
+            per_j.append(dmean(x).reindex(time=days).drop_vars("member").rename(member="member_index"))
+        idx = pd.Index(np.array(case.inits, dtype="datetime64[ns]"), name="init")
+        per_c.append(xr.concat(per_i, idx))
+        per_d.append(xr.concat(per_j, idx))
+    ds = xr.Dataset({"Z500": xr.concat(per_c, pd.Index(case.scored, name="config")),
+                     "Z500_dom": xr.concat(per_d, pd.Index(case.scored, name="config"))})
     obs = observed_box("Z500", *cfg.obs_period, cfg.map_box, observation_root=p.observation_root)
     ds["obs_Z500"] = bmean(obs).reindex(time=days)
-    clim = []
+    ds["obs_Z500_dom"] = dmean(obs).reindex(time=days)
+    clim, clim_d = [], []
     for y in case.years:
         r = _reference_series("Z500", f"{y}-{days[0].astype('datetime64[D]').astype(str)[5:]}",
                               f"{y}-{days[-1].astype('datetime64[D]').astype(str)[5:]}", p.observation_root)
         from util.fcst_init_data import _convert
-        r = bmean(_convert(r, "Z500")).load()
-        r = r.assign_coords(time=pd.to_datetime(r.time.values).strftime("%m-%d"))
-        clim.append(r.groupby("time").mean())
-    c = xr.concat(clim, "year").mean("year")
+        r = _convert(r, "Z500")
+        for fn, out in ((bmean, clim), (dmean, clim_d)):
+            q = fn(r).load()
+            q = q.assign_coords(time=pd.to_datetime(q.time.values).strftime("%m-%d"))
+            out.append(q.groupby("time").mean())
     md = pd.to_datetime(days).strftime("%m-%d")
-    c = c.reindex(time=md).rolling(time=31, center=True, min_periods=10).mean()
-    ds["clim_Z500"] = ("time", c.values)
+    for name, cl in (("clim_Z500", clim), ("clim_Z500_dom", clim_d)):
+        c = xr.concat(cl, "year").mean("year").reindex(time=md).rolling(time=31, center=True, min_periods=10).mean()
+        ds[name] = ("time", c.values)
     # model climatology (free-running AMIP, monthly, interpolated to the days): removes the model's mean bias
     from util.fcst_init_data import model_climatology
     mc = model_climatology("Z500", [np.datetime64(days[0], "D")], case.years, max_lead=len(days),
                            amip_root=p.amip_root, cases=cfg.amip_cases, land_support_dir=p.land_support_dir)
-    ds["amip_clim_Z500"] = ("time", bmean(mc.isel(init=0, drop=True).drop_vars("time", errors="ignore")
-                                          .rename(lead="time")).values)
+    mc = mc.isel(init=0, drop=True).drop_vars("time", errors="ignore").rename(lead="time")
+    ds["amip_clim_Z500"] = ("time", bmean(mc).values)
+    ds["amip_clim_Z500_dom"] = ("time", dmean(mc).values)
     ds.attrs.update(ridge_box=str(box), clim_years=f"{min(case.years)}-{max(case.years)}",
                     anomalies="model: against the AMIP climatology (mean bias removed); ERA5: against its own")
     return ds
+
+
+def ridge_anomalies(ridge: xr.Dataset, kind: str = "box") -> tuple:
+    """(model, ERA5) ridge anomaly series: ``box`` the box mean (models against the AMIP climatology, ERA5 against
+    its own), ``eddy`` the box anomaly minus the domain-mean anomaly, ``dom`` the domain-mean anomaly."""
+    box = ridge.Z500 - ridge.amip_clim_Z500, ridge.obs_Z500 - ridge.clim_Z500
+    dom = ridge.Z500_dom - ridge.amip_clim_Z500_dom, ridge.obs_Z500_dom - ridge.clim_Z500_dom
+    if kind == "box":
+        return box
+    if kind == "dom":
+        return dom
+    return box[0] - dom[0], box[1] - dom[1]
 
 
 def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.DataFrame:
@@ -1010,8 +1035,9 @@ def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.Da
         p = ex.sel(config=c)
         p_onset = float(p.sel(time=slice(*phase)).mean())
         p_june = float(p.sel(time=slice("2012-06-01", "2012-06-19")).mean())
-        r = ridge.Z500.sel(config=c) - ridge.amip_clim_Z500
-        r_obs = ridge.obs_Z500 - ridge.clim_Z500
+        r, r_obs = (x.sel(config=c) if "config" in x.dims else x for x in ridge_anomalies(ridge, "box"))
+        re, re_obs = (x.sel(config=c) if "config" in x.dims else x for x in ridge_anomalies(ridge, "eddy"))
+        rd, rd_obs = (x.sel(config=c) if "config" in x.dims else x for x in ridge_anomalies(ridge, "dom"))
         mm = m[m.config == c]
         e = lp.errors()
         e = e[e.config == c].groupby("stage").error.mean()
@@ -1030,6 +1056,12 @@ def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.Da
             ridge_phase_obs=float(r_obs.sel(time=slice(*phase)).mean()),
             frac_ridge_phase_half_obs=float((r.sel(time=slice(*phase)).mean("time")
                                              >= 0.5 * float(r_obs.sel(time=slice(*phase)).mean())).mean()),
+            dom_phase=float(rd.sel(time=slice(*phase)).mean()), dom_phase_obs=float(rd_obs.sel(time=slice(*phase)).mean()),
+            eddy_pre=float(re.sel(time=slice(*pre)).mean()), eddy_pre_obs=float(re_obs.sel(time=slice(*pre)).mean()),
+            eddy_phase=float(re.sel(time=slice(*phase)).mean()),
+            eddy_phase_obs=float(re_obs.sel(time=slice(*phase)).mean()),
+            frac_eddy_phase_half_obs=float((re.sel(time=slice(*phase)).mean("time")
+                                            >= 0.5 * float(re_obs.sel(time=slice(*phase)).mean())).mean()),
             rain_ante_ratio=float((mm.PRECT_ante.mean()) / np.mean([v for (k, _), v in obs_chain.items()
                                                                     if k == "PRECT_ante"])),
             ef_pre_error=float(e.get("EF_ATM_pre", np.nan)), shflx_pre_error=float(e.get("SHFLX_pre", np.nan)),
@@ -1038,7 +1070,9 @@ def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.Da
     t["timing"] = np.where(t.mmc_lo > 0, "beyond chance", "at chance")
     t["warming"] = np.where((t.warming_median >= 0.5 * t.warming_obs) & (t.phase_anom_median >= 0.75 * t.phase_anom_obs),
                             "reproduced", np.where(t.warming_median >= 0.5 * t.warming_obs, "partial", "too weak"))
-    t["ridge"] = np.where(t.ridge_phase >= 0.5 * t.ridge_phase_obs, "present", "weak or missing")
+    box_ok, eddy_ok = t.ridge_phase >= 0.5 * t.ridge_phase_obs, t.eddy_phase >= 0.5 * t.eddy_phase_obs
+    t["ridge"] = np.select([box_ok & eddy_ok, box_ok, eddy_ok],
+                           ["present", "heights high, shape weak", "shape present, heights low"], "weak or missing")
     t["land"] = np.where((t.rain_ante_ratio > 1.2) | (t.ef_pre_error > 0.03), "too wet / evaporation too strong",
                          "reasonable")
     return t
@@ -1046,16 +1080,19 @@ def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.Da
 
 def plot_fidelity(ridge: xr.Dataset, members: pd.DataFrame, obs_onset: dict, configs, styles: dict, *,
                   window, title: str):
-    """(a) ridge index (box-mean Z500 anomaly) by start: ensemble mean and 10-90 % per configuration, ERA5 black;
-    (b) member distributions of the warming across the onset and of the onset-phase anomaly, ERA5 lines."""
+    """(a) ridge index (box-mean Z500 anomaly) and (b) eddy ridge (box minus domain-mean anomaly) by start: ensemble
+    mean and 10-90 % per configuration, ERA5 black; (c, d) member distributions of the warming across the onset and
+    of the onset-phase anomaly, ERA5 lines."""
     inits = ridge.init.values
-    fig = plt.figure(figsize=fig_size(18, 9.0))
-    gs = fig.add_gridspec(2, len(inits))
-    anom = ridge.Z500 - ridge.amip_clim_Z500       # model against the AMIP climatology (mean bias removed)
-    obs = ridge.obs_Z500 - ridge.clim_Z500
+    fig = plt.figure(figsize=fig_size(18, 13.0))
+    gs = fig.add_gridspec(3, len(inits))
     on = pd.Timestamp(window[0])
-    for j, init in enumerate(inits):
-        ax = fig.add_subplot(gs[0, j])
+    rows = (("box", "(a) ridge Z500 anomaly (m; model vs AMIP clim.)"),
+            ("eddy", "(b) ridge minus domain-mean Z500 anomaly (m)"))
+    for (row, (kind, lab)), j in ((r, j) for r in enumerate(rows) for j in range(len(inits))):
+        anom, obs = ridge_anomalies(ridge, kind)
+        init = inits[j]
+        ax = fig.add_subplot(gs[row, j])
         for c in configs:
             a = anom.sel(config=c, init=init)
             col = styles.get(c, {}).get("color")
@@ -1069,10 +1106,10 @@ def plot_fidelity(ridge: xr.Dataset, members: pd.DataFrame, obs_onset: dict, con
         import matplotlib.dates as mdates
         ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
         ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-        ax.set_title(f"(a) ridge Z500 anomaly (m; model vs AMIP clim.), start {pd.Timestamp(init):%d %b}", loc="left")
-    for k, (col_name, lab) in enumerate((("onset_warming", "(b) warming across the onset (K)"),
-                                         ("onset_phase_anomaly", "(c) onset-phase T2m anomaly (K)"))):
-        ax = fig.add_subplot(gs[1, 2 * k:2 * k + 2])
+        ax.set_title(f"{lab}, start {pd.Timestamp(init):%d %b}", loc="left", fontsize="small")
+    for k, (col_name, lab) in enumerate((("onset_warming", "(c) warming across the onset (K)"),
+                                         ("onset_phase_anomaly", "(d) onset-phase T2m anomaly (K)"))):
+        ax = fig.add_subplot(gs[2, 2 * k:2 * k + 2])
         for i, c in enumerate(configs):
             g = members[members.config == c]
             for x, init in enumerate(sorted(g.init.unique())):
