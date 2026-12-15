@@ -26,7 +26,7 @@ fractions come from the shared transient land-use timeseries in both); the build
 16 Jun 2026, vs 1eda4d4dca, whose source tree is no longer on disk, so a code diff was not possible); and the
 initial states.
 
-One notebook: `01_compute_and_plot_historical_baseline.ipynb`. Settings `HeatwaveHistorySettings`
+Notebooks: `01_compute_and_plot_historical_baseline.ipynb` (sections 1-2), `02_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study). Settings `HeatwaveHistorySettings`
 (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and
 `figure/s2s_heatwave_history/`. Region, ridge box and event rules are those of the 2012 study.
 
@@ -119,3 +119,39 @@ One notebook: `01_compute_and_plot_historical_baseline.ipynb`. Settings `Heatwav
   +39 / +33 m against +28 m. The May-1 reference is used only within this directory.
 * **Caveats**: 31 observed events in 39 years; FOSIRL soil water missing in 9 years; no detrending.
 
+## 3. The onset sensitivity: a bridge to the 2012 study (notebook 02)
+
+**Purpose.** Link the two directories through a property of the shared atmosphere-land model rather than through
+skill: how strongly the onset-phase temperature depends on the ridge and on the pre-onset land state. Estimated
+here from many member-years; applied to the 2012 factorial in `../hind_heatwave_2012` notebook 15 (METHODS
+section 5b there).
+
+**Design.** Fixed calendar windows, no event selection (as the fixed-date design of the 2012 study): onset days
+every 5 days from 1 June to 21 July, plus 27 June (the 2012 onset); onset phase = the onset day and 7 after, pre-onset
+week = the 7 days before. Per member-year and window, anomalies against the leave-one-year-out climatology:
+onset-phase T2m; ridge-box Z500 and the eddy ridge (minus the CONUS map-box mean, read for every member,
+`history_z500dom_*.nc`); pre-onset EF = LH / (LH + SH) of the regional means (anomaly and absolute), sensible heat,
+soil water; 30-day antecedent rain. Fit `T2m(onset) = a ridge / 10 m + b EF / 0.1` after fixed effects: `within`
+(year x window x source; member departures from the year's ensemble mean, the analogue of the 2012 member
+departures from their configuration-and-start mean) and `total` (window x source; comparable with ERA5). Intervals
+5-95 %, start years resampled. Nonlinearity: b within terciles of absolute EF; T2m residual after the ridge binned
+by absolute EF.
+
+**Results (2026-12-15).**
+
+| | a, eddy ridge (K / 10 m) | a, box ridge | b (K / 0.1 EF), eddy ridge |
+|---|---|---|---|
+| coupled S2S, within, all windows (sources pooled) | 0.65 (0.64-0.66) | 0.43 | -0.30 (-0.35 to -0.24) |
+| coupled S2S, within, 2012 window | 0.62 (0.59-0.66) | 0.41 | -0.29 (-0.42 to -0.17) |
+| coupled S2S, total, all windows | 0.65 | 0.44 | -0.35 (-0.41 to -0.30) |
+| ERA5, total, all windows (39 years) | 0.55 (0.48-0.63) | 0.43 | -0.40 (-0.71 to -0.03) |
+
+* The sensitivity is stable: the two sources agree (Reanalysis / FOSIRL b -0.31 / -0.28), `within` and `total`
+  agree, and the model's a and b are within the ERA5 intervals. The ridge alone explains most of the spread
+  (standardized 0.76 against -0.10 for EF; ridge and EF nearly uncorrelated, r = -0.04; fit r = 0.77).
+* b is negative from 6 June on and strengthens into July (-0.17 on 6 June, -0.30 late June, -0.48 on 11 July); the
+  1 June window is positive (+0.32), before the evaporative regime sets in.
+* Close to linear in absolute EF over 0.54-0.75 (binned residual +0.40 K to -0.31 K); tercile slopes -0.30, -0.14
+  (interval includes 0), -0.25 (wettest, EF 0.69-0.85).
+* ERA5 2012: pre-onset EF 0.644 (anomaly -0.124, the driest part of the model's range), ridge +40 m (eddy +36 m),
+  onset-phase T2m +5.0 K.

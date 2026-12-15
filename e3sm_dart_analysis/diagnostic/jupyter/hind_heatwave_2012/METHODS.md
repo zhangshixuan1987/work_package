@@ -482,6 +482,42 @@ initialization changes partitioning without recovering the observed-date warming
 timing errors limit the expression of land effects (this section, a hypothesis supported by the within-group
 relationships and the exploratory conditioning).
 
+## 5b. The model's own onset sensitivity applied to 2012 (notebook 15; bridge to `../s2s_heatwave_history`)
+
+The coupled S2S hindcasts share the EAM v3 / ELM physics with these runs, so their onset sensitivity
+`T2m(onset phase) = a ridge / 10 m + b EF(pre-onset) / 0.1`, fitted on fixed calendar windows over 2 sources x 39
+years x 10 members (`../s2s_heatwave_history/METHODS.md` section 3), is used as an external sensitivity. Default:
+the 2012 calendar window, sources pooled, eddy ridge, `within` (member departures; a = 0.62 K / 10 m, b = -0.29 K
+/ 0.1 EF). Same definitions here (EF of EAM, `EF_ATM_pre`; ridge indices of 14).
+
+* **Same sensitivity in the 2012 runs.** The same fit on the 400 members here (departures from the configuration-
+  and-start mean): a = 0.61 (0.57-0.65), b = -0.35 (-0.54 to -0.16), both inside the coupled-model range; per
+  configuration a = 0.50-0.70, b = -0.03 to -0.81 (wide intervals, 80 members each). The 2012 factorial has the
+  model's usual onset sensitivity, estimated far more precisely from the coupled set.
+* **Bridge 1, expected land effect** (`bridge_expected_contrasts.csv`). DART land lowers pre-onset EF by 0.02-0.04
+  (mean of the starts), so the expected land part of the onset-phase T2m is b x dEF = +0.11 K (0.06-0.15) under the
+  climatological atmosphere (CLIM/DART - CLIM/CLIM; simulated +0.31 K, -0.14 to +0.74) and +0.07 K (0.04-0.09) under
+  the DART atmosphere (DART/DART - DART/CLIM; simulated -0.05 K, -0.46 to +0.37); at most +0.19 K at one start. The
+  member-resampling intervals of one start are +-0.8 to 1 K, of the mean of the starts +-0.4 K: an effect of 0.1 K is
+  below what these ensembles can detect, so its non-detection (section 4b) is what the model's physics implies for
+  the EF change DART land produces, not evidence that the land state is unimportant. Detecting 0.1 K (5 % test, 90 %
+  power) from the mean of the four starts needs a standard error near 0.035 K against about 0.25 K now: about 50
+  times the members (of order 1000 per configuration and start). The start-to-start swings of the simulated differences follow
+  the circulation part a x dridge (-1.0 to +0.9 K by start), not the land part.
+* **Bridge 2, error decomposition** (`bridge_error_decomposition.csv`). The onset-phase T2m is 2.7-3.6 K below ERA5
+  (mean of the starts). With the coupled coefficients: the ridge deficit (eddy ridge 27-34 m below ERA5's) accounts
+  for 1.7-2.1 K (about 60 %), the too-wet pre-onset surface (EF +0.06 to +0.11 above ERA5's 2012 value) for
+  0.17-0.31 K (5-9 %; 0.14-0.27 K with the wettest-tercile slope), and 0.8-1.2 K (about 30 %) is left (clouds and
+  shortwave beyond the ridge, advection, the anomaly reference). ERA5/DATM has the smallest error (-2.7 K) because
+  of its smaller ridge and EF deficits; CLIM/CLIM the largest (-3.6 K).
+* **Reading.** The missing onset warming is mainly a circulation deficit; the wet bias costs a few tenths of a
+  kelvin, and DART land initialization is expected to add about a tenth. Land matters in the model at the rate of
+  about 0.3 K per 0.1 EF, so recovering the observed 2012 preconditioning (EF 0.64, against 0.70-0.75 simulated)
+  would add about 0.2-0.3 K, but only a ridge of the observed strength recovers most of the observed warming.
+* **Caveats.** Within-model associations (EF and T2m share the same weather), not causal effects; b applied to a
+  mean-state bias assumes linearity across EF 0.64-0.75 (supported by the coupled binned curve); the coupled runs
+  carry ocean feedback; the residual is not attributed.
+
 ## 6. Land preconditioning and energy partitioning (WP4)
 
 From the `hind_lead_eval` land-atmosphere notebooks on `CENTRAL_US`: initial soil water and soil temperature, their
@@ -511,6 +547,7 @@ flash drought.
 | 2 | Initial land and near-surface differences and factorial contrasts over the box | `hind_lead_eval` 01, 02 |
 | 3 | Regional temperature evolution across the four starts and onset metrics | 03, 04 (05, 06) |
 | 4 | Circulation on the observed dates and onset T2m, start by start; circulation-conditioned land response | 14, section 5 |
+| 4b | Expected land effect and error decomposition from the model's own onset sensitivity | 15, section 5b |
 | 5 | Soil moisture and surface energy budget (SM, LH, SH, ET, EF) | `hind_lead_eval` 04, 05; section 6 |
 | 6 | Attribution and member relationships (A, L, I per start; regressions) | section 7 |
 

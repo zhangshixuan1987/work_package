@@ -35,6 +35,10 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     pattern, centroid, T850, V850, 850-hPa advection and shortwave per member; within-group circulation -> onset T2m
     relationships, start by start; exploratory circulation-conditioned land response (`util/heatwave_circulation.py`;
     METHODS.md section 5).
+15. `15_compute_and_plot_onset_sensitivity_bridge.ipynb` - the model's own onset sensitivity (from
+    `../s2s_heatwave_history` 02) applied to 2012: same fit on the 2012 members, expected land effect of each
+    initialization contrast, onset-warming error split into ridge, EF and residual parts (`util/heatwave_bridge.py`;
+    METHODS.md section 5b). Run after 11, 12, 14 and `s2s_heatwave_history` 02.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

@@ -22,8 +22,11 @@ year, so they are not independent events).
 """
 from __future__ import annotations
 
+import warnings
+import zlib
 from pathlib import Path
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -801,6 +804,32 @@ class HeatwaveHistory:
                             lambda: event_skill(self.cfg, self.model(), self.events(), self.anomalies()), self.stamp,
                             force=self.force)
 
+    # bridge ------------------------------------------------------------------
+    def domain(self) -> dict:
+        """Map-box mean Z500 per source and ERA5 (``history_z500dom_*.nc``)."""
+        if not hasattr(self, "_dom"):
+            stamp = self.input_stamp + self.cfg.stamp("map_box")
+            p = self.cfg.paths
+            out = {s: cached_dataset(self.data_dir / f"history_z500dom_{s}.nc",
+                                     lambda s=s: read_domain_z500(self.cfg, s).to_dataset(), stamp,
+                                     force=self.force_inputs).Z500_dom for s in self.cfg.sources}
+            out["ERA5"] = cached_dataset(self.data_dir / "history_z500dom_obs.nc",
+                                         lambda: read_domain_z500(self.cfg, None, p.observation_root).to_dataset(),
+                                         stamp, force=self.force_inputs).Z500_dom
+            self._dom = out
+        return self._dom
+
+    def bridge_table(self) -> pd.DataFrame:
+        stamp = self.stamp + self.cfg.stamp(*_BRIDGE_KEYS) + "|bridge1"
+        return cached_table(self.data_dir / "history_bridge_members.csv",
+                            lambda: bridge_table(self.cfg, self.model(), self.obs(), self.anomalies(), self.domain()),
+                            stamp, force=self.force)
+
+    def bridge_fits(self) -> pd.DataFrame:
+        stamp = self.stamp + self.cfg.stamp(*_BRIDGE_KEYS) + "|bridge1"
+        return cached_table(self.data_dir / "history_bridge_coefficients.csv",
+                            lambda: bridge_fits(self.cfg, self.bridge_table()), stamp, force=self.force)
+
     def compatibility(self) -> pd.DataFrame:
         p = self.cfg.paths
         return cached_table(self.data_dir / "history_compatibility.csv",
@@ -993,3 +1022,254 @@ def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
 __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "event_table", "representation_summary",
            "composites", "probability_skill", "event_skill", "event_skill_summary", "placement_2012", "implication",
            "compatibility", "plot_reference", "plot_representation", "plot_composites", "plot_skill", "plot_2012"]
+
+
+# ---------------------------------------------------------------------------
+# Bridge to the 2012 F20TR hindcasts (notebook 02 here; hind_heatwave_2012 notebook 15)
+# ---------------------------------------------------------------------------
+# The coupled and the F20TR hindcasts share the EAM v3 / ELM physics (METHODS.md here), so the within-model relation
+# between the onset temperature, the ridge and the pre-onset evaporative fraction is estimated here from many
+# member-years on fixed calendar windows (no event selection, as the fixed-date design of the 2012 study) and
+# applied to the 2012 factorial there. Skill and drift are not transferred.
+_BRIDGE_KEYS = ("map_box", "bridge_onsets", "bridge_target", "bridge_onset_days")
+BRIDGE_TERMS = {"ridge": "K per 10 m of ridge anomaly", "EF": "K per 0.1 of pre-onset evaporative fraction"}
+
+
+def _read_member_domain(job):
+    """Cos-lat mean Z500 over ``box`` (all points) of one member file: (n_days,) or None (a pool task)."""
+    path, box, n_days = job
+    if not Path(path).is_file():
+        return None
+    with xr.open_dataset(path, decode_times=False) as ds:
+        da = ds["Z500"].sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+        v, lat = da.values[:n_days].astype("float64"), da.lat.values
+    s = _area_mean(v, np.broadcast_to(np.cos(np.deg2rad(lat))[:, None], v.shape[1:]))
+    return s if s.size == n_days else None
+
+
+def read_domain_z500(cfg: HeatwaveHistorySettings, source: str | None, observation_root=None) -> xr.DataArray:
+    """Map-box (``map_box``) mean Z500: (year, member, day) for a hindcast source, (year, day) for ERA5 (None)."""
+    years = np.arange(cfg.years[0], cfg.years[1] + 1)
+    box = cfg.map_box
+    if source is None:
+        rows = []
+        for y in years:
+            days = pd.date_range(f"{y}-{cfg.init_month:02d}-01", periods=cfg.n_days, freq="D")
+            with xr.open_dataset(Path(observation_root) / _ERA5_DAILY.format(name="Z500", year=int(y))) as ds:
+                da = _normalize(ds["Z500"])
+                da = da.assign_coords(time=da.time.dt.floor("D")).reindex(time=days.values)
+                da = _convert(da.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"])).load(), "Z500")
+            v = da.values.astype("float64")
+            rows.append(_area_mean(v, np.broadcast_to(np.cos(np.deg2rad(da.lat.values))[:, None], v.shape[1:])))
+        return xr.DataArray(np.stack(rows), dims=("year", "day"),
+                            coords=dict(year=years, day=np.arange(1, cfg.n_days + 1)), name="Z500_dom")
+    members = np.arange(cfg.members)
+    jobs = [(_member_paths(cfg, source, int(y), int(m))["Z500"], box, cfg.n_days) for y in years for m in members]
+    print(f"[READ] {source}: map-box Z500 of {len(jobs)} members ({cfg.workers} workers)", flush=True)
+    res = _parallel_map(_read_member_domain, jobs, cfg.workers)
+    a = np.full((years.size, members.size, cfg.n_days), np.nan)
+    for k, r in enumerate(res):
+        if r is not None:
+            a[divmod(k, members.size)] = r
+    return xr.DataArray(a, dims=("year", "member", "day"),
+                        coords=dict(year=years, member=members, day=np.arange(1, cfg.n_days + 1)), name="Z500_dom")
+
+
+def bridge_onsets(cfg) -> list[str]:
+    first, last, step = cfg.bridge_onsets
+    days = pd.date_range(f"{_REF_YEAR}-{first}", f"{_REF_YEAR}-{last}", freq=f"{step}D")
+    return sorted(set(days.strftime("%m-%d")) | {cfg.bridge_target})
+
+
+def bridge_table(cfg, model: dict, obs: xr.Dataset, an: dict, dom: dict) -> pd.DataFrame:
+    """One row per (group, year, member, onset day): on fixed calendar windows (onset phase = the onset day and
+    ``bridge_onset_days`` - 1 after; pre-onset week = the ``pre_onset_days`` before; antecedent = the
+    ``antecedent_days`` before), anomalies against each one's leave-one-year-out climatology: T2m (onset phase,
+    pre-onset), ridge-box Z500 (onset, pre-onset), map-box Z500 and the eddy ridge (box minus map box), EF, sensible
+    heat and soil water (pre-onset), antecedent rain (sum); and the absolute pre-onset EF."""
+    h, L, P, A = cfg.half_window, cfg.bridge_onset_days, cfg.pre_onset_days, cfg.antecedent_days
+    groups = {"ERA5": (an["obs"], obs, dom["ERA5"].values[:, None, :])}
+    for s in model:
+        groups[s] = (an[s], model[s], dom[s].values)
+    rows = []
+    for g, (a, raw, d) in groups.items():
+        d_anom = d - loyo_mean(d, h)[:, None, :]
+        exp = (lambda x: x[:, None, :]) if g == "ERA5" else (lambda x: x)
+
+        def wmean(x, i0, i1):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)       # all-NaN windows (missing land output)
+                return np.nanmean(x[..., i0:i1], -1)
+        for mmdd in bridge_onsets(cfg):
+            i = _mmdd_index(cfg, mmdd)
+            cols = {"T_onset": wmean(exp(a["TREFHT"]), i, i + L), "T_pre": wmean(exp(a["TREFHT"]), i - P, i),
+                    "ridge_onset": wmean(exp(a["Z500"]), i, i + L), "ridge_pre": wmean(exp(a["Z500"]), i - P, i),
+                    "zdom_onset": wmean(d_anom, i, i + L), "zdom_pre": wmean(d_anom, i - P, i),
+                    "EF_pre": wmean(exp(a["EF"]), i - P, i), "SHFLX_pre": wmean(exp(a["SHFLX"]), i - P, i),
+                    "SM_pre": wmean(exp(a["SOILWATER_10CM"]), i - P, i),
+                    "rain_ante": wmean(exp(a["PRECT"]), i - A, i) * A,
+                    "EF_pre_abs": wmean(exp(raw["EF"].values), i - P, i)}
+            cols["ridge_eddy_onset"] = cols["ridge_onset"] - cols["zdom_onset"]
+            cols["ridge_eddy_pre"] = cols["ridge_pre"] - cols["zdom_pre"]
+            ny, nm = cols["T_onset"].shape
+            yy, mm = np.meshgrid(obs.year.values, np.arange(nm), indexing="ij")
+            frame = pd.DataFrame({"group": g, "year": yy.ravel(), "member": mm.ravel() if g != "ERA5" else -1,
+                                  "onset": mmdd, "target": mmdd == cfg.bridge_target,
+                                  **{k: v.ravel() for k, v in cols.items()}})
+            rows.append(frame)
+    return pd.concat(rows, ignore_index=True).dropna(subset=["T_onset", "ridge_onset", "EF_pre"])
+
+
+def _demean(g: pd.DataFrame, by, cols) -> pd.DataFrame:
+    return g[cols] - g.groupby(by)[cols].transform("mean")
+
+
+def _ols_boot(X: np.ndarray, y: np.ndarray, clusters: np.ndarray, n_boot: int, seed: int):
+    beta = np.linalg.lstsq(X, y, rcond=None)[0]
+    idx = {c: np.flatnonzero(clusters == c) for c in np.unique(clusters)}
+    keys = np.array(list(idx))
+    rng = np.random.default_rng(seed)
+    bs = np.empty((n_boot, X.shape[1]))
+    for k in range(n_boot):
+        rows = np.concatenate([idx[c] for c in rng.choice(keys, keys.size)])
+        bs[k] = np.linalg.lstsq(X[rows], y[rows], rcond=None)[0]
+    return beta, bs
+
+
+def fit_onset_sensitivity(tab: pd.DataFrame, *, spec: str, ridge: str, by_group, cluster: str, y: str = "T_onset",
+                          ef: str = "EF_pre", n_boot: int = 1000, seed: int = 0, ridge_col=None) -> dict:
+    """T2m(onset phase) = a * ridge / 10 m + b * EF / 0.1 after removing the means of ``by_group`` (the fixed
+    effects: year x window x source for ``within``, window x source for ``total``); 5-95 % intervals resampling
+    ``cluster``. Returns a, b (K per 10 m, K per 0.1 EF), their intervals, standardized coefficients, r of the fit, n."""
+    rc = ridge_col or f"{ridge}_onset"
+    g = tab.dropna(subset=[y, rc, ef])
+    if spec == "within":
+        g = g[g.groupby(by_group)[y].transform("size") >= 3]
+    d = _demean(g, by_group, [y, rc, ef])
+    X = np.column_stack([d[rc].values / 10.0, d[ef].values / 0.1])
+    Y = d[y].values
+    beta, bs = _ols_boot(X, Y, g[cluster].values, n_boot, seed)
+    sx, sy = X.std(0), Y.std()
+    fit = X @ beta
+    return dict(n=len(g), a=beta[0], a_lo=np.quantile(bs[:, 0], 0.05), a_hi=np.quantile(bs[:, 0], 0.95),
+                b=beta[1], b_lo=np.quantile(bs[:, 1], 0.05), b_hi=np.quantile(bs[:, 1], 0.95),
+                std_a=beta[0] * sx[0] / sy, std_b=beta[1] * sx[1] / sy,
+                r_fit=float(np.corrcoef(fit, Y)[0, 1]), r_ridge_ef=float(np.corrcoef(X[:, 0], X[:, 1])[0, 1]))
+
+
+def bridge_fits(cfg, tab: pd.DataFrame) -> pd.DataFrame:
+    """Onset sensitivity per group (each source, the sources pooled, ERA5), specification (``within``: member
+    departures from the year-and-window ensemble mean, the analogue of the within-configuration-and-start member
+    departures of the 2012 study; ``total``: window fixed effects only, comparable with ERA5), window set (all
+    fixed windows, the 2012 calendar window alone, each window) and ridge index (box, eddy)."""
+    rows = []
+    groups = [(s, tab[tab.group == s]) for s in cfg.sources] + [("pooled", tab[tab.group.isin(cfg.sources)]),
+                                                                ("ERA5", tab[tab.group == "ERA5"])]
+    sets = [("all", None), ("2012 window", cfg.bridge_target)] + [(f"onset {d}", d) for d in bridge_onsets(cfg)
+                                                                   if d != cfg.bridge_target]
+    for name, g in groups:
+        for spec in ("within", "total"):
+            if name == "ERA5" and spec == "within":
+                continue
+            by = ["group", "year", "onset"] if spec == "within" else ["group", "onset"]
+            for wname, w in sets:
+                # all: the regular windows (the 2012 window is extra, it overlaps its neighbours)
+                sub = g[g.onset != cfg.bridge_target] if w is None else g[g.onset == w]
+                for ridge in ("ridge", "ridge_eddy"):
+                    if len(sub) < 20:
+                        continue
+                    r = fit_onset_sensitivity(sub, spec=spec, ridge=ridge, by_group=by, cluster="year",
+                                              n_boot=cfg.n_boot, seed=zlib_seed(name, spec, wname, ridge))
+                    rows.append(dict(group=name, spec=spec, windows=wname, ridge_index=ridge, **r))
+    return pd.DataFrame(rows)
+
+
+def zlib_seed(*keys) -> int:
+    return zlib.crc32("|".join(map(str, keys)).encode())
+
+
+def ef_dependence(cfg, tab: pd.DataFrame, fits: pd.DataFrame, n_bins: int = 6) -> pd.DataFrame:
+    """Nonlinearity of the EF term. (1) ``within`` slope b in terciles of the absolute pre-onset EF (sources
+    pooled, all windows, eddy ridge). (2) The T2m residual after the ridge term (``total`` fit) binned by absolute
+    pre-onset EF, models and ERA5: does warming depend on how dry the land is, and where the 2012 values fall."""
+    rows = []
+    reg = tab[tab.onset != cfg.bridge_target]
+    m = reg[reg.group.isin(cfg.sources)]
+    q = m.EF_pre_abs.quantile([0, 1 / 3, 2 / 3, 1]).values
+    for k, (lo, hi) in enumerate(zip(q[:-1], q[1:])):
+        sub = m[(m.EF_pre_abs >= lo) & (m.EF_pre_abs <= hi)]
+        r = fit_onset_sensitivity(sub, spec="within", ridge="ridge_eddy", by_group=["group", "year", "onset"],
+                                  cluster="year", n_boot=cfg.n_boot, seed=zlib_seed("tercile", k))
+        rows.append(dict(kind="tercile slope", group="pooled", bin=k, EF_lo=lo, EF_hi=hi,
+                         EF_mid=float(sub.EF_pre_abs.mean()), **r))
+    for name, g in [("pooled", m), ("ERA5", reg[reg.group == "ERA5"])]:
+        f = fits[(fits.group == name) & (fits.spec == "total") & (fits.windows == "all")
+                 & (fits.ridge_index == "ridge_eddy")].iloc[0]
+        d = g.copy()
+        d["T_res"] = d.T_onset - d.groupby(["group", "onset"]).T_onset.transform("mean") - f.a * (
+            d.ridge_eddy_onset - d.groupby(["group", "onset"]).ridge_eddy_onset.transform("mean")) / 10.0
+        edges = np.quantile(m.EF_pre_abs.dropna(), np.linspace(0, 1, n_bins + 1))
+        d["bin"] = np.clip(np.searchsorted(edges, d.EF_pre_abs, side="right") - 1, 0, n_bins - 1)
+        for b, gb in d.groupby("bin"):
+            ys = gb.year.values
+            mean, lo_, hi_, _ = cluster_stat(gb.T_res.values, ys, np.mean, n_boot=cfg.n_boot, seed=int(b))
+            rows.append(dict(kind="binned residual", group=name, bin=int(b), EF_lo=edges[b], EF_hi=edges[b + 1],
+                             EF_mid=float(gb.EF_pre_abs.mean()), T_res=mean, T_lo=lo_, T_hi=hi_, n=len(gb)))
+    return pd.DataFrame(rows)
+
+
+def plot_bridge_coefficients(fits: pd.DataFrame, labels: dict, *, title: str, ridge_index: str = "ridge_eddy"):
+    """a (ridge) and b (EF) by group and specification, all windows (filled) and the 2012 window (open); right:
+    b of every fixed window (within, sources pooled) against the onset day."""
+    f = fits[fits.ridge_index == ridge_index]
+    fig, axes = plt.subplots(1, 3, figsize=(17, 4.8))
+    order = [(g, s) for g in ("BruteForce", "JRA55_FOSIRL", "pooled") for s in ("within", "total")] + [("ERA5", "total")]
+    for ax, term, lab in ((axes[0], "a", BRIDGE_TERMS["ridge"]), (axes[1], "b", BRIDGE_TERMS["EF"])):
+        for i, (g, s) in enumerate(order):
+            col = COLORS.get(g, "0.4")
+            for wname, mk, off in (("all", "o", -0.12), ("2012 window", "D", 0.12)):
+                r = f[(f.group == g) & (f.spec == s) & (f.windows == wname)]
+                if len(r):
+                    r = r.iloc[0]
+                    ax.errorbar(i + off, r[term], yerr=[[r[term] - r[f"{term}_lo"]], [r[f"{term}_hi"] - r[term]]],
+                                fmt=mk, color=col, mfc=col if wname == "all" else "white", ms=7, capsize=3)
+        ax.axhline(0, color="0.6", lw=0.8)
+        ax.set_xticks(range(len(order)), [f"{labels.get(g, g)}\n{s}" for g, s in order], fontsize="small")
+        ax.set_title(lab, fontsize="medium")
+    ax = axes[2]
+    w = f[(f.group == "pooled") & (f.spec == "within") & f.windows.str.startswith("onset")].copy()
+    w["day"] = pd.to_datetime(f"{_REF_YEAR}-" + w.windows.str[6:])
+    w = w.sort_values("day")
+    ax.fill_between(w.day, w.b_lo, w.b_hi, color="0.85")
+    ax.plot(w.day, w.b, "o-", color="k")
+    t = f[(f.group == "pooled") & (f.spec == "within") & (f.windows == "2012 window")]
+    if len(t):
+        ax.plot(pd.Timestamp(f"{_REF_YEAR}-06-27"), t.b.iloc[0], "D", color="r", ms=8, label="2012 window (27 Jun)")
+        ax.legend(frameon=False, fontsize="small")
+    ax.axhline(0, color="0.6", lw=0.8)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+    ax.set_title("b by onset day (within, sources pooled; 5-95 %)", fontsize="medium")
+    fig.text(0.5, 0.005, "filled: all fixed windows; open diamond: the 2012 calendar window; bars: 5-95 % "
+             "(start years resampled)", ha="center", fontsize="small")
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0.03, 1, 0.95))
+    return fig
+
+
+def plot_ef_dependence(dep: pd.DataFrame, labels: dict, *, title: str, marks: dict | None = None):
+    """Binned T2m residual (after the ridge) against the absolute pre-onset EF, models and ERA5; optional vertical
+    marks (e.g. the 2012 ERA5 and F20TR values)."""
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for g, col in (("pooled", COLORS["BruteForce"]), ("ERA5", "k")):
+        d = dep[(dep.kind == "binned residual") & (dep.group == g)]
+        ax.errorbar(d.EF_mid, d.T_res, yerr=[d.T_res - d.T_lo, d.T_hi - d.T_res], fmt="o-", color=col, capsize=3,
+                    label="coupled S2S (sources pooled)" if g == "pooled" else "ERA5")
+    for name, (x, col) in (marks or {}).items():
+        ax.axvline(x, color=col, ls="--", lw=1)
+        ax.text(x, ax.get_ylim()[1], name, rotation=90, va="top", ha="right", fontsize="x-small", color=col)
+    ax.axhline(0, color="0.6", lw=0.8)
+    ax.set_xlabel("pre-onset evaporative fraction (absolute)")
+    ax.set_ylabel("onset-phase T2m anomaly after the ridge term (K)")
+    ax.legend(frameon=False, fontsize="small")
+    ax.set_title(title, fontsize="medium")
+    return fig

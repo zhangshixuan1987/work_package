@@ -217,6 +217,11 @@ class HeatwaveHistorySettings(_Settings):
     amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
     n_boot: int = 1000                          # resamples of start years (all members of a year kept together)
     workers: int = 16                           # processes reading model output (cache builds only)
+    # bridge to the 2012 F20TR hindcasts (s2s_heatwave_history 02; hind_heatwave_2012 15)
+    map_box: dict = field(default_factory=lambda: dict(lat=(24.5, 50.5), lon=(234.5, 294.5)))   # CONUS, as HeatwaveSettings
+    bridge_onsets: tuple = ("06-01", "07-21", 5)  # fixed onset days: first, last, step (no event selection)
+    bridge_target: str = "06-27"                # the 2012 calendar onset (observed event)
+    bridge_onset_days: int = 8                  # onset phase: the onset day and the 7 after (27 Jun-4 Jul in 2012)
 
 
 @dataclass(frozen=True)
