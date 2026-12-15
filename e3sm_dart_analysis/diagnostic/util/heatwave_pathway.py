@@ -196,6 +196,8 @@ class EarlyVerification:
                 cls = "early benefit persists" if late == "better" else "early benefit does not persist"
             elif e == "worse":
                 cls = "early degradation"
+            elif e == "mixed":
+                cls = "mixed early signal (better in one window, worse in another)"
             else:
                 cls = "no early benefit detected"
             rows.append(dict(contrast=con, variable=v, reference=reference_name(v), early=e, onset_phase=late,
@@ -503,7 +505,7 @@ def plot_pathway_series(series: xr.Dataset, configs, styles: dict, *, title: str
             ax = axes[i, j]
             t0 = pd.Timestamp(init)
             for c in configs:
-                y = treat(series[v].sel(config=c, init=init).mean("member"), how, t0)
+                y = treat(series[v].sel(config=c, init=init).mean("member_index"), how, t0)
                 ax.plot(y.time, y, color=styles.get(c, {}).get("color"), lw=1.4, label=config_label(c))
             for r in refs:
                 if r in series:

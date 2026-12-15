@@ -170,6 +170,54 @@ persistent DART-related land signal; if it does, check the surface energy and wa
 (adjustment), and read the result as sensitivity to the exchanged land state, not as the whole land-atmosphere
 coupling.
 
+**Results** (10, 11; 7 configurations, 20 members, pooled over the four May starts, central U.S. land; 15 Dec 2026).
+RMSE changes are (a - b) / b; "significant" means the 5-95 % member-resampling interval excludes zero.
+
+*DART vs ERA5 atmosphere at matched land* (DART/DATM - ERA5/DATM; DART/DART - ERA5/DART gives the same picture):
+
+* Days 1-5: precipitation is worse against both independent references (GPCP and IMERG +4 to +5 %, significant);
+  OLR is neutral. Against ERA5, T850 (+13 %), Z500 (+11 %) and TMQ (+6 %) are worse (partly the reference favouring
+  the ERA5 starts), the 850 hPa zonal wind is better (-5 %) despite that, and 2-m temperature is slightly better (-4 %).
+* Days 6-10: 2-m temperature is much worse (+25 %; the DART runs warm to a +0.5 K mean error while the ERA5 runs
+  stay near 0) and TMQ is worse (+13 %); 850 hPa winds, Z500 and U200 are better (-7 to -12 %).
+* Days 11-20: DART is better in the large-scale fields (Z500 -19 %, U850 -6 to -9 %, U200 -7 %, TMQ -8 %) and
+  slightly in IMERG precipitation (-4 %) and OLR (-5 %, DART land): a benefit that appears after the first ten days.
+* Pre-onset week: no significant difference.
+* Onset phase: Z500 is much worse (+49 to +56 %): the DART-started runs have a -31 m Z500 mean error (a weaker ridge)
+  where the ERA5-started runs have +8 m. The total (DART/DART - ERA5/DATM) is worse in 2-m temperature (+12 %),
+  IMERG precipitation (+8 %) and OLR (+9 %).
+* Outcome: by the planning table, *some variables improve (large-scale circulation at days 6-20), the onset does
+  not*; the independent precipitation shows an early degradation, not a benefit.
+
+*Land at matched atmosphere* (ERA5/DART - ERA5/DATM, DART/DART - DART/DATM): no detectable effect on any verified
+variable in any window, apart from three isolated small differences (T850 and Q850 -1 to -2 % at days 1-5, OLR +8 %
+pre-onset). *Information design:* the DART atmosphere against climate states (DART/CLIM - CLIM/CLIM) improves
+everything at days 1-10 (-13 to -64 %), and 2-m temperature, T850 and U200 still in the onset phase (-10 to -13 %).
+The DART land against climatological land (CLIM/DART - CLIM/CLIM) improves 2-m temperature by 4-10 % through the
+pre-onset week. Land initialization matters against a climatological land state (-18.7 kg m-2 of root-zone water
+at day 1), not between the two analysed land states.
+
+*Land pathway (11):*
+
+* The initial land difference is small: the DART land is +0.4 to +0.6 kg m-2 wetter in the top 1 m than the DATM land
+  at the 16-26 May starts and +5.1 kg m-2 at 31 May, while the member spread of the pre-onset root-zone water is 6-13
+  kg m-2.
+* The difference is not remembered: r(day 1, pre-onset) of root-zone water is 0.05 within the members, and the land
+  contrasts in the pre-onset week are not significant (31 May: +0.9 and +4.4 kg m-2). Pre-onset soil water is set by
+  the rain (r = 0.86) and shortwave (r = -0.79) after the start.
+* The pathway is active in the model: soil water -> evaporative fraction r = 0.59, evaporative fraction -> sensible
+  heat r = -0.98, evaporative fraction -> pre-onset T2m anomaly r = -0.19, pre-onset soil water -> onset-phase anomaly
+  r = -0.23 (all significant). The last link, evaporative fraction -> warming across the onset, is absent (r = 0.04).
+* The DART atmosphere does leave a land imprint through this pathway (DART/DATM - ERA5/DATM, pre-onset week): +2.5 W
+  m-2 shortwave, drier surface soil (-0.008 m3 m-3), lower evaporative fraction (-0.019) and +2.9 W m-2 sensible
+  heat, all significant. It does not improve the onset: the warming across the onset is 0.54 K weaker (significant).
+* A common model bias dominates: every initialized configuration rains 18-22 mm too much from the start to 19 June
+  (GPCP 55 mm; CLIM/CLIM +37 mm) and about twice GPCP by early July. Its pre-onset evaporative fraction is 0.04-0.06
+  too high and its sensible heat 5-9 W m-2 too low against ERA5, and none reproduces the late-June surge of surface
+  shortwave in ERA5.
+* The 31 May land-state exchange already in the matrix shows no persistent DART-land signal. By the criterion above,
+  a new restart swap is not warranted. The model's antecedent rain and flux bias is the larger obstacle to the onset.
+
 ## 5. Atmospheric circulation precursors (WP3, to build)
 
 From the 00Z states of the model h1 stream and ERA5 (`ERA5/1x1/6hourly`), on the CONUS map box, 16 May-10 July: Z500
