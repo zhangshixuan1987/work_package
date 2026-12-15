@@ -22,7 +22,7 @@ initial states, not the model's coupling formulation.
 2. **How do those changes affect land-atmosphere interactions?** The pathway soil moisture -> evaporation and
    sensible heating -> boundary-layer temperature and humidity -> atmospheric response: latent and sensible heat
    fluxes, evaporative fraction, boundary-layer development (LCL; PBL height not yet in the post-processed
-   streams) and the circulation (11, section 5). Different temperatures, or a nonzero factorial interaction, do not
+   streams) and the circulation (14, section 5). Different temperatures, or a nonzero factorial interaction, do not
    by themselves show a change of coupling strength; a claim about coupling needs the land-flux-atmosphere
    *relationships* to change (per-configuration slopes and their differences, 11). Hence "changes in land-atmosphere
    interactions", not "changes in coupling strength".
@@ -227,12 +227,22 @@ at day 1), not between the two analysed land states.
 * The initial land difference is small: the DART land is +0.4 to +0.6 kg m-2 wetter in the top 1 m than the DATM land
   at the 16-26 May starts and +5.1 kg m-2 at 31 May, while the member spread of the pre-onset root-zone water is 6-13
   kg m-2.
-* The difference is not remembered: r(day 1, pre-onset) of root-zone water is 0.05 within the members, and the land
-  contrasts in the pre-onset week are not significant (31 May: +0.9 and +4.4 kg m-2). Pre-onset soil water is set by
-  the rain (r = 0.86) and shortwave (r = -0.79) after the start.
-* The pathway is active in the model: soil water -> evaporative fraction r = 0.59, evaporative fraction -> sensible
-  heat r = -0.98, evaporative fraction -> pre-onset T2m anomaly r = -0.19, pre-onset soil water -> onset-phase anomaly
-  r = -0.23 (all significant). The last link, evaporative fraction -> warming across the onset, is absent (r = 0.04).
+* Memory is a two-part result. *Ensemble-mean memory:* the DART - CLIM land difference (-10 to -28 kg m-2 at day 1)
+  keeps 20-52 % of its day-1 value in the pre-onset week under the climatological atmosphere and 2-42 % under the
+  DART atmosphere, per start (`land_memory_ensemble.csv`); the DART vs DATM difference is small from the start and
+  not significant pre-onset (31 May: +0.9 and +4.4 kg m-2). *Member-level persistence:* r(day 1, pre-onset) of
+  root-zone water within a configuration and start is -0.21 to +0.45 (pooled 0.09), but the day-1 member s.d. is
+  0.01-0.9 kg m-2 against 6-13 kg m-2 pre-onset (spread ratio 0.001-0.14, `land_memory_members.csv`): the
+  perturbations are too small to rank the members, so this says little about land memory. Reading: initial
+  land-state differences retain ensemble-mean memory, while member-level soil-water rankings have little predictive
+  persistence to the pre-onset period. Pre-onset soil water within a configuration is set by the rain (r = 0.86) and
+  shortwave (r = -0.80) after the start.
+* The pathway is active in the model: soil water -> evaporative fraction r = 0.56, soil water -> sensible heat
+  r = -0.51, soil water -> turbulent flux (LH + SH, an available-energy proxy) r = 0.04, evaporative fraction ->
+  pre-onset T2m anomaly r = -0.18, pre-onset soil water -> onset-phase anomaly r = -0.24 (all but the turbulent flux
+  significant): drier members repartition a nearly unchanged available energy toward sensible heat. Evaporative
+  fraction -> sensible heat (r = -0.98) is no longer used: EF = LH / (LH + SH) makes it largely definitional. The
+  last link, evaporative fraction -> warming across the onset, is absent (r = 0.04).
 * The DART atmosphere does leave a land imprint through this pathway (DART/DATM - ERA5/DATM, pre-onset week): +2.5 W
   m-2 shortwave, drier surface soil (-0.008 m3 m-3), lower evaporative fraction (-0.019) and +2.9 W m-2 sensible
   heat, all significant. It does not improve the onset: the warming across the onset is 0.54 K weaker (significant).
@@ -242,6 +252,45 @@ at day 1), not between the two analysed land states.
   shortwave in ERA5.
 * The 31 May land-state exchange already in the matrix shows no persistent DART-land signal. By the criterion above,
   a new restart swap is not warranted. The model's antecedent rain and flux bias is the larger obstacle to the onset.
+
+*Start-resolved* (`pathway_contrasts_by_start.csv`, figure `pathway_contrasts_by_start.png`; each start separately
+with 5-95 % member-resampling intervals, which are conditional ensemble-sampling uncertainty for this one event, not
+uncertainty across independent events; the mean of the starts is descriptive, with the number of starts sharing its
+sign). Rain is also compared over the common calendar period 31 May-19 June:
+
+* DART atmosphere against climate states (DART/CLIM - CLIM/CLIM): common-period rain -0.6 to -13.5 mm (mean -7.1,
+  4/4 starts), shortwave +1.9 to +17.4 W m-2 (4/4), pre-onset root-zone water -5.9 to -20.6 kg m-2 (4/4, every start
+  significant), pre-onset T2m +0.98 K (3/4), onset-phase T2m +0.3 to +0.8 K (4/4, none significant alone).
+* DART land under the climatological atmosphere (CLIM/DART - CLIM/CLIM): root-zone water -3.7 to -14.9 kg m-2 (4/4),
+  sensible heat +3.3 to +9.7 W m-2 (4/4), turbulent flux +0.5 W m-2 (2/4), onset-phase T2m -0.13 to +0.55 K (mean
+  +0.31, 3/4, none significant). Under the DART atmosphere (DART/DART - DART/CLIM): root-zone water -0.2 to -7.4
+  (4/4), sensible heat +1.5 to +6.5 (4/4), onset-phase T2m -0.77 to +0.24 K (mean -0.05).
+* The single starts disagree in sign for several contrasts (e.g. DART/DART - CLIM/DART rain: -13.5, -2.1, +8.0,
+  -13.5 mm): the pooled intervals of the tables above understate how much one start can differ from another.
+
+**Interpretation (11), defensible readings:**
+
+| Finding | Reading |
+|---|---|
+| The DART atmosphere lowers rain, raises shortwave and dries the root zone at every start | Atmospheric initialization substantially shapes the pre-onset land state |
+| DART land lowers soil water and latent heat and raises sensible heat through the pre-onset week | Initial land differences affect surface energy partitioning |
+| No onset-phase T2m land contrast excludes zero at any start | No clearly detected regional temperature benefit under the simulated atmospheric evolution |
+| DART/DART dries less than the sum of the two single changes | The combined drying is less than additive |
+| Members warm 2.1-2.7 K around their own onset, 0.2-0.9 K around the observed one | Inflated by event selection; supplementary (`onset_supplement.csv`) |
+| All configurations are too wet | A weak temperature response does not show that land is unimportant; the perturbations may not span the observed preconditioning |
+
+Wetness evidence differs by variable: rain has a wet bias against GPCP (+17 to +37 mm from the start to 19 June;
++17 to +24 mm over the common period); evaporative fraction is too high (+0.06 to +0.11) and sensible heat too low
+(-8 to -16 W m-2) relative to ERA5, a reanalysis; root-zone soil water has no independent verification; surface soil
+moisture is mixed against ESA CCI (climatological land too wet, DART land too dry), which may not be independent of
+the DART land analysis.
+
+**Conclusion (11).** Atmospheric initialization strongly influences antecedent precipitation, radiation, and
+soil-water evolution. DART land initialization produces persistent changes in surface energy partitioning, but these
+changes yield little detectable regional temperature response around the observed onset. The results indicate that
+correcting the initial land state alone is insufficient to recover the observed heatwave onset in these simulations.
+Circulation errors, together with excessive antecedent precipitation, are leading explanations for the weak warming
+on the observed dates (tested in section 5).
 
 ## 4c. Onset fidelity: the first analysis (notebook 12)
 
@@ -313,8 +362,15 @@ over the May starts; * = 5-95 % interval excludes 0):
 **Do the relationships change?** (`relationship_slopes.csv`): the soil water -> evaporative fraction slope differs
 between configurations (steeper with the DART atmosphere and the climatological land, +0.0014 per kg m-2; flatter
 with the DART land, -0.0014; both significant), evaporative fraction -> sensible heat is steeper under DART/DART than
-DART/CLIM (-11 W m-2 per unit EF). These are changes of the operating point on a nonlinear evaporation curve (the
-DART land is drier), not of the model's coupling formulation: "changes in land-atmosphere interactions".
+DART/CLIM (-11 W m-2 per unit EF). Because the configurations sample different soil-water ranges (raw scatter,
+`relationship_scatter.png`), the slopes are recompared only over the overlapping 5-95 % range of absolute soil water
+(`relationship_overlap.csv`; start fixed effects): the single-change differences of the soil water -> EF slope are
+no longer significant there (CLIM/DART - CLIM/CLIM -0.0016, DART/CLIM - CLIM/CLIM +0.0015 per kg m-2), while
+DART/DART stays flatter than both single changes (-0.0025 to -0.0028, significant) and has a weaker soil water ->
+sensible heat slope (+0.47 to +0.49 W m-2 per kg m-2). These are supporting diagnostics and hypotheses: part of the
+full-range differences is the operating point on a nonlinear evaporation curve (the DART land is drier), and a
+different slope within the overlap is a hypothesis about coupling strength, not a change of the model's coupling
+formulation.
 
 **Member correspondence** (`member_correspondence.csv`; checked from the initial-state metadata before any paired
 inference):
@@ -399,9 +455,12 @@ contrasts -> physical explanation, so no configuration has to "succeed" in 2012 
 * **Implication: realistic warming, observed events poorly timed** for both sources. The model represents
   heat wave onset (frequency, duration, warming, rain/EF preconditioning and the ridge all as in ERA5, the onset-phase
   intensity even 15-20 % too strong). It does not place the observed events at 1-3-month leads: matched - chance is
-  zero, BSS below zero, members do not warm at the observed onsets. The weak 2012 onset signal in the F20TR
-  hindcasts is therefore a predictability / timing problem, not an inability to produce onsets. The 2012 analysis
-  should centre on predictability, the atmospheric evolution (ridge) and probability skill.
+  zero, BSS below zero, members do not warm at the observed onsets.
+* **Role: supporting, not calibrating.** The May-1 hindcasts are a different system (coupled ocean, one start on
+  1 May, BruteForce / FOSIRL initial states, 10 members, a different drift) from the F20TR 2012 hindcasts of 01-12
+  and 14. They show that the model *family* can produce realistic onsets and that observed onsets are rarely placed
+  at these leads, which makes weak timing in 2012 unsurprising; they do not set thresholds, references or expected
+  skill for the 2012 experiments, and they do not show why the 2012 hindcasts miss the onset (sections 4b and 5).
 * **2012 is not an exceptional forecast failure**: its forecast sits at the median of the other observed events
   (matched - chance percentile 0.50 Reanalysis, 0.46 FOSIRL). What is exceptional is **the observed event**: with the
   1980-2018 threshold it also starts on 27 June (to 7 July, 11 days); among the 31 ERA5 events of 1980-2018 it is
@@ -414,14 +473,66 @@ contrasts -> physical explanation, so no configuration has to "succeed" in 2012 
   +39 / +33 m against +28 m. The May-1 reference is used only within notebook 13.
 * **Caveats**: 31 observed events in 39 years; FOSIRL soil water missing in 9 years; no detrending.
 
-## 5. Atmospheric circulation precursors (WP3, to build)
+## 5. Circulation on the observed dates and the circulation-conditioned land response (notebook 14)
 
-From the 00Z states of the model h1 stream and ERA5 (`ERA5/1x1/6hourly`), on the CONUS map box, 16 May-10 July: Z500
-and Z200 anomalies, the ridge (box-mean Z500 over 35-50N, 110-80W, its maximum and longitude, persistence), T850 and
-the horizontal temperature advection -V.grad(T) at 850 hPa (U850, V850, T850), OMEGA500 (subsidence; the variable
-catalog still needs OMEGA500, which both the model h1 stream and ERA5 hold); Z500 pattern correlation with ERA5 by
-day; the member relation between ridge error and regional temperature error. This separates a failure to predict the
-circulation from a failure to turn it into near-surface heat.
+Question: is the weak warming on the observed dates associated mainly with a failure to develop the observed
+circulation, and does the land sensitivity depend on that circulation? Every member on the same calendar periods
+(pre-onset week 20-26 June, onset phase 27 Jun-4 Jul, peak day 4 July), no event selection; ERA5 1x1 daily for the
+reference; `util/heatwave_circulation.py`.
+
+**Step 1, fixed-date circulation.** On the CONUS map box: Z500 anomaly (models against the AMIP calendar-day
+climatology, ERA5 against its own) and its pattern correlation and RMSE against ERA5 (centred, cos-lat); the ridge
+(box-mean Z500 anomaly over 35-50N, 110-80W, `ridge_box`, the index of 12); the domain-mean Z500 anomaly and the
+**eddy ridge** (ridge box minus domain mean); the anomaly-weighted centroid of the positive Z500 anomaly. Over the
+region's land: T850 anomaly, V850, 850-hPa temperature advection -(u dT/dx + v dT/dy) from the daily states, and
+downward shortwave. The ridge box and region were fixed from the observed event before this analysis (01, 12).
+
+**Step 2, continuous relationships** within each configuration and start (member departures), pooled and per
+configuration, bootstrap 5-95 %: pre-onset and onset ridge, eddy ridge, pattern, advection and shortwave ->
+onset-phase T2m; ridge -> shortwave; pre-onset ridge -> soil water; soil water and EF -> onset T2m; standardized joint
+coefficients (ridge + soil water) as a descriptive partial association.
+
+**Step 3, exploratory circulation-conditioned land effect.** Predefined criterion: a member builds the ridge when
+its onset-phase index reaches `ridge_fraction` = 50 % of ERA5's. Counts per configuration and start; the land
+contrasts within ridge and no-ridge members (starts with at least 3 members on both sides); the continuous
+land x ridge interaction with start fixed effects over the overlapping 5-95 % ridge range only. Repeated with the box
+and the eddy index. Membership in the ridge group is itself an outcome of the initialization (selection on an
+outcome), so step 3 generates hypotheses.
+
+**Results** (14; 5 configurations of `heatwave_2012`, 4 starts x 20 members; 15 Dec 2026):
+
+* *No configuration develops the observed circulation.* ERA5 onset phase: ridge +38 m, eddy ridge +40 m, T850
+  +7.1 K, V850 4.2 m s-1, shortwave 323 W m-2, T2m +5.3 K. Ensemble means per start: ridge -38 to +29 m, eddy ridge
+  0 to 19 m, Z500 pattern correlation with ERA5 -0.03 to 0.34, T850 +0.9 to +2.5 K, shortwave 294-306 W m-2, T2m
+  +1.4 to +3.0 K. Temperature advection is close to ERA5 (-0.0 to -1.4 vs -0.7 K day-1): the deficit is in
+  the ridge and the cloud / shortwave, not in the advection.
+* *A domain-wide height offset in the DART-atmosphere runs.* DART/DART and DART/CLIM have a domain-mean Z500 anomaly
+  of -11 to -47 m in the onset phase (CLIM and ERA5 atmospheres +1 to +16 m; ERA5 +6 m) and a ridge centroid 1-4
+  degrees north of ERA5's. Their low box-mean ridge (the "weaker ridge" of 10 and 12) is mostly this uniform offset:
+  their eddy ridge (3-15 m) is as large as the other configurations'. The cause of the offset (a column-mean
+  temperature drift of the DART-started atmosphere, or the AMIP reference) is not established.
+* *The onset temperature goes with the circulation.* Within configuration and start, r(onset ridge, onset T2m) =
+  0.64 (0.59-0.68), eddy ridge 0.74, Z500 pattern 0.65, shortwave 0.56, T850 0.95, advection -0.09; pre-onset ridge
+  0.33. Land: r(pre-onset soil water, onset T2m) = -0.24, EF -0.15. Jointly (standardized), ridge +0.62, soil water
+  -0.19 (predictors nearly uncorrelated, r = -0.08): the circulation accounts for most of the member spread of the
+  onset temperature, with a smaller, separate soil-water association.
+* *Circulation-conditioned land response (exploratory).* Members building the ridge (box / eddy index, of 80):
+  CLIM/CLIM 31 / 19, ERA5/DATM 46 / 36, DART/DART 12 / 26, DART/CLIM 11 / 29, CLIM/DART 34 / 26. Under the
+  climatological atmosphere, DART land is warmer in the onset phase among ridge members (+0.58 K, 0.05 to 1.09, box;
+  +0.61 K, 0.05 to 1.14, eddy) and not among no-ridge members (+0.07 / -0.02 K); the continuous interaction is
+  +0.19 K per 10 m (0.05 to 0.33) with the box index and +0.12 (-0.10 to 0.32) with the eddy index. Under the DART
+  atmosphere no land effect appears with either index (ridge members +0.06 K eddy; box-index ridge group only 10
+  vs 9 members at 2 starts). Hypothesis: the DART land's drier, higher-sensible-heat state warms the onset only
+  where a ridge develops, and only under the climatological atmosphere, where the land contrast survives best (4d).
+* *Reading.* The circulation explanation is supported: the observed-date warming is weak mainly because the
+  observed ridge, its cloud-free shortwave and the low-level heat are not reproduced, at any start; land
+  initialization changes partitioning, and its temperature signal is at most a few tenths of a kelvin, conditional
+  on a ridge. Circulation and timing errors limit the expression of land effects (a hypothesis, not a demonstration).
+
+The three findings of the study: (1) atmospheric initialization reshapes antecedent rain and drying (4b); (2) land
+initialization changes partitioning without recovering the observed-date warming (4b, 4d); (3) circulation and
+timing errors limit the expression of land effects (this section, a hypothesis supported by the within-group
+relationships and the exploratory conditioning).
 
 ## 6. Land preconditioning and energy partitioning (WP4)
 
@@ -451,7 +562,7 @@ flash drought.
 | 1 | Observed event and antecedent conditions (regional T, threshold, Z500, soil moisture) | 01, ERA5, ESA CCI |
 | 2 | Initial land and near-surface differences and factorial contrasts over the box | `hind_lead_eval` 01, 02 |
 | 3 | Regional temperature evolution across the four starts and onset metrics | 03, 04 (05, 06) |
-| 4 | Circulation evolution (Z500 ridge, T850 advection, subsidence) | section 5 |
+| 4 | Circulation on the observed dates and onset T2m, start by start; circulation-conditioned land response | 14, section 5 |
 | 5 | Soil moisture and surface energy budget (SM, LH, SH, ET, EF) | `hind_lead_eval` 04, 05; section 6 |
 | 6 | Attribution and member relationships (A, L, I per start; regressions) | section 7 |
 
@@ -462,8 +573,9 @@ flash drought.
 2. Initialization sensitivity: comparison matrix (both designs checked: namelists, build, members); ensemble
    means (03, 05), onset timing and magnitude (04), spread and probability (04, 06), contrasts (08): done for the 7
    configurations of `heatwave_2012`.
-3. Mechanisms: land-budget post-processing done; land notebooks running (`hind_lead_eval` 01, 02, 04, 05); circulation
-   (section 5) and calendar-day land series (section 6) to build.
+3. Mechanisms: land-budget post-processing done; land notebooks running (`hind_lead_eval` 01, 02, 04, 05); land
+   pathway (11, start-resolved), circulation on fixed dates (14, section 5): done; OMEGA500 (subsidence) not yet in
+   the catalog.
 4. Synthesis: attribution and member relations (section 7), comparison with DeAngelis et al. (2020), figures.
 
 ## 10. Cautions
@@ -473,3 +585,9 @@ flash drought.
 * The event definition is fixed from the observations; 09 tests its threshold.
 * An atmospheric or land effect is claimed only where section 2 shows the component isolated.
 * The initialized runs are warm in June: binary event metrics need the chance baseline (section 4).
+* Intervals are conditional ensemble-sampling uncertainty for one event; pooled values over the four starts are
+  descriptive. Report start-resolved results first.
+* Own-onset composites select on the outcome and inflate the warming; they stay supplementary.
+* Conditioning on the ridge selects on an outcome of the initialization (14): exploratory only. The box-mean ridge
+  mixes the domain-wide height offset of the DART-atmosphere runs with the ridge; read it with the eddy index.
+* The 1980-2018 May-1 hindcasts (13) are a different system: supporting context, not calibration.

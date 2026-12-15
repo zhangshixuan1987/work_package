@@ -278,11 +278,14 @@ CHAIN = [  # (column, label, units): the order of the pathway
     ("SM_1M_d1", "root-zone soil water (1 m), day 1", "kg m-2"),
     ("SOILM_5CM_d1", "surface soil moisture (5 cm), day 1", "m3 m-3"),
     ("PRECT_ante", "rain, start to pre-onset (accumulated)", "mm"),
+    ("PRECT_common", "rain, common period (latest start to pre-onset, accumulated)", "mm"),
     ("FSDS_ante", "shortwave down, start to pre-onset", "W m-2"),
+    ("FSDS_common", "shortwave down, common period", "W m-2"),
     ("SM_1M_pre", "root-zone soil water, pre-onset week", "kg m-2"),
     ("SOILM_5CM_pre", "surface soil moisture, pre-onset week", "m3 m-3"),
     ("EF_pre", "evaporative fraction (ELM), pre-onset week", "1"),
     ("EF_ATM_pre", "evaporative fraction (EAM), pre-onset week", "1"),
+    ("TURB_pre", "turbulent flux LH + SH (available-energy proxy), pre-onset week", "W m-2"),
     ("SHFLX_pre", "sensible heat flux, pre-onset week", "W m-2"),
     ("SHFLX_onset", "sensible heat flux, onset phase", "W m-2"),
     ("pre_onset_anomaly", "T2m anomaly, pre-onset week", "K"),
@@ -290,8 +293,8 @@ CHAIN = [  # (column, label, units): the order of the pathway
     ("onset_warming", "warming across the onset", "K"),
 ]
 LINKS = [("PRECT_ante", "SM_1M_pre"), ("FSDS_ante", "SM_1M_pre"), ("SM_1M_d1", "SM_1M_pre"),
-         ("SM_1M_pre", "EF_pre"), ("EF_pre", "SHFLX_pre"), ("EF_pre", "pre_onset_anomaly"),
-         ("SM_1M_pre", "onset_phase_anomaly"), ("EF_pre", "onset_warming")]
+         ("SM_1M_pre", "EF_pre"), ("SM_1M_pre", "SHFLX_pre"), ("SM_1M_pre", "TURB_pre"),
+         ("EF_pre", "pre_onset_anomaly"), ("SM_1M_pre", "onset_phase_anomaly"), ("EF_pre", "onset_warming")]
 
 
 class LandPathway:
@@ -304,6 +307,8 @@ class LandPathway:
         onset = pd.Timestamp(o.window[0])
         self.pre = (onset - pd.Timedelta(days=self.cfg.pre_onset_days), onset - pd.Timedelta(days=1))
         self.onset_phase = (onset, pd.Timestamp(o.peak))
+        # the calendar period every start covers before the pre-onset week (removes the duration effect of totals)
+        self.common = (pd.Timestamp(max(case.inits)), self.pre[0] - pd.Timedelta(days=1))
 
     @property
     def stamp(self) -> str:
@@ -363,6 +368,10 @@ class LandPathway:
             return da.sel(time=slice(t0, self.pre[0] - pd.Timedelta(days=1))).sum("time", min_count=1)
         if kind == "ante":
             return da.sel(time=slice(t0, self.pre[0] - pd.Timedelta(days=1))).mean("time")
+        if kind == "common_sum":
+            return da.sel(time=slice(*self.common)).sum("time", min_count=1)
+        if kind == "common":
+            return da.sel(time=slice(*self.common)).mean("time")
         if kind == "pre":
             return da.sel(time=slice(*self.pre)).mean("time")
         if kind == "onset":
@@ -370,9 +379,18 @@ class LandPathway:
         raise ValueError(kind)
 
     STAGES = {"PRECT_d1_10": ("PRECT", "d1_10"), "SM_1M_d1": ("SM_1M", "d1"), "SOILM_5CM_d1": ("SOILM_5CM", "d1"),
-              "PRECT_ante": ("PRECT", "ante_sum"), "FSDS_ante": ("FSDS", "ante"), "SM_1M_pre": ("SM_1M", "pre"),
+              "PRECT_ante": ("PRECT", "ante_sum"), "PRECT_common": ("PRECT", "common_sum"),
+              "FSDS_ante": ("FSDS", "ante"), "FSDS_common": ("FSDS", "common"), "SM_1M_pre": ("SM_1M", "pre"),
               "SOILM_5CM_pre": ("SOILM_5CM", "pre"), "EF_pre": ("EF", "pre"), "EF_ATM_pre": ("EF_ATM", "pre"),
-              "SHFLX_pre": ("SHFLX", "pre"), "SHFLX_onset": ("SHFLX", "onset")}
+              "TURB_pre": ("TURB", "pre"), "SHFLX_pre": ("SHFLX", "pre"), "SHFLX_onset": ("SHFLX", "onset")}
+
+    @staticmethod
+    def _var(s: xr.Dataset, v: str, prefix: str = ""):
+        """Series ``v`` of ``s`` (``TURB`` = LHFLX + SHFLX); None if absent."""
+        if v == "TURB":
+            a, b = f"{prefix}LHFLX", f"{prefix}SHFLX"
+            return s[a] + s[b] if a in s and b in s else None
+        return s[f"{prefix}{v}"] if f"{prefix}{v}" in s else None
 
     def members(self) -> pd.DataFrame:
         """One row per configuration, start and member: the chain stages and the onset metrics of 04 (``none``)."""
@@ -382,8 +400,9 @@ class LandPathway:
                 for init in self.case.inits:
                     vals = {}
                     for col, (v, kind) in self.STAGES.items():
-                        if v in s:
-                            vals[col] = self._stage_values(s[v].sel(config=c, init=np.datetime64(init, "ns")), kind,
+                        da = self._var(s, v)
+                        if da is not None:
+                            vals[col] = self._stage_values(da.sel(config=c, init=np.datetime64(init, "ns")), kind,
                                                            init).values
                     for k, name in enumerate(self.case.members[c]):
                         rows.append(dict(config=c, init=str(init)[:10], member=str(name),
@@ -394,18 +413,19 @@ class LandPathway:
                                         "onset_warming"]]
             om["init"] = om.init.str[:10]
             return m.merge(om, on=["config", "init", "member"], how="left", validate="one_to_one")
-        return cached_table(self.case.data_dir / "pathway_members.csv", build, self.stamp + "members1",
+        return cached_table(self.case.data_dir / "pathway_members.csv", build, self.stamp + "members2",
                             force=self.case.force)
 
     def observed_chain(self) -> dict:
         """The chain stages of the references where one exists, per start (the antecedent period depends on it)."""
         s, out = self.series, {}
-        alias = {"PRECT": "obs_PRECT", "FSDS": "obs_FSDS", "SOILM_5CM": "obs_SOILM_5CM", "EF_ATM": "obs_EF_ATM",
-                 "SHFLX": "obs_SHFLX"}
         for init in self.case.inits:
             for col, (v, kind) in self.STAGES.items():
-                if alias.get(v) in s:
-                    out[col, str(init)[:10]] = float(self._stage_values(s[alias[v]], kind, init))
+                if v not in ("PRECT", "FSDS", "SOILM_5CM", "EF_ATM", "SHFLX", "TURB"):
+                    continue
+                da = self._var(s, v, prefix="obs_")
+                if da is not None:
+                    out[col, str(init)[:10]] = float(self._stage_values(da, kind, init))
         oo = self.case.obs_onset
         for k in ("pre_onset_anomaly", "onset_phase_anomaly", "onset_warming"):
             for init in self.case.inits:
@@ -765,7 +785,7 @@ def plot_member_correspondence(table: pd.DataFrame, styles: dict, *, title: str,
 # ---------------------------------------------------------------------------
 # 11: do the land-flux-atmosphere relationships change? (slopes per configuration and their differences)
 # ---------------------------------------------------------------------------
-RELATIONSHIPS = [("SM_1M_pre", "EF_pre"), ("EF_pre", "SHFLX_pre"), ("EF_pre", "pre_onset_anomaly"),
+RELATIONSHIPS = [("SM_1M_pre", "EF_pre"), ("SM_1M_pre", "SHFLX_pre"), ("EF_pre", "pre_onset_anomaly"),
                  ("SM_1M_pre", "onset_phase_anomaly"), ("PRECT_ante", "SM_1M_pre")]
 
 
@@ -1068,3 +1088,229 @@ def plot_fidelity(ridge: xr.Dataset, members: pd.DataFrame, obs_onset: dict, con
     fig.legend(h, l, loc="outside lower center", ncol=len(l), **LEGEND_BOX)
     fig.suptitle(title)
     return fig
+
+
+# ---------------------------------------------------------------------------
+# 11 (tightened): start-resolved contrasts, memory, relationships over overlapping ranges, event supplement
+# ---------------------------------------------------------------------------
+KEY_STAGES = ("PRECT_common", "FSDS_common", "SM_1M_pre", "EF_ATM_pre", "SHFLX_pre", "TURB_pre",
+              "pre_onset_anomaly", "onset_phase_anomaly")
+
+
+def contrasts_by_start(lp: "LandPathway", contrasts, stages=KEY_STAGES, n_boot: int | None = None) -> pd.DataFrame:
+    """Ensemble-mean difference a - b of each stage for every start separately (``init``) and their mean over the
+    starts (``init`` = pooled). Intervals (5-95 %) resample the members of each configuration within a start: they
+    are conditional ensemble-sampling uncertainty for one event seen from that start, not uncertainty across
+    independent events (the four starts are overlapping views of the same event)."""
+    m = lp.members()
+    n_boot = n_boot or lp.cfg.n_boot
+    rows = []
+    for a, b in contrasts:
+        if a not in lp.configs or b not in lp.configs:
+            continue
+        for col in [c for c in stages if c in m]:
+            boots, diffs = [], []
+            for init in sorted(m.init.unique()):
+                xa = m[(m.config == a) & (m.init == init)][col].dropna().values
+                xb = m[(m.config == b) & (m.init == init)][col].dropna().values
+                if len(xa) < 2 or len(xb) < 2:
+                    continue
+                rng = np.random.default_rng(_seed(a, b, col, init, "start"))
+                bt = rng.choice(xa, (n_boot, len(xa))).mean(1) - rng.choice(xb, (n_boot, len(xb))).mean(1)
+                d = xa.mean() - xb.mean()
+                rows.append(dict(contrast=f"{a} - {b}", stage=col, init=init, diff=d, lo=np.quantile(bt, 0.05),
+                                 hi=np.quantile(bt, 0.95), member_sd=np.sqrt(0.5 * (xa.var(ddof=1) + xb.var(ddof=1)))))
+                boots.append(bt)
+                diffs.append(d)
+            if diffs:
+                bt = np.mean(boots, 0)
+                rows.append(dict(contrast=f"{a} - {b}", stage=col, init="pooled", diff=float(np.mean(diffs)),
+                                 lo=np.quantile(bt, 0.05), hi=np.quantile(bt, 0.95),
+                                 member_sd=np.nan, same_sign_starts=int(max((np.array(diffs) > 0).sum(),
+                                                                             (np.array(diffs) < 0).sum()))))
+    return pd.DataFrame(rows)
+
+
+def plot_start_contrasts(table: pd.DataFrame, stages, contrast_names, *, title: str):
+    """One panel per stage: each contrast's difference for the four starts (small markers, 5-95 % member
+    resampling within the start) and their mean (diamond, descriptive)."""
+    labels = {c: lab for c, lab, _ in CHAIN}
+    units = {c: u for c, _, u in CHAIN}
+    stages = [s for s in stages if s in set(table.stage)]
+    ncol = 4
+    nrow = -(-len(stages) // ncol)
+    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.6 * ncol, 3.6 * nrow + 1.2), squeeze=False)
+    inits = sorted(i for i in table.init.unique() if i != "pooled")
+    marks = dict(zip(inits, ("o", "s", "^", "v", "P")))
+    for ax, st in zip(axes.flat, stages):
+        for k, cn in enumerate(contrast_names):
+            d = table[(table.stage == st) & (table.contrast == cn)]
+            for j, init in enumerate(inits):
+                r = d[d.init == init]
+                if r.empty:
+                    continue
+                r = r.iloc[0]
+                x = k + (j - 1.5) * 0.12
+                ax.errorbar(x, r["diff"], yerr=[[r["diff"] - r.lo], [r.hi - r["diff"]]], fmt=marks[init], ms=4,
+                            color="0.35", lw=0.8, capsize=0, label=init[5:] if k == 0 else None)
+            p = d[d.init == "pooled"]
+            if len(p):
+                ax.plot(k + 0.33, p["diff"].iloc[0], "D", color="C3", ms=7, label="mean of starts" if k == 0 else None)
+        ax.axhline(0, color="0.6", lw=0.8)
+        ax.set_xticks(range(len(contrast_names)))
+        ax.set_xticklabels([relabel(c).replace(" - ", "\n- ") for c in contrast_names], fontsize="x-small")
+        ax.set_title(f"{labels.get(st, st)} ({units.get(st, '')})", loc="left", fontsize="small")
+    for ax in list(axes.flat)[len(stages):]:
+        ax.set_visible(False)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=6, **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+def memory_diagnostics(lp: "LandPathway") -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Two kinds of land memory. (1) Member-level: per configuration and start, the member s.d. of root-zone soil
+    water on day 1 and in the pre-onset week, and the correlation of the two across members (departures within the
+    configuration and start), with the critical r; a day-1 spread far below the later spread cannot support a memory
+    estimate. (2) Ensemble-mean: for each land contrast and start, the pre-onset and onset-phase differences as a
+    fraction of the day-1 difference."""
+    from util.land_atm import critical_r
+    m = lp.members()
+    rows = []
+    for (c, init), g in m.groupby(["config", "init"], sort=False):
+        d = g[["SM_1M_d1", "SM_1M_pre"]].dropna()
+        sd1, sdp = d.SM_1M_d1.std(), d.SM_1M_pre.std()
+        r = float(np.corrcoef(d.SM_1M_d1, d.SM_1M_pre)[0, 1]) if sd1 > 0 else np.nan
+        rows.append(dict(config=c, init=init, n=len(d), sd_day1=sd1, sd_pre_onset=sdp, spread_ratio=sd1 / sdp,
+                         r_day1_pre=r, r_crit=critical_r(len(d))))
+    member = pd.DataFrame(rows)
+    s = lp.series
+    cal = {"pre-onset": lp.pre, "onset phase": lp.onset_phase}
+    rows = []
+    for name, (a, b) in lp.cfg.land_contrasts.items():
+        if a not in lp.configs or b not in lp.configs:
+            continue
+        for init in s.init.values:
+            d = {w: float(_window_values(s.SM_1M.sel(config=a, init=init).mean("member_index"), init, w, cal)
+                          - _window_values(s.SM_1M.sel(config=b, init=init).mean("member_index"), init, w, cal))
+                 for w in ("day 1", "pre-onset", "onset phase")}
+            rows.append(dict(contrast=name, init=str(init)[:10], day1=d["day 1"], pre_onset=d["pre-onset"],
+                             onset_phase=d["onset phase"], retained_pre_onset=d["pre-onset"] / d["day 1"],
+                             retained_onset_phase=d["onset phase"] / d["day 1"]))
+    return member, pd.DataFrame(rows)
+
+
+OVERLAP_RELATIONSHIPS = [("SM_1M_pre", "EF_ATM_pre"), ("EF_ATM_pre", "pre_onset_anomaly"),
+                         ("SM_1M_pre", "SHFLX_pre"), ("SM_1M_pre", "onset_phase_anomaly")]
+
+
+def relationship_overlap(lp: "LandPathway", comparisons, pairs=OVERLAP_RELATIONSHIPS, n_boot: int = 2000,
+                         q=(0.05, 0.95)) -> pd.DataFrame:
+    """Slopes compared only where the two configurations share x values: the overlap of their ``q`` ranges of the
+    absolute x; within it, members demeaned within their configuration and start (start fixed effects) and the
+    slope dy/dx fitted per configuration, with 5-95 % intervals from resampling members within each start. A slope
+    difference over overlapping ranges is evidence of a changed relationship; differing slopes over disjoint
+    ranges are not (they may be one nonlinear curve sampled at different points)."""
+    m = lp.members()
+    rows = []
+    for a, b in comparisons:
+        if a not in lp.configs or b not in lp.configs:
+            continue
+        for x, y in pairs:
+            if x not in m or y not in m:
+                continue
+            ga, gb = (m[m.config == c][["init", x, y]].dropna() for c in (a, b))
+            lo = max(ga[x].quantile(q[0]), gb[x].quantile(q[0]))
+            hi = min(ga[x].quantile(q[1]), gb[x].quantile(q[1]))
+            row = dict(comparison=f"{a} - {b}", x=x, y=y, overlap_lo=lo, overlap_hi=hi,
+                       range_a=f"{ga[x].min():.3g} to {ga[x].max():.3g}", range_b=f"{gb[x].min():.3g} to {gb[x].max():.3g}")
+            if not lo < hi:
+                rows.append(dict(row, note="no overlap: slopes not comparable"))
+                continue
+            fits, boots = {}, {}
+            for c, g in ((a, ga), (b, gb)):
+                g = g[(g[x] >= lo) & (g[x] <= hi)]
+                dx = (g[x] - g.groupby("init")[x].transform("mean")).values
+                dy = (g[y] - g.groupby("init")[y].transform("mean")).values
+                idx = [np.where(g.init.values == i)[0] for i in g.init.unique()]
+                if len(g) < 8 or dx.std() == 0:
+                    break
+                fits[c] = (float(dx @ dy / (dx @ dx)), len(g), len(m[(m.config == c)][[x, y]].dropna()))
+                rng = np.random.default_rng(_seed(a, b, x, y, c))
+                bs = []
+                for _ in range(n_boot):
+                    k = np.concatenate([rng.choice(v, v.size) for v in idx if v.size])
+                    vx, vy = dx[k] - dx[k].mean(), dy[k] - dy[k].mean()
+                    bs.append(vx @ vy / (vx @ vx))
+                boots[c] = np.array(bs)
+            if len(fits) < 2:
+                rows.append(dict(row, note="too few members in the overlap"))
+                continue
+            bt = boots[a] - boots[b]
+            rows.append(dict(row, slope_a=fits[a][0], slope_b=fits[b][0], kept_a=f"{fits[a][1]}/{fits[a][2]}",
+                             kept_b=f"{fits[b][1]}/{fits[b][2]}", difference=fits[a][0] - fits[b][0],
+                             lo=float(np.quantile(bt, 0.05)), hi=float(np.quantile(bt, 0.95)), note=""))
+    return pd.DataFrame(rows)
+
+
+def plot_relationship_scatter(members: pd.DataFrame, configs, styles: dict, pairs=OVERLAP_RELATIONSHIPS, *,
+                              obs: dict | None = None, title: str):
+    """Raw (absolute) member values of each relationship, coloured by configuration, one marker per start: the
+    ranges each configuration samples, before any slope is read."""
+    fig, axes = plt.subplots(1, len(pairs), figsize=fig_size(4.8 * len(pairs), 4.6), squeeze=False)
+    labels = {c: lab for c, lab, _ in CHAIN}
+    inits = sorted(members.init.unique())
+    marks = dict(zip(inits, ("o", "s", "^", "v", "P")))
+    for ax, (x, y) in zip(axes[0], pairs):
+        for c in configs:
+            for init in inits:
+                g = members[(members.config == c) & (members.init == init)]
+                ax.scatter(g[x], g[y], s=12, marker=marks[init], color=styles.get(c, {}).get("color"), alpha=0.6,
+                           label=config_label(c) if init == inits[0] else None)
+        if obs:
+            ox = np.mean([v for (k, _), v in obs.items() if k == x]) if any(k == x for k, _ in obs) else None
+            oy = np.mean([v for (k, _), v in obs.items() if k == y]) if any(k == y for k, _ in obs) else None
+            if ox is not None and oy is not None:
+                ax.plot(ox, oy, "*", ms=16, color="gold", mec="k", label="reference")
+        ax.set_xlabel(labels.get(x, x), fontsize="small")
+        ax.set_ylabel(labels.get(y, y), fontsize="small")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=7, **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+def onset_supplement(lp: "LandPathway") -> pd.DataFrame:
+    """Supplementary event statistics per configuration (members of all starts; ``none`` anomalies, the observed
+    threshold): the fraction of members with a qualifying event from June on, the quartiles of the first such onset,
+    mean duration and peak anomaly of those events, the fraction matched to the observed event, the mean chance
+    rate and the onset error of matched members. The own-onset composites stay exploratory (threshold-selected)."""
+    from util.heatwave_case import series_events
+    case = lp.case
+    om = case.onset_metrics()
+    om = om[om.bias == "none"]
+    thr = case.obs.thr_anom
+    rows = []
+    for c in lp.configs:
+        onsets, days, peaks, n_mem = [], [], [], 0
+        for (b, cc, init), a in case.series.anom.items():
+            if b != "none" or cc != c:
+                continue
+            th = thr.reindex(time=a.time).values
+            for k in range(a.sizes["member"]):
+                n_mem += 1
+                ev = [e for e in series_events(a.isel(member=k).values, a.time.values, th, case.cfg.min_event_days)
+                      if e["onset"] >= pd.Timestamp("2012-06-01")]
+                if ev:
+                    onsets.append(ev[0]["onset"])
+                    days.append(np.mean([e["days"] for e in ev]))
+                    peaks.append(np.mean([e["peak_anomaly"] for e in ev]))
+        g = om[om.config == c]
+        q = pd.Series(pd.to_datetime(onsets)).quantile([0.25, 0.5, 0.75]) if onsets else pd.Series([pd.NaT] * 3)
+        rows.append(dict(config=c, members=n_mem, with_event_from_june=len(onsets) / n_mem,
+                         first_onset_q25=str(q.iloc[0].date()) if onsets else "",
+                         first_onset_median=str(q.iloc[1].date()) if onsets else "",
+                         first_onset_q75=str(q.iloc[2].date()) if onsets else "",
+                         event_days_mean=float(np.mean(days)) if days else np.nan,
+                         event_peak_anomaly_mean=float(np.mean(peaks)) if peaks else np.nan,
+                         matched_fraction=float(g.matched.mean()), chance_mean=float(g.chance_match.mean()),
+                         onset_error_matched_median=float(g.onset_error_days.median())))
+    return pd.DataFrame(rows)

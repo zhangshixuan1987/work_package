@@ -172,6 +172,11 @@ class HeatwaveSettings(_Settings):
     sens_threshold_years: tuple = ((2001, 2014), (1991, 2020))   # threshold periods tested (exclude_years left out)
     sens_percentiles: tuple = (0.85, 0.9, 0.95)
     workers: int = 4                            # processes reading model output (cache builds only)
+    # heatwave 14 (circulation on fixed dates): fields on the map box (00Z states for Z500/T850/U850/V850, daily
+    # means for FSDS); the ridge criterion of the exploratory conditioning, fixed beforehand from the observations: a
+    # member "builds the ridge" when its onset-phase ridge-box Z500 anomaly reaches this fraction of ERA5's
+    circulation_variables: tuple = ("Z500", "T850", "U850", "V850", "FSDS")
+    ridge_fraction: float = 0.5
 
 
 @dataclass(frozen=True)

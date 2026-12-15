@@ -27,13 +27,18 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
 11. `11_compute_and_plot_land_pathway.ipynb` - the land pathway from May to the onset: rain and shortwave -> soil
     water -> evaporative fraction and sensible heat -> onset warming; contrasts along the chain, member-level links,
     verification against references; land contrasts by window (DART vs climatological / DATM land), land-flux
-    relationship slopes per configuration, member correspondence, onset-aligned composites.
+    relationship slopes per configuration (and over the overlapping range), member correspondence; start-resolved
+    contrasts, land memory in two parts; onset-aligned composites as a supplement.
 12. `12_compute_and_plot_onset_fidelity.ipynb` - the first analysis: what each configuration captures of the onset
     (timing against chance, warming and intensity, ridge, antecedent rain and fluxes); sets the framing.
 13. `13_compute_and_plot_historical_baseline.ipynb` - the historical baseline: heat wave onset in the 1980-2018 May-1
     E3SMv3 S2S hindcasts (2 sources x 39 years x 10 members): lead-dependent reference and drift, event
     representation against ERA5, probability and event skill, 2012 against the historical distributions
     (`HeatwaveHistorySettings`, `util/heatwave_history.py`; METHODS.md section 4e).
+14. `14_compute_and_plot_circulation.ipynb` - circulation on the observed dates: Z500 ridge (box and eddy index),
+    pattern, centroid, T850, V850, 850-hPa advection and shortwave per member; within-group circulation -> onset T2m
+    relationships, start by start; exploratory circulation-conditioned land response (`util/heatwave_circulation.py`;
+    METHODS.md section 5).
 
 The land-surface side (initial state, early adjustment, energy and water budget, coupling on the `CENTRAL_US` box) comes
 from `../hind_lead_eval` 01, 02, 04 and 05.
