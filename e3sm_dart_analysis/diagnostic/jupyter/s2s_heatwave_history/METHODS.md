@@ -26,7 +26,7 @@ fractions come from the shared transient land-use timeseries in both); the build
 16 Jun 2026, vs 1eda4d4dca, whose source tree is no longer on disk, so a code diff was not possible); and the
 initial states.
 
-Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `02_compute_and_plot_event_representation.ipynb` (representation), `03_compute_and_plot_forecast_skill.ipynb` (skill), `04_compute_and_plot_2012_placement.ipynb` (2012 placement and implication) for sections 1-2; `05_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study). Settings `HeatwaveHistorySettings`
+Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `02_compute_and_plot_event_representation.ipynb` (representation), `03_compute_and_plot_forecast_skill.ipynb` (skill), `04_compute_and_plot_2012_placement.ipynb` (2012 placement and implication) for sections 1-2; `05_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study); `06_compute_and_plot_2012_member_diagnosis.ipynb` (section 4, the 2012 onset member by member). Settings `HeatwaveHistorySettings`
 (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and
 `figure/s2s_heatwave_history/`. Region, ridge box and event rules are those of the 2012 study.
 
@@ -167,3 +167,41 @@ by absolute EF.
   (interval includes 0), -0.25 (wettest, EF 0.69-0.85).
 * ERA5 2012: pre-onset EF 0.644 (anomaly -0.124, the driest part of the model's range), ridge +40 m (eddy +36 m),
   onset-phase T2m +5.0 K.
+
+## 4. Why the 2012 onset signal is weak: member-by-member diagnosis (notebook 06)
+
+**Question.** Wrong circulation, wrong land state, wrong timing, or a wrong temperature response given those?
+**Design (fixed before the analysis; `diag_*` settings, `util/heatwave_member_diagnosis.py`).** Reference: the
+ERA5 event of 27 June-7 July 2012 (1980-2018 threshold; peak 4 July). Pre-onset week 20-26 June; onset phase
+27 June-4 July; soil water the 3 days before. Anomalies against the leave-2012-out, lead-dependent climatology,
+absolute values alongside. Timing: each member's nearest onset in 1 June-31 July; matched within +-5 days (primary;
++-3 and +-7 as sensitivity); chance rate = fraction of reference days the member's onsets would match. Alignments:
+the same trajectories on the observed onset, on each member's nearest onset, and on matched members only; chance
+baseline = the same selection and shift for every other year's members on the 2012 dates. Regression: notebook 05's
+`T2m = alpha + a eddy ridge/10 m + b EF/0.1` on the 27 June window, fitted without 2012 (per source, pooled with one
+intercept per source, ERA5), leave-one-year-out cross-validated, applied to ERA5 and the 2012 members.
+
+**Results (2026-12-15).**
+
+| Aspect | ERA5 2012 | 20 members (Reanalysis + FOSIRL) | Reading |
+|---|---|---|---|
+| matched within +-5 days | | 7 (5 + 2); 8 outside, 5 none | above all 38 other years (median 0.15 of members) |
+| warming at own onset, matched (K) | 2.6 | 2.4 | amplitude right when an event occurs |
+| event days within 27 Jun-7 Jul, matched | 11 | 4.9 (other years 5.3) | **too short** |
+| onset-phase eddy ridge (m) | +36 | -33 to +46, mean +0.5; 2 members >= 75 % | **circulation absent in most members** |
+| pre-onset EF anomaly / soil water anomaly (kg m-2) | -0.12 / -8.3 | 8 members <= -0.06 / none <= -4.2 | **no member has the land drying** |
+| members with both ridge and dry EF | | 0 (r = -0.11) | ridge and land never together |
+| regression fitted vs actual T2m (members) | | r = 0.87, mean residual +0.4 SD, none > 2 SD | response consistent with the predictors |
+| ERA5 with the model coefficients (K) | fitted 2.7 (ridge 2.3, EF 0.4), actual 5.0 | | **residual +2.3 K (1.7 SD)** |
+
+* **Diagnosis**: the 2012 failure is mainly circulation spread (most members have no late-June ridge, the few
+  that do neither sustain it nor have dry land), with the observed land preconditioning absent in every member.
+  Timing among members with an event and the temperature response to a given ridge and EF are not the cause.
+* **Open**: about half of ERA5's 2012 warmth is outside the ridge-EF framework (persistence, deeper soil,
+  advection, radiation), which the members cannot test because none has the observed predictors.
+* **Next (targeted)**: (1) spatial Z500 / 850 hPa wind / T around 27 June for ERA5, the 2 ridge members and the
+  matched members (weak, displaced, short-lived or mistimed ridge); (2) root-zone soil water and its percentile,
+  LH/SH, net radiation and available energy for ERA5 2012 against the members. Then test the generalization
+  over all observed events.
+* Caveats: one event, 20 members; regional means; 0-10 cm soil water only; statistical associations.
+

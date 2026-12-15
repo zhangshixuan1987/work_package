@@ -1,0 +1,511 @@
+"""Member-by-member diagnosis of the 2012 onset in the May-1 coupled S2S hindcasts (``jupyter/s2s_heatwave_history``
+notebook 06).
+
+Question: does the 2012 forecast miss the observed late-June onset because members predict the wrong circulation,
+the wrong land state, the wrong timing, or because temperature responds wrongly when those are about right?
+
+All diagnostics are on a **fixed observed reference**: the observed (ERA5) event of ``diag_event`` (onset ``o``,
+peak ``p``, end ``e``; 27 Jun, 28 Jun, 7 Jul 2012 with the 1980-2018 threshold). Windows, in calendar days of the
+target year:
+
+* pre-onset week: ``o - pre_onset_days`` to ``o - 1``; onset phase: ``o`` to ``p`` (as ERA5's ``onset_warming``);
+  observed event: ``o`` to ``e``; soil water: the 3 days before ``o``; antecedent rain: ``antecedent_days`` before.
+* Anomalies: against each one's leave-one-year-out (here leave-2012-out), lead-dependent climatology
+  (``HeatwaveHistory.reference``); events: the model-relative threshold for members, ERA5's for ERA5.
+* Ridge: ridge-box Z500, CONUS-mean (``map_box``) Z500 and the eddy ridge (box minus CONUS mean).
+
+Steps: (1) per member, timing (nearest onset in ``search_window``), warming, magnitude, persistence, ridge, EF
+and soil water, absolute and anomaly, with onset tolerances ``diag_tolerances`` (``diag_tolerance`` primary,
+fixed before the analysis) and a chance-matching rate; (2) three alignments of the same trajectories (observed
+onset, member onset, matched members only) against the same matched-shift procedure applied to the other years
+(no information about 2012: the chance baseline); (3) the onset-phase T2m regression of notebook 05 fitted
+without 2012 on the 2012 window and applied to ERA5 and every 2012 member (fitted ridge and EF terms, residual).
+All are statistical associations, not causal contributions.
+"""
+from __future__ import annotations
+
+import warnings
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.gridspec import GridSpec
+
+from util.heatwave_case import series_events
+from util.heatwave_history import _REF_YEAR, COLORS, _mmdd_index, calendar_days
+
+GROUP_ORDER = ("ERA5", "BruteForce", "JRA55_FOSIRL")
+
+
+def _nanmean(x, axis=None):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmean(x, axis=axis)
+
+
+# ---------------------------------------------------------------------------
+# Reference event and series
+# ---------------------------------------------------------------------------
+def reference_event(cfg, events: pd.DataFrame, an: dict) -> dict:
+    """The observed event of ``diag_event`` in ``target_year``: day indices of onset ``o``, peak ``p`` (largest
+    ERA5 anomaly within the event) and end ``e``, plus its ERA5 metrics."""
+    ty = cfg.target_year
+    ev = events[(events.group == "ERA5") & (events.year == ty) & (events.onset == cfg.diag_event)]
+    if ev.empty:
+        raise ValueError(f"no ERA5 event with onset {cfg.diag_event} in {ty}")
+    ev = ev.iloc[0]
+    o, n = int(ev.onset_index), int(ev.days)
+    t = an["obs"]["TREFHT"][ty - int(cfg.years[0])]
+    p = o + int(np.nanargmax(t[o:o + n]))
+    days = calendar_days(cfg)
+    return dict(o=o, p=p, e=o + n - 1, onset=days[o].strftime("%m-%d"), peak=days[p].strftime("%m-%d"),
+                end=days[o + n - 1].strftime("%m-%d"), days=n, onset_warming=float(ev.onset_warming),
+                year=ty)
+
+
+def _series(cfg, model: dict, obs, an: dict, year: int):
+    """(group, member, anomalies, raw, threshold anomaly) for ERA5 and every member of ``year``."""
+    i = year - int(cfg.years[0])
+    out = [("ERA5", -1, {v: x[i] for v, x in an["obs"].items()}, {v: obs[v].values[i] for v in obs.data_vars},
+            an["thr_obs"][i])]
+    for s in cfg.sources:
+        for j in model[s].member.values:
+            raw = {v: model[s][v].values[i, j] for v in model[s].data_vars}
+            if not np.isfinite(raw["TREFHT"]).any():
+                continue
+            out.append((s, int(j), {v: x[i, j] for v, x in an[s].items()}, raw, an[(s, "thr_model")][i]))
+    return out
+
+
+def _events_in_window(cfg, a_t, thr):
+    """Events of one series with onset in ``search_window``: list of (onset index, end index, peak anomaly)."""
+    days = calendar_days(cfg)
+    k_lo, k_hi = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
+    out = []
+    for e in series_events(a_t, days, thr, cfg.min_event_days):
+        k0 = int((e["onset"] - days[0]).days)
+        if k_lo <= k0 <= k_hi:
+            out.append((k0, k0 + int(e["days"]) - 1, float(e["peak_anomaly"])))
+    return out
+
+
+def _chance(cfg, onsets: list, tol: int) -> float:
+    """Fraction of reference days in ``search_window`` that have an onset of this series within +- ``tol``: the
+    rate at which a fixed observed onset would be matched by chance."""
+    k_lo, k_hi = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
+    ref = np.arange(k_lo, k_hi + 1)
+    if not onsets:
+        return 0.0
+    on = np.asarray(onsets)
+    return float((np.abs(ref[:, None] - on[None, :]) <= tol).any(1).mean())
+
+
+# ---------------------------------------------------------------------------
+# Step 1: member table on the fixed observed reference
+# ---------------------------------------------------------------------------
+def member_table(cfg, model: dict, obs, an: dict, ref: dict, year: int | None = None) -> pd.DataFrame:
+    """One row per series (ERA5 and every member of ``year``, default the target year) on the observed reference
+    windows of ``ref``: timing (nearest onset, lag, status per tolerance, chance), the nearest event (duration,
+    peak, its own warming), persistence (event days inside the observed event), T2m (warming across the observed
+    onset, event mean and maximum), ridge (box, eddy, CONUS mean; pre-onset and onset phase), land (EF, soil water,
+    sensible heat; pre-onset; anomaly and absolute) and antecedent rain."""
+    year = cfg.target_year if year is None else year
+    o, p, e, P = ref["o"], ref["p"], ref["e"], cfg.pre_onset_days
+    L = p - o                                    # onset phase length - 1
+    rows = []
+    for g, j, a, raw, thr in _series(cfg, model, obs, an, year):
+        T = a["TREFHT"]
+        ev = _events_in_window(cfg, T, thr)
+        flag = np.zeros(T.size, bool)
+        for k0, k1, _ in ev:
+            flag[k0:k1 + 1] = True
+        r = dict(group=g, member=j, year=year, n_events=len(ev),
+                 event_days_in_obs=int(flag[o:e + 1].sum()), obs_event_days=e - o + 1,
+                 T_warming=_nanmean(T[o:p + 1]) - _nanmean(T[o - P:o]), T_pre=_nanmean(T[o - P:o]),
+                 T_phase=_nanmean(T[o:p + 1]), T_event_mean=_nanmean(T[o:e + 1]), T_event_max=np.nanmax(T[o:e + 1]),
+                 ridge_pre=_nanmean(a["Z500"][o - P:o]), ridge_phase=_nanmean(a["Z500"][o:p + 1]),
+                 ridge_event=_nanmean(a["Z500"][o:e + 1]),
+                 eddy_pre=_nanmean(a["Z500_eddy"][o - P:o]), eddy_phase=_nanmean(a["Z500_eddy"][o:p + 1]),
+                 eddy_event=_nanmean(a["Z500_eddy"][o:e + 1]), zdom_phase=_nanmean(a["Z500_dom"][o:p + 1]),
+                 EF_pre=_nanmean(a["EF"][o - P:o]), EF_pre_abs=_nanmean(raw["EF"][o - P:o]),
+                 SM_pre=_nanmean(a["SOILWATER_10CM"][o - 3:o]), SM_pre_abs=_nanmean(raw["SOILWATER_10CM"][o - 3:o]),
+                 SHFLX_pre=_nanmean(a["SHFLX"][o - P:o]), SHFLX_pre_abs=_nanmean(raw["SHFLX"][o - P:o]),
+                 rain_ante=_nanmean(a["PRECT"][o - cfg.antecedent_days:o]))
+        if ev:
+            k = int(np.argmin([abs(k0 - o) for k0, _, _ in ev]))
+            k0, k1, pk = ev[k]
+            r.update(nearest_onset=calendar_days(cfg)[k0].strftime("%m-%d"), lag=k0 - o, nearest_days=k1 - k0 + 1,
+                     nearest_peak=pk, own_warming=_nanmean(T[k0:k0 + L + 1]) - _nanmean(T[max(k0 - P, 0):k0]),
+                     own_eddy_phase=_nanmean(a["Z500_eddy"][k0:k0 + L + 1]))
+        else:
+            r.update(nearest_onset="", lag=np.nan, nearest_days=np.nan, nearest_peak=np.nan, own_warming=np.nan,
+                     own_eddy_phase=np.nan)
+        for tol in cfg.diag_tolerances:
+            r[f"status_{tol}"] = ("matched" if ev and abs(r["lag"]) <= tol else
+                                  "event outside window" if ev else "no event")
+            r[f"chance_{tol}"] = _chance(cfg, [k0 for k0, _, _ in ev], tol)
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def timing_summary(cfg, tab: pd.DataFrame) -> pd.DataFrame:
+    """Per source and tolerance: members matched, with an event outside the window, without an event in
+    ``search_window``; matched fraction against the mean chance rate (``_chance``)."""
+    rows = []
+    for g, d in tab[tab.group != "ERA5"].groupby("group", sort=False):
+        for tol in cfg.diag_tolerances:
+            st = d[f"status_{tol}"]
+            rows.append(dict(source=g, tolerance_days=tol, primary=tol == cfg.diag_tolerance, members=len(d),
+                             matched=int((st == "matched").sum()), outside=int((st == "event outside window").sum()),
+                             no_event=int((st == "no event").sum()), matched_fraction=float((st == "matched").mean()),
+                             chance_fraction=float(d[f"chance_{tol}"].mean())))
+    return pd.DataFrame(rows)
+
+
+def trajectories(cfg, model: dict, obs, an: dict, year: int, variables=("TREFHT", "Z500_eddy", "EF", "Z500")):
+    """(series labels, dict variable -> (series, day) anomaly array, (series, day) event-day flags)."""
+    labs, arr, ev = [], {v: [] for v in variables}, []
+    for g, j, a, raw, thr in _series(cfg, model, obs, an, year):
+        labs.append((g, j))
+        for v in variables:
+            arr[v].append(a[v])
+        f = np.zeros(a["TREFHT"].size, bool)
+        for k0, k1, _ in _events_in_window(cfg, a["TREFHT"], thr):
+            f[k0:k1 + 1] = True
+        ev.append(f)
+    return labs, {v: np.stack(x) for v, x in arr.items()}, np.stack(ev)
+
+
+# ---------------------------------------------------------------------------
+# Step 2: timing against amplitude (three alignments) and the chance baseline from the other years
+# ---------------------------------------------------------------------------
+def _aligned(x: np.ndarray, centers, lags: np.ndarray) -> np.ndarray:
+    out = np.full((len(centers), lags.size), np.nan)
+    for r, c in enumerate(centers):
+        if not np.isfinite(c):
+            continue
+        idx = int(c) + lags
+        ok = (idx >= 0) & (idx < x.shape[1])
+        out[r, ok] = x[r, idx[ok]]
+    return out
+
+
+def _view_metrics(T, Z, F, lags, ref, P):
+    """Warming (onset phase minus pre-onset week), eddy ridge over the onset phase and event days over the observed
+    event length, from (members, lag) arrays aligned at lag 0 (ensemble mean)."""
+    L, E = ref["p"] - ref["o"], ref["e"] - ref["o"]
+    i0 = int(np.nonzero(lags == 0)[0][0])
+    tm = _nanmean(T, 0)
+    return dict(warming=_nanmean(tm[i0:i0 + L + 1]) - _nanmean(tm[i0 - P:i0]),
+                eddy_phase=_nanmean(_nanmean(Z, 0)[i0:i0 + L + 1]),
+                event_days=float(np.nansum(F[:, i0:i0 + E + 1], 1).mean()) if len(F) else np.nan)
+
+
+def alignment_views(cfg, model: dict, obs, an: dict, ref: dict, year: int | None = None, tol: int | None = None):
+    """The same member trajectories of ``year`` (sources pooled) aligned three ways around lag 0: on the observed
+    onset (the prediction test), on each member's nearest onset (members with an event; conditional structure),
+    and on the onset of matched members only (|lag| <= ``tol``; timing-adjusted). Returns (composites: view x
+    variable x lag ensemble means, plus ERA5; metrics per view: n, warming, eddy ridge, event days)."""
+    year = cfg.target_year if year is None else year
+    tol = cfg.diag_tolerance if tol is None else tol
+    lags = np.arange(cfg.diag_lags[0], cfg.diag_lags[1] + 1)
+    labs, tr, ev = trajectories(cfg, model, obs, an, year)
+    tab = member_table(cfg, model, obs, an, ref, year)
+    is_m = np.array([g != "ERA5" for g, _ in labs])
+    lag = tab.lag.values
+    o, P = ref["o"], cfg.pre_onset_days
+    views = {"observed onset": (is_m, np.full(len(labs), o, float)),
+             "member onset": (is_m & np.isfinite(lag), o + lag),
+             "matched, timing-adjusted": (is_m & (np.abs(lag) <= tol), o + lag)}
+    comp, mets = [], []
+    for name, (sel, centers) in views.items():
+        al = {v: _aligned(tr[v][sel], centers[sel], lags) for v in ("TREFHT", "Z500_eddy", "EF")}
+        F = _aligned(ev[sel].astype(float), centers[sel], lags)
+        for v, x in al.items():
+            comp.append(pd.DataFrame(dict(view=name, variable=v, lag=lags, value=_nanmean(x, 0), n=int(sel.sum()))))
+        mets.append(dict(view=name, year=year, n=int(sel.sum()), **_view_metrics(al["TREFHT"], al["Z500_eddy"], F,
+                                                                                 lags, ref, P)))
+    era = ~is_m
+    ctr = np.full(int(era.sum()), o, float)
+    al = {v: _aligned(tr[v][era], ctr, lags) for v in ("TREFHT", "Z500_eddy", "EF")}
+    for v, x in al.items():
+        comp.append(pd.DataFrame(dict(view="ERA5", variable=v, lag=lags, value=x[0], n=1)))
+    mets.append(dict(view="ERA5", year=year, n=1, **_view_metrics(al["TREFHT"], al["Z500_eddy"],
+                                                                 _aligned(ev[era].astype(float), ctr, lags), lags, ref, P)))
+    return pd.concat(comp, ignore_index=True), pd.DataFrame(mets)
+
+
+def chance_baseline(cfg, model: dict, obs, an: dict, ref: dict, tol: int | None = None) -> pd.DataFrame:
+    """The alignment metrics of every other year's members on the target year's reference dates: what each view
+    gives with no information about the target year (the same selection and shift; matched fraction included)."""
+    rows = []
+    for y in range(int(cfg.years[0]), int(cfg.years[1]) + 1):
+        if y == cfg.target_year:
+            continue
+        _, m = alignment_views(cfg, model, obs, an, ref, y, tol)
+        m = m[m.view != "ERA5"].copy()
+        n_all = int(m.loc[m.view == "observed onset", "n"].iloc[0])
+        m["matched_fraction"] = m.n / n_all if n_all else np.nan
+        rows.append(m)
+    return pd.concat(rows, ignore_index=True)
+
+
+def compare_with_chance(metrics: pd.DataFrame, chance: pd.DataFrame) -> pd.DataFrame:
+    """Each view's target-year metric against the other years' distribution (median, 5-95 %, percentile)."""
+    rows = []
+    n_all = int(metrics.loc[metrics.view == "observed onset", "n"].iloc[0])
+    for r in metrics[metrics.view != "ERA5"].itertuples():
+        c = chance[chance.view == r.view]
+        for k in ("warming", "eddy_phase", "event_days", "matched_fraction"):
+            v = r.n / n_all if k == "matched_fraction" else getattr(r, k)
+            cv = c[k].dropna().values
+            rows.append(dict(view=r.view, metric=k, value=v, other_years_median=np.median(cv) if cv.size else np.nan,
+                             other_years_lo=np.quantile(cv, 0.05) if cv.size else np.nan,
+                             other_years_hi=np.quantile(cv, 0.95) if cv.size else np.nan,
+                             percentile=float((cv < v).mean() + 0.5 * (cv == v).mean()) if cv.size else np.nan))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Step 3: the onset regression without the target year, applied to it
+# ---------------------------------------------------------------------------
+def _ols(X, y):
+    X1 = np.column_stack([np.ones(len(y)), X])
+    beta, *_ = np.linalg.lstsq(X1, y, rcond=None)
+    return beta, y - X1 @ beta
+
+
+def _loyo_r2(X, y, years):
+    pred = np.full(len(y), np.nan)
+    for yr in np.unique(years):
+        tr = years != yr
+        beta, _ = _ols(X[tr], y[tr])
+        pred[~tr] = np.column_stack([np.ones((~tr).sum()), X[~tr]]) @ beta
+    return float(1 - np.nansum((y - pred) ** 2) / np.nansum((y - y.mean()) ** 2))
+
+
+def out_of_sample_fit(cfg, bt: pd.DataFrame, ridge: str = "ridge_eddy_onset") -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Fit T_onset = alpha + a ridge/10 m + b EF_pre/0.1 on the ``bridge_target`` window (27 Jun-4 Jul; EF over
+    20-26 Jun) of every year except the target year, per source, for the sources pooled (common a and b, one
+    intercept per source) and for ERA5; leave-one-year-out cross-validated R2 of ridge only, EF only and both.
+    Applied to the target year: per series and coefficient set (own, common) the ridge term, EF term, intercept,
+    fitted and actual T and the residual (also in units of the training residual SD)."""
+    w = bt[(bt.onset == cfg.bridge_target)].dropna(subset=["T_onset", ridge, "EF_pre"])
+    train, test = w[w.year != cfg.target_year], w[w.year == cfg.target_year]
+    X = lambda d: np.column_stack([d[ridge].values / 10.0, d.EF_pre.values / 0.1])
+    coefs, fits = [], {}
+    for g in GROUP_ORDER + ("common",):
+        if g == "common":
+            d = train[train.group != "ERA5"]
+            dummies = pd.get_dummies(d.group, drop_first=True).astype(float).values
+            Xd = np.column_stack([X(d), dummies])
+            beta, res = _ols(Xd, d.T_onset.values)
+            icpt = {s: beta[0] + (beta[3 + k - 1] if k else 0.0)
+                    for k, s in enumerate(sorted(d.group.unique()))}
+            icpt["ERA5"] = float(np.mean(list(icpt.values())))
+            fits[g] = (beta[1], beta[2], icpt, float(np.std(res)))
+            cv = {}
+        else:
+            d = train[train.group == g]
+            if d.empty:
+                continue
+            beta, res = _ols(X(d), d.T_onset.values)
+            fits[g] = (beta[1], beta[2], {g: beta[0]}, float(np.std(res)))
+            yv, yrs = d.T_onset.values, d.year.values
+            cv = dict(cv_r2_ridge=_loyo_r2(X(d)[:, :1], yv, yrs), cv_r2_ef=_loyo_r2(X(d)[:, 1:], yv, yrs),
+                      cv_r2_both=_loyo_r2(X(d), yv, yrs))
+        a, b, ic, sd = fits[g]
+        coefs.append(dict(group=g, ridge_index=ridge, n=len(d), a=a, b=b, residual_sd=sd,
+                          intercept=np.mean(list(ic.values())), **cv))
+    rows = []
+    for r in test.itertuples():
+        for cset in ("own", "common"):
+            key = r.group if cset == "own" else "common"
+            if key not in fits:
+                continue
+            a, b, ic, sd = fits[key]
+            rt, et = a * getattr(r, ridge) / 10.0, b * r.EF_pre / 0.1
+            alpha = ic.get(r.group, np.nan)
+            fit = alpha + rt + et
+            rows.append(dict(group=r.group, member=int(r.member), coefficients=cset, ridge=getattr(r, ridge),
+                             EF_pre=r.EF_pre, intercept=alpha, ridge_term=rt, ef_term=et, fitted=fit,
+                             actual=r.T_onset, residual=r.T_onset - fit, residual_sd_units=(r.T_onset - fit) / sd))
+    return pd.DataFrame(coefs), pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Figures
+# ---------------------------------------------------------------------------
+def _row_order(tab: pd.DataFrame) -> list:
+    """ERA5 first, then each source's members by decreasing T2m anomaly over the observed event."""
+    out = [("ERA5", -1)]
+    for g in GROUP_ORDER[1:]:
+        d = tab[tab.group == g].sort_values("T_event_mean", ascending=False)
+        out += [(g, int(m)) for m in d.member]
+    return out
+
+
+def _heat(ax, cfg, data, labs, order, ref, *, cmap, vlim, title, labels, show_y=True):
+    days = calendar_days(cfg)
+    k0, k1 = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
+    idx = [labs.index(r) for r in order]
+    im = ax.imshow(data[idx, k0:k1 + 1], aspect="auto", cmap=cmap, vmin=-vlim if vlim else 0, vmax=vlim or 1,
+                   interpolation="nearest", extent=(k0 - 0.5, k1 + 0.5, len(idx) - 0.5, -0.5))
+    for k in (ref["o"], ref["e"] + 1):
+        ax.axvline(k - 0.5, color="k", lw=1.4, ls="--")
+    n_bf = sum(1 for g, _ in order if g == "BruteForce")
+    for y in (0.5, 0.5 + n_bf):
+        ax.axhline(y, color="k", lw=1.2)
+    ticks = [_mmdd_index(cfg, d) for d in ("06-01", "06-15", "07-01", "07-15", "07-31")]
+    ax.set_xticks(ticks, [days[t].strftime("%d %b") for t in ticks])
+    ax.set_yticks(range(len(order)))
+    if show_y:
+        ax.set_yticklabels([("ERA5" if g == "ERA5" else f"{labels[g][:4]} {m:02d}") for g, m in order],
+                           fontsize="x-small")
+    else:
+        ax.tick_params(labelleft=False)
+    ax.set_title(title, fontsize="medium")
+    return im
+
+
+def _draw_heatmaps(axes, cfg, labs, tr, ev, order, ref, labels):
+    specs = [(ev.astype(float), "Greys", None, "event days (model threshold; ERA5: ERA5's)"),
+             (tr["TREFHT"], "RdBu_r", 6.0, "T2m anomaly (K)"),
+             (tr["Z500_eddy"], "PuOr_r", 80.0, "eddy ridge Z500 anomaly (m)"),
+             (tr["EF"], "BrBG", 0.15, "EF anomaly")]
+    for k, (ax, (d, cm, vl, t)) in enumerate(zip(axes, specs)):
+        im = _heat(ax, cfg, d, labs, order, ref, cmap=cm, vlim=vl, title=t, labels=labels, show_y=k == 0)
+        if vl:
+            plt.colorbar(im, ax=ax, fraction=0.05, pad=0.02)
+
+
+def plot_member_heatmaps(cfg, tab, labs, tr, ev, ref, labels, *, title: str):
+    """Member-by-day heatmaps (same row order in every panel: ERA5, then each source by decreasing T2m over the
+    observed event): event days, T2m, eddy ridge, EF anomaly; dashed: observed onset and end."""
+    fig, axes = plt.subplots(1, 4, figsize=(24, 8.5), sharey=True)
+    _draw_heatmaps(axes, cfg, labs, tr, ev, _row_order(tab), ref, labels)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    return fig
+
+
+def _draw_lag_scatter(ax, cfg, tab, ref, labels):
+    era = ref["onset_warming"]
+    tol = cfg.diag_tolerance
+    ax.axvspan(-tol, tol, color="0.9", zorder=0, label=f"+-{tol} days (primary)")
+    x_none = cfg.diag_lags[1] + 4
+    for g in GROUP_ORDER[1:]:
+        d = tab[tab.group == g]
+        hit = d[np.isfinite(d.lag)]
+        ax.scatter(hit.lag, hit.own_warming - era, color=COLORS[g], s=55, label=f"{labels[g]}: nearest event, own onset")
+        ax.scatter(hit.lag, hit.T_warming - era, facecolors="none", edgecolors=COLORS[g], s=55, marker="s",
+                   label=f"{labels[g]}: at the observed onset")
+        none = d[~np.isfinite(d.lag)]
+        ax.scatter(np.full(len(none), x_none) + np.linspace(-1, 1, max(len(none), 1))[:len(none)],
+                   none.T_warming - era, facecolors="none", edgecolors=COLORS[g], s=55, marker="X")
+    ax.axhline(0, color="k", lw=0.8)
+    ax.axvline(x_none - 2.5, color="0.6", lw=0.8)
+    ax.text(x_none, ax.get_ylim()[1], "no\nevent", ha="center", va="top", fontsize="small")
+    ax.set_xlabel("onset lag: nearest member onset - observed onset (days)")
+    ax.set_ylabel("warming error vs ERA5 (K)")
+    ax.set_title("timing against warming amplitude", fontsize="medium")
+    ax.legend(frameon=False, fontsize="x-small", loc="lower left")
+
+
+def _draw_alignment(ax, comp, base, variable="TREFHT", ylabel="T2m anomaly (K)"):
+    styles = {"observed onset": ("k", "-", 2.2), "member onset": ("tab:purple", "-", 1.8),
+              "matched, timing-adjusted": ("tab:green", "-", 1.8)}
+    if base is not None and len(base):
+        ax.fill_between(base.lag, base.lo, base.hi, color="tab:green", alpha=0.15, lw=0,
+                        label="matched, other years (5-95 %)")
+    for v, (c, ls, lw) in styles.items():
+        d = comp[(comp.view == v) & (comp.variable == variable)]
+        if len(d):
+            ax.plot(d.lag, d.value, color=c, ls=ls, lw=lw, label=f"{v} (n={int(d.n.iloc[0])})")
+    d = comp[(comp.view == "ERA5") & (comp.variable == variable)]
+    ax.plot(d.lag, d.value, color="r", lw=2.2, ls="--", label="ERA5 2012")
+    ax.axvline(0, color="0.5", ls=":")
+    ax.axhline(0, color="0.7", lw=0.8)
+    ax.set_xlabel("days from onset")
+    ax.set_ylabel(ylabel)
+    ax.legend(frameon=False, fontsize="x-small", loc="upper left")
+
+
+def baseline_band(cfg, model, obs, an, ref, variable="TREFHT", tol=None) -> pd.DataFrame:
+    """5-95 % over the other years of the matched, timing-adjusted ensemble mean of ``variable`` (the chance band
+    of the alignment panel)."""
+    curves = []
+    for y in range(int(cfg.years[0]), int(cfg.years[1]) + 1):
+        if y == cfg.target_year:
+            continue
+        c, _ = alignment_views(cfg, model, obs, an, ref, y, tol)
+        d = c[(c.view == "matched, timing-adjusted") & (c.variable == variable)]
+        if len(d) and d.n.iloc[0] > 0:
+            curves.append(d.value.values)
+            lags = d.lag.values
+    a = np.stack(curves)
+    return pd.DataFrame(dict(lag=lags, lo=np.nanquantile(a, 0.05, 0), hi=np.nanquantile(a, 0.95, 0)))
+
+
+def plot_alignment(comp, bands: dict, *, title: str):
+    """T2m, eddy ridge and EF anomaly under the three alignments, ERA5 2012, and the matched-shift band of the
+    other years."""
+    fig, axes = plt.subplots(1, 3, figsize=(20, 5.5))
+    for ax, (v, lab) in zip(axes, (("TREFHT", "T2m anomaly (K)"), ("Z500_eddy", "eddy ridge (m)"),
+                                   ("EF", "EF anomaly"))):
+        _draw_alignment(ax, comp, bands.get(v), v, lab)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    return fig
+
+
+def _draw_terms(ax, pred, order, labels, cset="own"):
+    d = pred[pred.coefficients == cset].set_index(["group", "member"])
+    rows = [r for r in order if r in d.index]
+    x = np.arange(len(rows))
+    rt = np.array([d.loc[r, "ridge_term"] for r in rows])
+    et = np.array([d.loc[r, "ef_term"] for r in rows])
+    ic = np.array([d.loc[r, "intercept"] for r in rows])
+    ax.bar(x, rt, color="tab:purple", width=0.7, label="ridge term")
+    ax.bar(x, et, bottom=np.where(np.sign(et) == np.sign(rt), rt, 0), color="tab:brown", width=0.7,
+           label="EF term")
+    ax.scatter(x, ic + rt + et, color="k", marker="_", s=250, lw=2.5, zorder=4, label="fitted (incl. intercept)")
+    ax.scatter(x, [d.loc[r, "actual"] for r in rows], color="r", marker="o", s=40, zorder=5, label="actual")
+    ax.axhline(0, color="0.6", lw=0.8)
+    ax.set_xticks(x, [("ERA5" if g == "ERA5" else f"{labels[g][:4]} {m:02d}") for g, m in rows], rotation=90,
+                  fontsize="x-small")
+    ax.set_ylabel("27 Jun-4 Jul T2m anomaly (K)")
+    ax.set_title(f"out-of-sample fit without 2012 ({cset} coefficients)", fontsize="medium")
+    ax.legend(frameon=False, fontsize="x-small", ncol=2)
+
+
+def plot_regression_terms(pred, tab, labels, *, title: str):
+    fig, axes = plt.subplots(1, 2, figsize=(22, 5.5), sharey=True)
+    order = _row_order(tab)
+    for ax, cset in zip(axes, ("own", "common")):
+        _draw_terms(ax, pred, order, labels, cset)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    return fig
+
+
+def plot_integrated(cfg, tab, labs, tr, ev, ref, comp, band, pred, labels, *, title: str):
+    """The integrated 2012 diagnosis: (a-d) member-by-day event days, T2m, eddy ridge, EF (same rows); (e) onset
+    lag against warming error; (f) T2m under the three alignments with the other years' matched band; (g) the
+    out-of-sample ridge and EF terms, fitted and actual T2m."""
+    fig = plt.figure(figsize=(26, 17))
+    gs = GridSpec(2, 4, figure=fig, height_ratios=[1.25, 1], hspace=0.22, wspace=0.18, top=0.95, bottom=0.07,
+                  left=0.05, right=0.98)
+    top = [fig.add_subplot(gs[0, 0])]
+    top += [fig.add_subplot(gs[0, k], sharey=top[0]) for k in (1, 2, 3)]
+    order = _row_order(tab)
+    _draw_heatmaps(top, cfg, labs, tr, ev, order, ref, labels)
+    bottom = [fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[1, 1]), fig.add_subplot(gs[1, 2:])]
+    _draw_lag_scatter(bottom[0], cfg, tab, ref, labels)
+    _draw_alignment(bottom[1], comp, band)
+    bottom[1].set_title("T2m under three alignments (sources pooled)", fontsize="medium")
+    _draw_terms(bottom[2], pred, order, labels, "own")
+    for k, ax in enumerate(top + bottom):
+        ax.text(-0.02, 1.02, f"({'abcdefg'[k]})", transform=ax.transAxes, fontweight="bold", va="bottom", ha="right")
+    fig.suptitle(title, y=0.995)
+    return fig

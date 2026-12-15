@@ -222,6 +222,11 @@ class HeatwaveHistorySettings(_Settings):
     bridge_onsets: tuple = ("06-01", "07-21", 5)  # fixed onset days: first, last, step (no event selection)
     bridge_target: str = "06-27"                # the 2012 calendar onset (observed event)
     bridge_onset_days: int = 8                  # onset phase: the onset day and the 7 after (27 Jun-4 Jul in 2012)
+    # member-by-member diagnosis of the target-year onset (s2s_heatwave_history 06)
+    diag_event: str = "06-27"                   # the observed event diagnosed (ERA5 onset, 1980-2018 threshold)
+    diag_tolerance: int = 5                     # primary onset tolerance (days), fixed before the analysis
+    diag_tolerances: tuple = (3, 5, 7)          # sensitivity of the timing classification
+    diag_lags: tuple = (-15, 15)                # days around the onset in the alignment composites
 
 
 @dataclass(frozen=True)

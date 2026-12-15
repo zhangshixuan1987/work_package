@@ -24,6 +24,12 @@ hindcasts once and caches the regional series), then 02-05 in any order (each re
 5. `05_compute_and_plot_onset_sensitivity.ipynb` - the bridge to the 2012 study: T2m(onset) = a ridge + b EF(pre-onset)
    on fixed calendar windows (no event selection), within and across years, against ERA5; its seasonality and
    linearity in EF. Read by `../hind_heatwave_2012` notebook 15.
+6. `06_compute_and_plot_2012_member_diagnosis.ipynb` - why the 2012 onset signal is weak, member by member on the
+   fixed observed onset (27 June): timing (+-3/5/7 days, chance rate), circulation, land, three alignments against
+   the other years' chance baseline, the onset regression fitted without 2012. *Message*: mostly the wrong
+   circulation (2 of 20 members have the ridge, none sustains it) with no member getting the land drying; timing
+   is better than chance and members' T2m follows their own ridge and EF; ERA5 2012 is +2.3 K warmer than its
+   ridge and EF imply.
 
 ## Running
 

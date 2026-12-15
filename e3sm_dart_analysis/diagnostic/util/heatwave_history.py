@@ -1084,6 +1084,7 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
 # applied to the 2012 factorial there. Skill and drift are not transferred.
 _BRIDGE_KEYS = ("map_box", "bridge_onsets", "bridge_target", "bridge_onset_days")
 BRIDGE_TERMS = {"ridge": "K per 10 m of ridge anomaly", "EF": "K per 0.1 of pre-onset evaporative fraction"}
+RIDGE_INDEX_NAMES = {"ridge_eddy": "eddy ridge (ridge box - CONUS mean)", "ridge": "ridge-box Z500 (CONUS mean kept)"}
 
 
 def _read_member_domain(job):
@@ -1275,7 +1276,8 @@ def plot_bridge_coefficients(fits: pd.DataFrame, labels: dict, *, title: str, ri
     f = fits[fits.ridge_index == ridge_index]
     fig, axes = plt.subplots(1, 3, figsize=(17, 4.8))
     order = [(g, s) for g in ("BruteForce", "JRA55_FOSIRL", "pooled") for s in ("within", "total")] + [("ERA5", "total")]
-    for ax, term, lab in ((axes[0], "a", BRIDGE_TERMS["ridge"]), (axes[1], "b", BRIDGE_TERMS["EF"])):
+    rname = RIDGE_INDEX_NAMES.get(ridge_index, ridge_index)
+    for ax, term, lab in ((axes[0], "a", f"a: K per 10 m of {rname}"), (axes[1], "b", f"b: {BRIDGE_TERMS['EF']}\n(fit with the {rname})")):
         for i, (g, s) in enumerate(order):
             col = COLORS.get(g, "0.4")
             for wname, mk, off in (("all", "o", -0.12), ("2012 window", "D", 0.12)):

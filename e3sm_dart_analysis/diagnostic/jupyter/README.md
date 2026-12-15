@@ -264,6 +264,7 @@ One diagnostic and one message per notebook; 01 reads the hindcasts once and cac
 3. `03_compute_and_plot_forecast_skill.ipynb` - probability skill (BSS, ROC, ACC) and matched - chance per observed event: no timing information at 1-3-month leads.
 4. `04_compute_and_plot_2012_placement.ipynb` - 2012 among the observed events and their forecasts, and the implication table: a typical forecast miss of an observed event extreme in land preconditioning.
 5. `05_compute_and_plot_onset_sensitivity.ipynb` - the model's onset sensitivity to the ridge and the pre-onset EF on fixed windows: the bridge applied in `hind_heatwave_2012/15`.
+6. `06_compute_and_plot_2012_member_diagnosis.ipynb` - the 2012 onset member by member on the observed date (timing, circulation, land, three alignments against a chance baseline, the regression without 2012): mostly the wrong circulation, no member with the land drying.
 
 ## `hind_ic_test/`
 
