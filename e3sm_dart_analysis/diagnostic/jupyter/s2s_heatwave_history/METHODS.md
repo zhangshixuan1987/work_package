@@ -26,7 +26,7 @@ fractions come from the shared transient land-use timeseries in both); the build
 16 Jun 2026, vs 1eda4d4dca, whose source tree is no longer on disk, so a code diff was not possible); and the
 initial states.
 
-Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `02_compute_and_plot_event_representation.ipynb` (representation), `03_compute_and_plot_forecast_skill.ipynb` (skill), `04_compute_and_plot_2012_placement.ipynb` (2012 placement and implication) for sections 1-2; `05_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study); `06_compute_and_plot_2012_member_diagnosis.ipynb` (section 4, the 2012 onset member by member). Settings `HeatwaveHistorySettings`
+Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `02_compute_and_plot_event_representation.ipynb` (representation), `03_compute_and_plot_forecast_skill.ipynb` (skill), `04_compute_and_plot_2012_placement.ipynb` (2012 placement and implication) for sections 1-2; `05_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study); `06_compute_and_plot_2012_member_diagnosis.ipynb` (section 4, the 2012 onset member by member); `07_compute_and_plot_2012_circulation_and_land.ipynb` (section 5, the 2012 circulation and land state). Settings `HeatwaveHistorySettings`
 (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and
 `figure/s2s_heatwave_history/`. Region, ridge box and event rules are those of the 2012 study.
 
@@ -199,9 +199,45 @@ intercept per source, ERA5), leave-one-year-out cross-validated, applied to ERA5
   Timing among members with an event and the temperature response to a given ridge and EF are not the cause.
 * **Open**: about half of ERA5's 2012 warmth is outside the ridge-EF framework (persistence, deeper soil,
   advection, radiation), which the members cannot test because none has the observed predictors.
-* **Next (targeted)**: (1) spatial Z500 / 850 hPa wind / T around 27 June for ERA5, the 2 ridge members and the
-  matched members (weak, displaced, short-lived or mistimed ridge); (2) root-zone soil water and its percentile,
-  LH/SH, net radiation and available energy for ERA5 2012 against the members. Then test the generalization
-  over all observed events.
+* **Next (targeted)**: done in notebook 07 (section 5). The generalization over all observed events is open.
 * Caveats: one event, 20 members; regional means; 0-10 cm soil water only; statistical associations.
+
+## 5. The 2012 circulation and land state (notebook 07)
+
+**Question.** Is the members' ridge too weak, misplaced, short-lived or mistimed; how dry is the root zone and how
+is the surface energy partitioned; does a deeper soil or radiation term account for ERA5's residual?
+**Design (fixed before the analysis; `field_box`, `rootzone_depth_cm`, `circ_*`, `diag_ridge_fraction`;
+`util/heatwave_member_fields.py`).** Notebook 06's reference and windows. Daily anomalies of Z500, T2m and 850 hPa
+wind over 20-60N, 170-50W for ERA5 and every 2012 member against each one's leave-2012-out daily climatology
+(+-7 days); eddy Z500 = Z500 anomaly minus its CONUS mean each day (the field of the eddy ridge index). Per member,
+over CONUS in the onset phase: pattern correlation with ERA5 (cos-lat, centred), amplitude (projection on ERA5's
+pattern), the ridge maximum after a 5-point running mean and its distance from ERA5's, the best-matching 8-day
+window within +-10 days. Classes in order: ERA5-like (r >= 0.5, amplitude >= 0.75), weak (r >= 0.5), mistimed
+(r >= 0.5 at |lag| >= 3), misplaced (maximum >= 0.75 of ERA5's, > 1000 km away), other. Land: 0-100 cm soil water
+from ELM `H2OSOI` and from ERA5-Land on the same ELM layers and depth weights; FSDS, FSNS, FLNS, RN = FSNS - FLNS,
+LH, SH; regional means for every year and member, leave-one-year-out anomalies, 2012 percentiles among the other
+years (model: all members). Residual: 06's pooled regression with root-zone soil water (3 days before, standardized
+by each source's SD), onset-phase FSDS, RN, and soil water + FSDS.
+
+**Results (2026-12-15).**
+
+| Aspect | ERA5 2012 | 20 members | Reading |
+|---|---|---|---|
+| circulation classes (onset phase) | | 0 ERA5-like, 2 weak, 5 mistimed (+-3-10 d), 12 misplaced (7 on the CONUS edge), 1 other | ridges exist but are not anchored over the central US |
+| ensemble pattern correlation / amplitude | 1 / 1 | 0.00 / 0.00 | no shared 2012 circulation signal |
+| root-zone soil water, 1 May (percentile) | 8th (-23 kg m-2) | 45th, one state for all members (spread 0.02 kg m-2) | **the land initial state missed the spring deficit** |
+| root-zone, 3 days before onset | 0th (-60 kg m-2, -3.0 SD) | 5 of 20 below the 10th; deficits at most 17 kg m-2 | |
+| model vs ERA5-Land 1 May root zone, 1980-2018 | | r = 0.71 (Reanalysis), 0.74 (FOSIRL) | the initial state usually follows the observed anomaly |
+| onset-phase FSDS / RN / SH / LH (W m-2) | +38 (100th) / +13 / +15 / -7.5 | +5 / 0 / +4 / -3 | sunniest late June of 39 years |
+| ERA5 residual: ridge + EF | +2.3 K (1.7 SD), CV R2 0.56 | | |
+| + root-zone soil water / + FSDS / + RN | +1.6 / +1.2 / +2.1 K | | |
+| + root-zone soil water + FSDS | **+0.5 K (0.4 SD)**, CV R2 0.68 | | ERA5 2012 fits the model's statistics |
+
+* **Diagnosis**: two failures that never meet in a member: ridges that are misplaced or mistimed and do not
+  persist over the central US for the observed 11 days, and a land initial state without the observed root-zone
+  deficit. With the observed deep-soil dryness and sunshine the observed onset is within the model's statistics.
+* Caveats: onset-phase FSDS is partly a response to the ridge (the 0.5 K residual is an upper bound on the
+  agreement); ELM and ERA5-Land soil water are compared by percentile or own-SD standardization; FOSIRL `H2OSOI` is
+  missing for 1980, 1982, 1983 and 2004-2009 (not post-processed; root-zone fits use 670 of 760 rows); edge maxima
+  only bound the ridge position; one event, 20 members.
 

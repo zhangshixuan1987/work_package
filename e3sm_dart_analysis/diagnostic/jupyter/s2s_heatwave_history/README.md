@@ -30,6 +30,13 @@ hindcasts once and caches the regional series), then 02-05 in any order (each re
    circulation (2 of 20 members have the ridge, none sustains it) with no member getting the land drying; timing
    is better than chance and members' T2m follows their own ridge and EF; ERA5 2012 is +2.3 K warmer than its
    ridge and EF imply.
+7. `07_compute_and_plot_2012_circulation_and_land.ipynb` - the circulation fields and the land and energy state
+   behind 06: eddy Z500 / T2m / 850 hPa wind anomaly maps and a Hovmoller, member circulation classes (weak,
+   mistimed, misplaced), root-zone (0-100 cm) soil water and the surface energy budget, and 06's regression with
+   root-zone soil water and FSDS. *Message*: members' ridges are misplaced or mistimed rather than absent, and none
+   persists over the central US; every member starts from one land state at the 45th percentile while ERA5-Land
+   is at the 8th (0th by June); with root-zone dryness and sunshine ERA5 2012 fits the model's statistics (residual
+   +2.3 -> +0.5 K).
 
 ## Running
 

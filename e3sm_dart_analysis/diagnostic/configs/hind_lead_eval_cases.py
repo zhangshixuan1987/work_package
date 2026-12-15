@@ -227,6 +227,16 @@ class HeatwaveHistorySettings(_Settings):
     diag_tolerance: int = 5                     # primary onset tolerance (days), fixed before the analysis
     diag_tolerances: tuple = (3, 5, 7)          # sensitivity of the timing classification
     diag_lags: tuple = (-15, 15)                # days around the onset in the alignment composites
+    diag_ridge_fraction: float = 0.75           # a "ridge member": onset-phase eddy ridge >= this fraction of ERA5's
+    # circulation fields and land/energy state of the target year (s2s_heatwave_history 07); rules fixed before use
+    field_box: dict = field(default_factory=lambda: dict(lat=(20.0, 60.0), lon=(190.0, 310.0)))  # anomaly maps
+    rootzone_depth_cm: float = 100.0            # root-zone soil water: 0 to this depth (ELM layers, model and ERA5-Land)
+    circ_pattern_r: float = 0.5                 # eddy Z500 pattern correlation with ERA5 (map_box) for the right pattern
+    circ_amplitude: float = 0.75                # amplitude along ERA5's pattern (or ridge maximum) for ERA5-like strength
+    circ_lag_search: int = 10                   # days searched for a better-matching (mistimed) pattern
+    circ_min_lag: int = 3                       # |lag| from which a better match counts as mistimed
+    circ_misplaced_km: float = 1000.0           # ridge maximum this far from ERA5's counts as misplaced
+    circ_smooth_points: int = 5                 # 1-degree points of the running mean before locating the ridge maximum
 
 
 @dataclass(frozen=True)

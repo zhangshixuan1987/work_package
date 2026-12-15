@@ -1,0 +1,770 @@
+"""Targeted follow-up of the 2012 member diagnosis (``jupyter/s2s_heatwave_history`` notebook 07): the circulation
+fields and the land and energy state behind notebook 06's two failures.
+
+Notebook 06 found that 2012 members miss the observed onset mainly through the circulation (2 of 20 reach 75 % of
+ERA5's eddy ridge) and that none has the observed land drying, while ERA5's ridge and EF explain only about half of
+its onset-phase T2m with the model's coefficients. This module asks, on the same fixed reference windows:
+
+* **Circulation**: is the members' ridge too weak, misplaced, short-lived or mistimed? Daily anomaly maps
+  (``field_box``) of the eddy Z500 (Z500 minus its ``map_box`` mean, as the eddy ridge index), T2m and 850 hPa
+  wind for ERA5 and every member of the target year, against leave-target-year-out climatologies (each source its
+  own; +- ``half_window`` days). Per member: pattern correlation (cos-lat weighted, centred) with ERA5's eddy
+  Z500 over ``map_box`` in the onset phase, amplitude (projection on ERA5's pattern / ERA5's), position of the
+  ridge maximum and its distance from ERA5's, and the lag (+-``circ_lag_search`` days) of the best-matching
+  pattern. Each member is classed by rules fixed in ``HeatwaveHistorySettings.circ_*``.
+* **Land and energy**: root-zone (0-``rootzone_depth_cm``) soil water of ELM (``H2OSOI``) and ERA5-Land (the
+  joint_v1 product on the ELM layers; same depth weights), downward and net surface shortwave, net longwave,
+  net radiation (FSNS - FLNS), latent and sensible heat; regional (``region``, land) daily means for every year
+  and member, anomalies against the leave-one-year-out climatology, and the target year's percentile among the
+  other years (model: all members of the other years).
+* **The observed residual**: notebook 06's out-of-sample regression (27 Jun window, fitted without the target
+  year, sources pooled) with one more term at a time, applied to ERA5 of the target year. Root-zone soil water
+  enters standardized by each source's own interannual SD (ELM and ERA5-Land soil water differ in scale).
+
+All terms are statistical associations, not causal contributions.
+"""
+from __future__ import annotations
+
+import warnings
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import xarray as xr
+from matplotlib.gridspec import GridSpec
+
+from util.fcst_init_data import _ERA5_DAILY, _convert, _normalize
+from util.heatwave_case import _parallel_map
+from util.heatwave_history import (_MODEL_FILE, _SM_FILE, COLORS, _area_mean, _mmdd_index, _read_sm_year, _weights,
+                                   calendar_days, loyo_mean)
+from util.heatwave_member_diagnosis import GROUP_ORDER, _loyo_r2, _nanmean, _ols, _row_order
+
+FIELD_VARS = ("Z500", "TREFHT", "U850", "V850")
+# model file variable, component and pressure level (Pa; None: a 2-D field)
+_MODEL_FIELD = {"Z500": ("Z500", "atm", None), "TREFHT": ("TREFHT", "atm", None),
+                "U850": ("U", "atm", 85000.0), "V850": ("V", "atm", 85000.0)}
+LAND_VARS = ("ROOTSM", "FSDS", "FSNS", "FLNS", "RN")
+LAND_UNITS = {"ROOTSM": "kg m-2", "FSDS": "W m-2", "FSNS": "W m-2", "FLNS": "W m-2", "RN": "W m-2"}
+LAND_LABELS = {"ROOTSM": "root-zone soil water", "FSDS": "downward SW", "FSNS": "net SW", "FLNS": "net LW (up)",
+               "RN": "net radiation", "LHFLX": "latent heat", "SHFLX": "sensible heat", "EF": "EF",
+               "SOILWATER_10CM": "soil water 0-10 cm", "TREFHT": "T2m"}
+CIRC_CLASSES = ("ERA5-like", "weak", "mistimed", "misplaced", "other pattern")
+CLASS_MARKERS = {"ERA5-like": "*", "weak": "o", "mistimed": "s", "misplaced": "D", "other pattern": "X"}
+
+
+def _sel_box(da, box):
+    return da.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+
+
+# ---------------------------------------------------------------------------
+# Reading: anomaly fields of the target year
+# ---------------------------------------------------------------------------
+def _model_field_path(cfg, source: str, year: int, member: int, var: str) -> Path:
+    fvar, comp, _ = _MODEL_FIELD[var]
+    case = cfg.case_template.format(source=source, year=year, month=cfg.init_month)
+    m1 = (pd.Timestamp(year, cfg.init_month, 1) + pd.Timedelta(days=cfg.n_days - 1)).month
+    return Path(cfg.hindcast_root) / _MODEL_FILE.format(case=case, member=member, comp=comp, var=fvar, year=year,
+                                                         m0=cfg.init_month, m1=m1)
+
+
+def _read_model_field(path: Path, var: str, box: dict, n_days: int):
+    if not path.is_file():
+        return None
+    fvar, _, lev = _MODEL_FIELD[var]
+    with xr.open_dataset(path, decode_times=False) as ds:
+        da = ds[fvar] if lev is None else ds[fvar].sel(plev=lev)
+        a = _sel_box(da, box).values[:n_days].astype("float32")
+    return a if a.shape[0] == n_days else None
+
+
+def _read_year_fields(job):
+    """Sum and count over the members of one (source, year), per variable (day, lat, lon); with ``keep`` also every
+    member's fields (a pool task)."""
+    cfg, source, year, keep = job
+    out = {}
+    for v in FIELD_VARS:
+        s, n, members = None, None, []
+        for m in range(cfg.members):
+            a = _read_model_field(_model_field_path(cfg, source, year, m, v), v, cfg.field_box, cfg.n_days)
+            if a is None:
+                members.append(None)
+                continue
+            ok = np.isfinite(a)
+            s = np.where(ok, a, 0.0).astype("float32") if s is None else s + np.where(ok, a, 0.0)
+            n = ok.astype("int16") if n is None else n + ok
+            members.append(a if keep else None)
+        out[v] = (s, n, members)
+    return out
+
+
+def _read_era5_year(job):
+    cfg, observation_root, year = job
+    days = pd.date_range(f"{year}-{cfg.init_month:02d}-01", periods=cfg.n_days, freq="D")
+    out = {}
+    for v in FIELD_VARS:
+        with xr.open_dataset(Path(observation_root) / _ERA5_DAILY.format(name=v, year=int(year))) as ds:
+            da = _normalize(ds[v])
+            da = da.assign_coords(time=da.time.dt.floor("D")).reindex(time=days.values)
+            da = _sel_box(da, cfg.field_box).load()
+            out[v] = (_convert(da, v) if v == "Z500" else da).values.astype("float32")
+            lat, lon = da.lat.values, da.lon.values
+    return out, lat, lon
+
+
+def _smooth_days(x: np.ndarray, half: int) -> np.ndarray:
+    """Running mean over +- ``half`` days of axis 0 (truncated at the ends; as ``loyo_mean``)."""
+    c = np.concatenate([np.zeros((1,) + x.shape[1:]), np.cumsum(x, 0)], 0)
+    n = x.shape[0]
+    lo = np.maximum(np.arange(n) - half, 0)
+    hi = np.minimum(np.arange(n) + half + 1, n)
+    return (c[hi] - c[lo]) / (hi - lo).reshape((-1,) + (1,) * (x.ndim - 1))
+
+
+def _eddy(z: np.ndarray, lat, lon, box) -> np.ndarray:
+    """(..., day, lat, lon) Z500 anomaly minus its cos-lat mean over ``box`` (the eddy ridge's CONUS mean)."""
+    sel = ((lat[:, None] >= box["lat"][0]) & (lat[:, None] <= box["lat"][1])
+           & (lon[None, :] >= box["lon"][0]) & (lon[None, :] <= box["lon"][1]))
+    w = np.cos(np.deg2rad(lat))[:, None] * sel
+    dom = np.nansum(z * w, (-2, -1)) / np.sum(w * np.isfinite(z), (-2, -1))
+    return z - dom[..., None, None]
+
+
+def read_target_fields(cfg, observation_root) -> xr.Dataset:
+    """Anomaly fields of the target year: (series, day, lat, lon) of ``Z500``, ``Z500_eddy``, ``TREFHT``,
+    ``U850``, ``V850``; series 0 is ERA5, then every member with output (``group``, ``member`` coordinates).
+    Each against its leave-target-year-out daily climatology smoothed over +- ``half_window`` days."""
+    ty, h = cfg.target_year, cfg.half_window
+    years = [y for y in range(int(cfg.years[0]), int(cfg.years[1]) + 1)]
+    print(f"[READ] ERA5 fields {years[0]}-{years[-1]}", flush=True)
+    res = _parallel_map(_read_era5_year, [(cfg, observation_root, y) for y in years], min(cfg.workers, 8))
+    lat, lon = res[0][1], res[0][2]
+    series, groups, members = {v: [] for v in FIELD_VARS}, ["ERA5"], [-1]
+    for v in FIELD_VARS:
+        clim = _smooth_days(np.nanmean(np.stack([r[0][v] for y, r in zip(years, res) if y != ty]), 0), h)
+        series[v].append(res[years.index(ty)][0][v] - clim)
+    for s in cfg.sources:
+        print(f"[READ] {s}: fields of {len(years)} start years x {cfg.members} members ({cfg.workers} workers)",
+              flush=True)
+        out = _parallel_map(_read_year_fields, [(cfg, s, y, y == ty) for y in years], cfg.workers)
+        tgt = out[years.index(ty)]
+        keep = [m for m in range(cfg.members) if all(tgt[v][2][m] is not None for v in FIELD_VARS)]
+        for v in FIELD_VARS:
+            S = sum(o[v][0] for y, o in zip(years, out) if y != ty and o[v][0] is not None)
+            N = sum(o[v][1] for y, o in zip(years, out) if y != ty and o[v][1] is not None)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                clim = _smooth_days(np.where(N > 0, S / N, np.nan), h)
+            series[v] += [tgt[v][2][m] - clim for m in keep]
+        groups += [s] * len(keep)
+        members += keep
+    data = {v: np.stack(series[v]).astype("float32") for v in FIELD_VARS}
+    data["Z500_eddy"] = _eddy(data["Z500"], lat, lon, cfg.map_box).astype("float32")
+    dims = ("series", "day", "lat", "lon")
+    return xr.Dataset({v: (dims, a) for v, a in data.items()},
+                      coords=dict(series=np.arange(len(groups)), group=("series", groups), member=("series", members),
+                                  day=np.arange(1, cfg.n_days + 1), lat=lat, lon=lon),
+                      attrs=dict(year=ty, note="anomalies against the leave-target-year-out climatology"))
+
+
+# ---------------------------------------------------------------------------
+# Reading: regional land and energy series of every year and member
+# ---------------------------------------------------------------------------
+def _layer_weights(cfg) -> tuple[np.ndarray, np.ndarray]:
+    """ELM soil layer nodes and the thickness (cm) of each layer above ``rootzone_depth_cm`` (from the ERA5-Land
+    product on the ELM layers)."""
+    f = Path(cfg.era5land_root) / _SM_FILE.format(year=int(cfg.years[0]))
+    with xr.open_dataset(f) as ds:
+        edges, nodes = ds["layer_interfaces_cm"].values, ds["levsoi"].values
+    top = np.clip(np.minimum(edges[1:], cfg.rootzone_depth_cm) - edges[:-1], 0.0, None)
+    return nodes, top
+
+
+def _read_member_land(job):
+    """Regional daily series of one (source, year, member): root-zone soil water and radiation (a pool task)."""
+    cfg, source, year, member, weights, nodes, top = job
+    case = cfg.case_template.format(source=source, year=year, month=cfg.init_month)
+    m1 = (pd.Timestamp(year, cfg.init_month, 1) + pd.Timedelta(days=cfg.n_days - 1)).month
+    path = lambda comp, var: Path(cfg.hindcast_root) / _MODEL_FILE.format(case=case, member=member, comp=comp,
+                                                                           var=var, year=year, m0=cfg.init_month,
+                                                                           m1=m1)
+    box = cfg.region
+    out = {}
+    p = path("lnd", "H2OSOI")
+    if p.is_file():
+        with xr.open_dataset(p, decode_times=False) as ds:
+            lev = ds["levgrnd"].values
+            if not np.allclose(lev[:nodes.size], nodes / (100.0 if nodes.max() > 10 else 1.0), rtol=1e-3):
+                raise ValueError(f"{p}: soil layers differ from the ERA5-Land ELM layers")
+            k = np.nonzero(top > 0)[0]
+            sm = _sel_box(ds["H2OSOI"].isel(levgrnd=k), box).values[:cfg.n_days].astype("float64")
+        water = (np.nan_to_num(sm) * (top[k] * 10.0)[None, :, None, None]).sum(1)
+        water = np.where(np.isfinite(sm).all(1), water, np.nan)
+        out["ROOTSM"] = _area_mean(water, weights)
+    for v in ("FSDS", "FSNS", "FLNS"):
+        p = path("atm", v)
+        if p.is_file():
+            with xr.open_dataset(p, decode_times=False) as ds:
+                out[v] = _area_mean(_sel_box(ds[v], box).values[:cfg.n_days].astype("float64"), weights)
+    return {v: (a if a.size == cfg.n_days else None) for v, a in out.items()}
+
+
+def read_land_series(cfg, source: str | None, observation_root=None, land_support_dir=None) -> xr.Dataset:
+    """(year, member, day) regional series of ``LAND_VARS`` for a source, (year, day) for ERA5 (None): ELM
+    or ERA5-Land root-zone soil water (0-``rootzone_depth_cm``), FSDS, FSNS, FLNS and RN = FSNS - FLNS."""
+    years = np.arange(cfg.years[0], cfg.years[1] + 1)
+    if source is None:
+        jobs = [(Path(cfg.era5land_root) / _SM_FILE.format(year=int(y)), cfg.region, cfg.rootzone_depth_cm, int(y),
+                 cfg.init_month, cfg.n_days) for y in years]
+        out = {"ROOTSM": np.stack(_parallel_map(_read_sm_year, jobs, min(cfg.workers, 8)))}
+        weights = None
+        for v in ("FSDS", "FSNS", "FLNS"):
+            rows = []
+            for y in years:
+                days = pd.date_range(f"{y}-{cfg.init_month:02d}-01", periods=cfg.n_days, freq="D")
+                with xr.open_dataset(Path(observation_root) / _ERA5_DAILY.format(name=v, year=int(y))) as ds:
+                    da = _normalize(ds[v])
+                    da = _sel_box(da.assign_coords(time=da.time.dt.floor("D")).reindex(time=days.values),
+                                  cfg.region).load()
+                if weights is None:
+                    weights = _weights(da.isel(time=0), cfg, land_support_dir)["region"]
+                rows.append(_area_mean(da.values.astype("float64"), weights))
+            out[v] = np.stack(rows)
+        out["RN"] = out["FSNS"] - out["FLNS"]
+        return xr.Dataset({v: (("year", "day"), a, dict(units=LAND_UNITS[v])) for v, a in out.items()},
+                          coords=dict(year=years, day=np.arange(1, cfg.n_days + 1)))
+    nodes, top = _layer_weights(cfg)
+    tmpl = _model_field_path(cfg, source, int(years[0]), 0, "TREFHT")
+    with xr.open_dataset(tmpl, decode_times=False) as ds:
+        weights = _weights(_sel_box(ds["TREFHT"].isel(time=0), cfg.region).load(), cfg, land_support_dir)["region"]
+    jobs = [(cfg, source, int(y), int(m), weights, nodes, top) for y in years for m in range(cfg.members)]
+    print(f"[READ] {source}: land and radiation series of {len(jobs)} members ({cfg.workers} workers)", flush=True)
+    res = _parallel_map(_read_member_land, jobs, cfg.workers)
+    data = {v: np.full((years.size, cfg.members, cfg.n_days), np.nan) for v in LAND_VARS}
+    for k, r in enumerate(res):
+        i, j = divmod(k, cfg.members)
+        for v, a in r.items():
+            if a is not None:
+                data[v][i, j] = a
+    data["RN"] = data["FSNS"] - data["FLNS"]
+    return xr.Dataset({v: (("year", "member", "day"), a, dict(units=LAND_UNITS[v])) for v, a in data.items()},
+                      coords=dict(year=years, member=np.arange(cfg.members), day=np.arange(1, cfg.n_days + 1)))
+
+
+def land_anomalies(cfg, land: dict) -> dict:
+    """``land`` ({"ERA5": (year, day), source: (year, member, day)}) minus each one's leave-one-year-out
+    climatology: {group: {variable: array}}."""
+    h = cfg.half_window
+    out = {}
+    for g, ds in land.items():
+        out[g] = {}
+        for v in ds.data_vars:
+            x = ds[v].values
+            c = loyo_mean(x, h)
+            out[g][v] = x - (c if x.ndim == 2 else c[:, None, :])
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Circulation metrics per member
+# ---------------------------------------------------------------------------
+def _box_mask(lat, lon, box):
+    return ((lat[:, None] >= box["lat"][0]) & (lat[:, None] <= box["lat"][1])
+            & (lon[None, :] >= box["lon"][0]) & (lon[None, :] <= box["lon"][1]))
+
+
+def _pattern_corr(a, b, w):
+    ok = np.isfinite(a) & np.isfinite(b) & (w > 0)
+    ww = w[ok] / w[ok].sum()
+    a, b = a[ok] - (a[ok] * ww).sum(), b[ok] - (b[ok] * ww).sum()
+    return float((ww * a * b).sum() / np.sqrt((ww * a * a).sum() * (ww * b * b).sum()))
+
+
+def _projection(a, ref, w):
+    """Amplitude of ``a`` along ``ref`` (1 = ERA5's pattern at ERA5's strength; uncentred)."""
+    ok = np.isfinite(a) & np.isfinite(ref) & (w > 0)
+    return float((w[ok] * a[ok] * ref[ok]).sum() / (w[ok] * ref[ok] ** 2).sum())
+
+
+def _smooth2d(x, k: int):
+    """``k`` x ``k`` point running mean (edges: the available points)."""
+    from scipy.ndimage import uniform_filter
+    ok = np.isfinite(x)
+    num = uniform_filter(np.where(ok, x, 0.0), k, mode="nearest")
+    den = uniform_filter(ok.astype(float), k, mode="nearest")
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(den > 0, num / den, np.nan)
+
+
+def _peak(x, lat, lon, mask, k):
+    s = np.where(mask, _smooth2d(x, k), np.nan)
+    i, j = np.unravel_index(np.nanargmax(s), s.shape)
+    return float(lat[i]), float(lon[j]), float(s[i, j])
+
+
+def _gc_km(lat0, lon0, lat1, lon1):
+    p0, p1, dl = np.deg2rad(lat0), np.deg2rad(lat1), np.deg2rad(lon1 - lon0)
+    return float(6371.0 * np.arccos(np.clip(np.sin(p0) * np.sin(p1) + np.cos(p0) * np.cos(p1) * np.cos(dl), -1, 1)))
+
+
+def circulation_metrics(cfg, fields: xr.Dataset, ref: dict) -> pd.DataFrame:
+    """Per series of ``fields``: on ``map_box`` and the onset phase (``o``-``p`` of ``ref``) the eddy Z500 pattern
+    correlation with ERA5 and amplitude (projection on ERA5's pattern); the smoothed ridge maximum (position,
+    value, distance from ERA5's); the same correlation and amplitude in the pre-onset week and over the observed
+    event; the lag in +-``circ_lag_search`` days at which a window of the onset-phase length best matches ERA5's
+    onset-phase pattern; and the class (``CIRC_CLASSES``, rules ``circ_*``, applied in this order):
+    ERA5-like (r >= ``circ_pattern_r`` and amplitude >= ``circ_amplitude``), weak (r >= ``circ_pattern_r``),
+    mistimed (best lag |lag| >= ``circ_min_lag`` with r >= ``circ_pattern_r``), misplaced (ridge maximum
+    >= ``circ_amplitude`` of ERA5's, more than ``circ_misplaced_km`` away), other pattern. ``peak_on_edge``: the
+    maximum lies on the ``map_box`` boundary (the ridge is centred outside CONUS, or the CONUS-mean removal puts
+    the maximum there): its position is then a bound, not a location."""
+    o, p, e, P = ref["o"], ref["p"], ref["e"], cfg.pre_onset_days
+    lat, lon = fields.lat.values, fields.lon.values
+    mask = _box_mask(lat, lon, cfg.map_box)
+    w = np.cos(np.deg2rad(lat))[:, None] * mask
+    z = fields["Z500_eddy"].values
+    win = lambda x, i0, i1: _nanmean(x[i0:i1], 0)
+    era = z[0]
+    E_on, E_pre, E_ev = win(era, o, p + 1), win(era, o - P, o), win(era, o, e + 1)
+    k = cfg.circ_smooth_points
+    e_lat, e_lon, e_max = _peak(E_on, lat, lon, mask, k)
+    L = p - o + 1
+    rows = []
+    for s in range(z.shape[0]):
+        x = z[s]
+        on = win(x, o, p + 1)
+        m_lat, m_lon, m_max = _peak(on, lat, lon, mask, k)
+        lags = np.arange(-cfg.circ_lag_search, cfg.circ_lag_search + 1)
+        rl = np.array([_pattern_corr(win(x, o + l, o + l + L), E_on, w) if 0 <= o + l and o + l + L <= x.shape[0]
+                       else np.nan for l in lags])
+        kb = int(np.nanargmax(rl))
+        r = dict(group=str(fields.group.values[s]), member=int(fields.member.values[s]),
+                 r_onset=_pattern_corr(on, E_on, w), amp_onset=_projection(on, E_on, w),
+                 r_pre=_pattern_corr(win(x, o - P, o), E_pre, w), amp_pre=_projection(win(x, o - P, o), E_pre, w),
+                 r_event=_pattern_corr(win(x, o, e + 1), E_ev, w), amp_event=_projection(win(x, o, e + 1), E_ev, w),
+                 peak_lat=m_lat, peak_lon=m_lon, peak_value=m_max, peak_ratio=m_max / e_max,
+                 peak_distance_km=_gc_km(e_lat, e_lon, m_lat, m_lon),
+                 peak_on_edge=bool(m_lat in (lat[mask.any(1)].min(), lat[mask.any(1)].max())
+                                   or m_lon in (lon[mask.any(0)].min(), lon[mask.any(0)].max())),
+                 best_lag=int(lags[kb]), r_best=float(rl[kb]),
+                 amp_best=_projection(win(x, o + lags[kb], o + lags[kb] + L), E_on, w))
+        if r["r_onset"] >= cfg.circ_pattern_r and r["amp_onset"] >= cfg.circ_amplitude:
+            c = "ERA5-like"
+        elif r["r_onset"] >= cfg.circ_pattern_r:
+            c = "weak"
+        elif abs(r["best_lag"]) >= cfg.circ_min_lag and r["r_best"] >= cfg.circ_pattern_r:
+            c = "mistimed"
+        elif r["peak_ratio"] >= cfg.circ_amplitude and r["peak_distance_km"] > cfg.circ_misplaced_km:
+            c = "misplaced"
+        else:
+            c = "other pattern"
+        r["circulation_class"] = c if s else "ERA5"
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def class_summary(circ: pd.DataFrame) -> pd.DataFrame:
+    m = circ[circ.group != "ERA5"]
+    t = pd.crosstab(m.group, m.circulation_class).reindex(columns=list(CIRC_CLASSES), fill_value=0)
+    t.loc["all"] = t.sum()
+    return t
+
+
+# ---------------------------------------------------------------------------
+# Land and energy on the reference windows
+# ---------------------------------------------------------------------------
+def _pct(v, pool):
+    pool = pool[np.isfinite(pool)]
+    return float((pool < v).mean() + 0.5 * (pool == v).mean()) if pool.size and np.isfinite(v) else np.nan
+
+
+def land_table(cfg, ref: dict, an: dict, land_an: dict, land: dict) -> pd.DataFrame:
+    """Per series of the target year (ERA5 and every member with output): root-zone soil water (3 days before the
+    onset, 1-3 June and 1 May, the initial day; anomaly, absolute and percentile among the other years of the same source), and the
+    pre-onset week and onset-phase anomalies of EF, latent and sensible heat, FSDS, FSNS, FLNS and RN; percentile
+    of each against the other years (model: all their members)."""
+    o, p, P = ref["o"], ref["p"], cfg.pre_onset_days
+    ty, i = cfg.target_year, cfg.target_year - int(cfg.years[0])
+    d1 = _mmdd_index(cfg, "06-01")
+    wins = {"pre": (o - P, o), "phase": (o, p + 1)}
+    rows = []
+    for g in GROUP_ORDER:
+        A = {**{v: an["obs" if g == "ERA5" else g][v] for v in ("EF", "LHFLX", "SHFLX", "TREFHT")}, **land_an[g]}
+        raw = land[g]
+        nm = 1 if g == "ERA5" else A["ROOTSM"].shape[1]
+        for j in range(nm):
+            get = (lambda x: x[i]) if g == "ERA5" else (lambda x: x[i, j])
+            pool = (lambda x: np.delete(x, i, 0)) if g == "ERA5" else (lambda x: np.delete(x, i, 0).reshape(-1, x.shape[-1]))
+            if not np.isfinite(get(A["ROOTSM"])).any() and g != "ERA5":
+                continue
+            r = dict(group=g, member=-1 if g == "ERA5" else j)
+            for key, (a0, a1) in (("pre", (o - 3, o)), ("jun1", (d1, d1 + 3)), ("may1", (0, 1))):
+                x = _nanmean(get(A["ROOTSM"])[a0:a1])
+                r[f"ROOTSM_{key}"] = x
+                r[f"ROOTSM_{key}_abs"] = _nanmean(get(raw["ROOTSM"].values)[a0:a1])
+                r[f"ROOTSM_{key}_pct"] = _pct(x, _nanmean(pool(A["ROOTSM"])[:, a0:a1], 1))
+            sd = np.nanstd(_nanmean(pool(A["ROOTSM"])[:, o - 3:o], 1))
+            r["ROOTSM_pre_z"] = r["ROOTSM_pre"] / sd
+            for v in ("EF", "LHFLX", "SHFLX", "FSDS", "FSNS", "FLNS", "RN", "TREFHT"):
+                for wn, (a0, a1) in wins.items():
+                    x = _nanmean(get(A[v])[a0:a1])
+                    r[f"{v}_{wn}"] = x
+                    r[f"{v}_{wn}_pct"] = _pct(x, _nanmean(pool(A[v])[:, a0:a1], 1))
+            rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def energy_partition(lt: pd.DataFrame, window: str = "phase") -> pd.DataFrame:
+    """ERA5 and member means (per source and all members) of the anomalies of RN, LH, SH and the residual
+    RN - LH - SH (ground heat and closure), with ERA5 for comparison."""
+    cols = [f"{v}_{window}" for v in ("RN", "LHFLX", "SHFLX", "FSDS", "EF", "TREFHT")]
+    out = [lt[lt.group == "ERA5"][cols].mean().rename("ERA5")]
+    for g in GROUP_ORDER[1:]:
+        out.append(lt[lt.group == g][cols].mean().rename(g))
+    out.append(lt[lt.group != "ERA5"][cols].mean().rename("all members"))
+    t = pd.DataFrame(out)
+    t[f"RN-LH-SH_{window}"] = t[f"RN_{window}"] - t[f"LHFLX_{window}"] - t[f"SHFLX_{window}"]
+    return t
+
+
+# ---------------------------------------------------------------------------
+# The observed residual: notebook 06's regression with one more term
+# ---------------------------------------------------------------------------
+def window_terms(cfg, land_an: dict) -> pd.DataFrame:
+    """Per (group, year, member), on the ``bridge_target`` window: root-zone soil water anomaly over the 3 days
+    before (raw and standardized by the source's SD over years and members), and onset-phase (``bridge_onset_days``)
+    anomalies of FSDS and RN."""
+    i, L = _mmdd_index(cfg, cfg.bridge_target), cfg.bridge_onset_days
+    years = np.arange(cfg.years[0], cfg.years[1] + 1)
+    rows = []
+    for g, A in land_an.items():
+        exp = (lambda x: x[:, None, :]) if g == "ERA5" else (lambda x: x)
+        sm = _nanmean(exp(A["ROOTSM"])[..., i - 3:i], -1)
+        cols = {"ROOTSM_pre": sm, "ROOTSM_pre_z": sm / np.nanstd(sm),
+                "FSDS_onset": _nanmean(exp(A["FSDS"])[..., i:i + L], -1),
+                "RN_onset": _nanmean(exp(A["RN"])[..., i:i + L], -1)}
+        nm = sm.shape[1]
+        yy, mm = np.meshgrid(years, np.arange(nm), indexing="ij")
+        rows.append(pd.DataFrame({"group": g, "year": yy.ravel(), "member": mm.ravel() if g != "ERA5" else -1,
+                                  **{k: v.ravel() for k, v in cols.items()}}))
+    return pd.concat(rows, ignore_index=True)
+
+
+EXTRA_TERMS = {"none": ((), (), ""), "ROOTSM_pre_z": (("ROOTSM_pre_z",), (1.0,), "K per SD of root-zone soil water"),
+               "FSDS_onset": (("FSDS_onset",), (10.0,), "K per 10 W m-2 of downward SW"),
+               "RN_onset": (("RN_onset",), (10.0,), "K per 10 W m-2 of net radiation"),
+               "ROOTSM_pre_z+FSDS_onset": (("ROOTSM_pre_z", "FSDS_onset"), (1.0, 10.0), "c: soil water, d: FSDS")}
+
+
+def extended_fit(cfg, bt: pd.DataFrame, wt: pd.DataFrame, ridge: str = "ridge_eddy_onset") -> pd.DataFrame:
+    """T_onset = alpha_source + a ridge/10 m + b EF_pre/0.1 [+ c X/scale] on the ``bridge_target`` window, the
+    sources pooled, fitted without the target year; per extra term set ``X`` of ``EXTRA_TERMS``: coefficients,
+    leave-one-year-out CV R2 (pooled) and, for ERA5 of the target year, fitted terms and residual (also in
+    units of the training residual SD). The intercept for ERA5 is the mean of the source intercepts (as notebook
+    06's common coefficients)."""
+    w = bt[bt.onset == cfg.bridge_target].merge(wt, on=["group", "year", "member"], how="left")
+    rows = []
+    for name, (cols, scales, unit) in EXTRA_TERMS.items():
+        need = ["T_onset", ridge, "EF_pre"] + list(cols)
+        d = w.dropna(subset=need)
+        train = d[(d.year != cfg.target_year) & (d.group != "ERA5")]
+        era = d[(d.year == cfg.target_year) & (d.group == "ERA5")]
+        X = lambda q: np.column_stack([q[ridge].values / 10.0, q.EF_pre.values / 0.1]
+                                      + [q[c].values / sc for c, sc in zip(cols, scales)])
+        srcs = sorted(train.group.unique())
+        dummies = lambda q: np.column_stack([(q.group == s).astype(float).values for s in srcs[1:]])
+        beta, res = _ols(np.column_stack([X(train), dummies(train)]), train.T_onset.values)
+        nx = X(train).shape[1]
+        icpt = [beta[0]] + [beta[0] + beta[1 + nx + k] for k in range(len(srcs) - 1)]
+        cv = _loyo_r2(np.column_stack([X(train), dummies(train)]), train.T_onset.values, train.year.values)
+        r = dict(extra=name, unit=unit, n=len(train), a=beta[1], b=beta[2], c=beta[3] if nx > 2 else np.nan,
+                 d=beta[4] if nx > 3 else np.nan, cv_r2=cv, residual_sd=float(np.std(res)))
+        if len(era):
+            e = era.iloc[0]
+            xe = X(era)[0]
+            terms = beta[1:1 + nx] * xe
+            fit = float(np.mean(icpt) + terms.sum())
+            r.update(era5_ridge_term=terms[0], era5_ef_term=terms[1],
+                     era5_extra_term=terms[2:].sum() if nx > 2 else np.nan,
+                     era5_extra_value="; ".join(f"{c}={e[c]:.2f}" for c in cols), era5_fitted=fit, era5_actual=e.T_onset,
+                     era5_residual=e.T_onset - fit, era5_residual_sd_units=(e.T_onset - fit) / np.std(res))
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Figures
+# ---------------------------------------------------------------------------
+def map_groups(cfg, tab: pd.DataFrame, fields: xr.Dataset, labels: dict) -> list[tuple[str, np.ndarray]]:
+    """Rows of the map figure: ERA5; every ridge member (onset-phase eddy ridge >= ``diag_ridge_fraction`` of
+    ERA5's, notebook 06) on its own; the matched members (primary tolerance); each source's ensemble mean."""
+    g, m = fields.group.values, fields.member.values
+    idx = lambda rows: np.array([k for k in range(g.size) if (g[k], m[k]) in rows], int)
+    e = tab[tab.group == "ERA5"].iloc[0]
+    mem = tab[tab.group != "ERA5"]
+    out = [("ERA5", np.array([0]))]
+    ridge = mem[mem.eddy_phase >= cfg.diag_ridge_fraction * e.eddy_phase]
+    for r in ridge.itertuples():
+        out.append((f"{labels[r.group]} {r.member:02d} (ridge member)", idx({(r.group, r.member)})))
+    matched = mem[mem[f"status_{cfg.diag_tolerance}"] == "matched"]
+    out.append((f"matched members (n={len(matched)})", idx(set(zip(matched.group, matched.member)))))
+    for s in cfg.sources:
+        out.append((f"{labels[s]} mean (n={int((g == s).sum())})", np.nonzero(g == s)[0]))
+    return out
+
+
+def plot_maps(cfg, fields: xr.Dataset, groups, ref: dict, *, title: str, tmax: float = 6.0, zstep: float = 20.0,
+              quiver_every: int = 4, wind_scale: float = 60.0):
+    """Rows: ``groups``; columns: pre-onset week, onset phase, late event (``p``+1 to ``e``). Shading: T2m anomaly;
+    contours: eddy Z500 anomaly (every ``zstep`` m, negative dashed); arrows: 850 hPa wind anomaly; box: ridge box;
+    dashed box: CONUS (``map_box``, whose mean the eddy Z500 removes)."""
+    import cartopy.crs as ccrs
+    import cartopy.feature as cfeature
+    o, p, e, P = ref["o"], ref["p"], ref["e"], cfg.pre_onset_days
+    days = calendar_days(cfg)
+    cols = [("pre-onset", o - P, o), ("onset phase", o, p + 1), ("late event", p + 1, e + 1)]
+    proj = ccrs.LambertConformal(central_longitude=-100, standard_parallels=(33, 45))
+    pc = ccrs.PlateCarree()
+    fig = plt.figure(figsize=(6.0 * len(cols) + 1, 3.6 * len(groups) + 0.8))
+    gs = GridSpec(len(groups), len(cols) + 1, figure=fig, width_ratios=[1] * len(cols) + [0.04], wspace=0.04,
+                  hspace=0.12, top=0.95, bottom=0.02, left=0.06, right=0.95)
+    lat, lon = fields.lat.values, fields.lon.values
+    lv = np.arange(-200, 201, zstep)
+    lv = lv[lv != 0]
+    for r, (name, idx) in enumerate(groups):
+        for c, (cname, a0, a1) in enumerate(cols):
+            ax = fig.add_subplot(gs[r, c], projection=proj)
+            mean = lambda v: _nanmean(_nanmean(fields[v].values[idx, a0:a1], 1), 0)
+            t, z, u, v = mean("TREFHT"), mean("Z500_eddy"), mean("U850"), mean("V850")
+            im = ax.pcolormesh(lon, lat, t, transform=pc, cmap="RdBu_r", vmin=-tmax, vmax=tmax, shading="auto")
+            cs = ax.contour(lon, lat, z, levels=lv, colors="k", linewidths=0.9, transform=pc)
+            ax.clabel(cs, fontsize="xx-small", fmt="%d")
+            s = slice(None, None, quiver_every)
+            ax.quiver(lon[s], lat[s], u[s, s], v[s, s], transform=pc, scale=wind_scale, width=0.003, color="0.25")
+            ax.add_feature(cfeature.COASTLINE, lw=0.5)
+            ax.add_feature(cfeature.STATES, lw=0.3, edgecolor="0.5")
+            for b, ls in ((cfg.ridge_box, "-"), (cfg.map_box, "--")):
+                (a_0, a_1), (o_0, o_1) = b["lat"], b["lon"]
+                xs = np.r_[np.linspace(o_0, o_1, 30), np.full(10, o_1), np.linspace(o_1, o_0, 30), np.full(10, o_0)]
+                ys = np.r_[np.full(30, a_0), np.linspace(a_0, a_1, 10), np.full(30, a_1), np.linspace(a_1, a_0, 10)]
+                ax.plot(xs, ys, color="m", lw=1.2, ls=ls, transform=pc)
+            ax.set_extent([float(lon.min()) + 15, float(lon.max()) - 15, float(lat.min()) + 2, float(lat.max())], pc)
+            if r == 0:
+                ax.set_title(f"{cname}: {days[a0].strftime('%d %b')}-{days[a1 - 1].strftime('%d %b')}",
+                             fontsize="medium")
+            if c == 0:
+                ax.text(-0.04, 0.5, name, transform=ax.transAxes, rotation=90, ha="right", va="center",
+                        fontsize="small")
+    cax = fig.add_subplot(gs[:, -1])
+    fig.colorbar(im, cax=cax, label="T2m anomaly (K)")
+    fig.suptitle(title, y=0.99)
+    return fig
+
+
+def hovmoller(cfg, fields: xr.Dataset, groups, *, lat_band=None, day_range=("06-01", "07-20")):
+    """(group, day, lon) eddy Z500 anomaly averaged over ``lat_band`` (default: the ridge-box latitudes)."""
+    lat_band = lat_band or cfg.ridge_box["lat"]
+    lat = fields.lat.values
+    sel = (lat >= lat_band[0]) & (lat <= lat_band[1])
+    w = np.cos(np.deg2rad(lat[sel]))
+    k0, k1 = _mmdd_index(cfg, day_range[0]), _mmdd_index(cfg, day_range[1]) + 1
+    z = fields["Z500_eddy"].values[:, k0:k1][:, :, sel]          # (series, day, lat, lon)
+    band = np.nansum(z * w[None, None, :, None], 2) / w.sum()
+    return {name: _nanmean(band[idx], 0) for name, idx in groups}, np.arange(k0, k1)
+
+
+def plot_hovmoller(cfg, fields: xr.Dataset, groups, ref: dict, *, title: str, vmax: float = 100.0):
+    hov, dd = hovmoller(cfg, fields, groups)
+    lon = fields.lon.values
+    days = calendar_days(cfg)
+    fig, axes = plt.subplots(1, len(hov), figsize=(3.6 * len(hov) + 1, 7), sharey=True)
+    for ax, (name, h) in zip(axes, hov.items()):
+        im = ax.pcolormesh(lon - 360, dd, h, cmap="PuOr_r", vmin=-vmax, vmax=vmax, shading="auto")
+        for k in (ref["o"], ref["e"]):
+            ax.axhline(k, color="k", ls="--", lw=1.2)
+        ax.axvspan(cfg.ridge_box["lon"][0] - 360, cfg.ridge_box["lon"][1] - 360, color="m", alpha=0.08, lw=0)
+        ax.set_title(name, fontsize="small")
+        ax.set_xlabel("longitude")
+    ticks = [_mmdd_index(cfg, d) for d in ("06-01", "06-15", "07-01", "07-15")]
+    axes[0].set_yticks(ticks, [days[t].strftime("%d %b") for t in ticks])
+    axes[0].invert_yaxis()
+    fig.colorbar(im, ax=axes, fraction=0.02, pad=0.01, label="eddy Z500 anomaly (m)")
+    fig.suptitle(title)
+    return fig
+
+
+def _draw_circ_scatter(ax, circ, labels, cfg, x="r_onset", y="amp_onset"):
+    m = circ[circ.group != "ERA5"]
+    for g in GROUP_ORDER[1:]:
+        for c in CIRC_CLASSES:
+            d = m[(m.group == g) & (m.circulation_class == c)]
+            if len(d):
+                ax.scatter(d[x], d[y], color=COLORS[g], marker=CLASS_MARKERS[c], s=80, edgecolors="k", lw=0.5)
+    for c in CIRC_CLASSES:
+        ax.scatter([], [], color="0.6", marker=CLASS_MARKERS[c], s=60, label=c)
+    for g in GROUP_ORDER[1:]:
+        ax.scatter([], [], color=COLORS[g], marker="s", s=60, label=labels[g])
+    ax.axvline(cfg.circ_pattern_r, color="0.5", ls=":")
+    ax.axhline(cfg.circ_amplitude, color="0.5", ls=":")
+    ax.axhline(0, color="0.7", lw=0.8)
+    ax.scatter([1], [1], color="k", marker="*", s=250, label="ERA5")
+    ax.set_xlabel("pattern correlation with ERA5 (eddy Z500, onset phase)")
+    ax.set_ylabel("amplitude along ERA5's pattern")
+    ax.legend(frameon=False, fontsize="x-small", loc="upper left", ncol=2)
+
+
+def plot_circulation_metrics(cfg, circ: pd.DataFrame, labels: dict, *, title: str):
+    """(a) pattern correlation against amplitude, onset phase; (b) pre-onset against onset-phase correlation
+    (persistence of the right pattern); (c) best lag and its correlation; (d) ridge maximum position."""
+    fig, axes = plt.subplots(1, 4, figsize=(26, 6))
+    _draw_circ_scatter(axes[0], circ, labels, cfg)
+    axes[0].set_title("onset phase: pattern and amplitude", fontsize="medium")
+    m = circ[circ.group != "ERA5"]
+    for g in GROUP_ORDER[1:]:
+        d = m[m.group == g]
+        axes[1].scatter(d.r_pre, d.r_onset, color=COLORS[g], s=60, label=labels[g])
+        axes[2].scatter(d.best_lag + np.random.default_rng(0).uniform(-0.2, 0.2, len(d)), d.r_best, color=COLORS[g],
+                        s=60, label=labels[g])
+        axes[3].scatter(d.peak_lon - 360, d.peak_lat, color=COLORS[g], s=40 + 2 * np.clip(d.peak_value, 0, None),
+                        alpha=0.8, label=labels[g])
+    e = circ[circ.group == "ERA5"].iloc[0]
+    axes[3].scatter([e.peak_lon - 360], [e.peak_lat], color="k", marker="*", s=300, label="ERA5")
+    b = cfg.ridge_box
+    axes[3].add_patch(plt.Rectangle((b["lon"][0] - 360, b["lat"][0]), np.diff(b["lon"])[0], np.diff(b["lat"])[0],
+                                    fill=False, color="m"))
+    axes[1].plot([-1, 1], [-1, 1], color="0.6", lw=0.8)
+    axes[1].set(xlabel="pattern correlation, pre-onset week", ylabel="pattern correlation, onset phase",
+                xlim=(-1, 1), ylim=(-1, 1))
+    axes[1].set_title("does the pre-onset pattern persist?", fontsize="medium")
+    axes[2].axhline(cfg.circ_pattern_r, color="0.5", ls=":")
+    axes[2].axvspan(-cfg.circ_min_lag + 0.5, cfg.circ_min_lag - 0.5, color="0.92", lw=0)
+    axes[2].set(xlabel="lag of the best-matching window (days; >0: later than observed)",
+                ylabel="pattern correlation at that lag")
+    axes[2].set_title("is the right pattern there at another time?", fontsize="medium")
+    axes[3].set(xlabel="longitude of the ridge maximum", ylabel="latitude", xlim=(-125, -65), ylim=(24, 51))
+    axes[3].set_title("where is the ridge? (size: maximum, m)", fontsize="medium")
+    for ax in axes[1:]:
+        ax.legend(frameon=False, fontsize="x-small")
+    for k, ax in enumerate(axes):
+        ax.text(-0.02, 1.02, f"({'abcd'[k]})", transform=ax.transAxes, fontweight="bold", va="bottom", ha="right")
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    return fig
+
+
+LAND_PANELS = (("ROOTSM_jun1", "root-zone SW, 1-3 Jun\n(kg/m2)"), ("ROOTSM_pre", "root-zone SW,\n3 days before (kg/m2)"),
+               ("EF_pre", "EF,\npre-onset"), ("SHFLX_pre", "SH, pre-onset\n(W/m2)"),
+               ("FSDS_phase", "FSDS, onset\nphase (W/m2)"), ("RN_phase", "RN, onset\nphase (W/m2)"),
+               ("LHFLX_phase", "LH, onset\nphase (W/m2)"), ("SHFLX_phase", "SH, onset\nphase (W/m2)"),
+               ("TREFHT_phase", "T2m, onset\nphase (K)"))
+
+
+def plot_land_table(lt: pd.DataFrame, tab: pd.DataFrame, labels: dict, *, title: str):
+    """Rows: ERA5, then members in notebook 06's order; columns: ``LAND_PANELS`` anomalies, shaded by the
+    percentile among the other years of the same source (blue: low, red: high), annotated with the anomaly."""
+    order = [r for r in _row_order(tab) if r in set(zip(lt.group, lt.member))]
+    d = lt.set_index(["group", "member"]).loc[order]
+    pct = np.array([[d[f"{k}_pct"].iloc[i] for k, _ in LAND_PANELS] for i in range(len(order))])
+    val = np.array([[d[k].iloc[i] for k, _ in LAND_PANELS] for i in range(len(order))])
+    fig, ax = plt.subplots(figsize=(1.55 * len(LAND_PANELS) + 3, 0.42 * len(order) + 2.2))
+    im = ax.imshow(pct, cmap="RdBu_r", vmin=0, vmax=1, aspect="auto")
+    for i in range(len(order)):
+        for j in range(len(LAND_PANELS)):
+            if np.isfinite(val[i, j]):
+                fmt = "{:+.2f}" if abs(val[i, j]) < 1 else "{:+.1f}"
+                ax.text(j, i, fmt.format(val[i, j]), ha="center", va="center", fontsize="x-small",
+                        color="w" if abs(pct[i, j] - 0.5) > 0.38 else "k")
+    ax.set_xticks(range(len(LAND_PANELS)), [l for _, l in LAND_PANELS], fontsize="x-small")
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(len(order)), [("ERA5" if g == "ERA5" else f"{labels[g][:4]} {m:02d}") for g, m in order],
+                  fontsize="x-small")
+    n_bf = sum(1 for g, _ in order if g == "BruteForce")
+    for y in (0.5, 0.5 + n_bf):
+        ax.axhline(y, color="k", lw=1.2)
+    fig.colorbar(im, ax=ax, fraction=0.025, pad=0.01, label="percentile among the other years")
+    ax.set_title(title, fontsize="medium", pad=48)
+    fig.tight_layout()
+    return fig
+
+
+def plot_land_series(cfg, land_an: dict, ref: dict, labels: dict, *, title: str,
+                     variables=("ROOTSM", "RN", "FSDS")):
+    """Target-year regional anomalies, 1 May-31 Jul: ERA5 (thick) and every member (thin), with the 5-95 %
+    range of the other years (model: all members)."""
+    i = cfg.target_year - int(cfg.years[0])
+    days = np.arange(cfg.n_days)
+    fig, axes = plt.subplots(1, len(variables), figsize=(7 * len(variables), 5))
+    for ax, v in zip(axes, variables):
+        for g in GROUP_ORDER[1:]:
+            x = land_an[g][v]
+            pool = np.delete(x, i, 0).reshape(-1, x.shape[-1])
+            if g == GROUP_ORDER[1]:
+                ax.fill_between(days, np.nanquantile(pool, 0.05, 0), np.nanquantile(pool, 0.95, 0), color="0.85",
+                                lw=0, label="model, other years (5-95 %)")
+            for j in range(x.shape[1]):
+                ax.plot(days, x[i, j], color=COLORS[g], lw=0.7, alpha=0.6, label=labels[g] if j == 0 else None)
+        ax.plot(days, land_an["ERA5"][v][i], color="k", lw=2.4, label="ERA5" + (" (ERA5-Land)" if v == "ROOTSM" else ""))
+        for k in (ref["o"], ref["e"]):
+            ax.axvline(k, color="k", ls="--", lw=1)
+        ax.axhline(0, color="0.6", lw=0.8)
+        ticks = [_mmdd_index(cfg, d) for d in ("05-01", "06-01", "07-01", "07-31")]
+        ax.set_xticks(ticks, [calendar_days(cfg)[t].strftime("%d %b") for t in ticks])
+        ax.set_title(f"{LAND_LABELS[v]} anomaly ({LAND_UNITS[v]})", fontsize="medium")
+    axes[0].legend(frameon=False, fontsize="x-small", loc="lower left")
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    return fig
+
+
+def plot_extended_fit(ext: pd.DataFrame, *, title: str):
+    """ERA5's onset-phase T2m: fitted terms and residual under notebook 06's model and with each extra term."""
+    fig, ax = plt.subplots(figsize=(12, 6))
+    x = np.arange(len(ext))
+    parts = (("era5_ridge_term", "ridge", "tab:purple"), ("era5_ef_term", "EF", "tab:brown"),
+             ("era5_extra_term", "extra term", "tab:olive"))
+    pos, neg = np.zeros(len(ext)), np.zeros(len(ext))
+    for col, lab, c in parts:
+        v = np.nan_to_num(ext[col].values)
+        ax.bar(x, v, bottom=np.where(v >= 0, pos, neg), color=c, width=0.6, label=lab)
+        pos, neg = pos + np.clip(v, 0, None), neg + np.clip(v, None, 0)
+    ax.scatter(x, ext.era5_fitted, color="k", marker="_", s=600, lw=3, zorder=4, label="fitted (incl. intercept)")
+    ax.scatter(x, ext.era5_actual, color="r", s=60, zorder=5, label="ERA5 actual")
+    for k, r in enumerate(ext.itertuples()):
+        ax.text(k, r.era5_actual + 0.15, f"res {r.era5_residual:+.1f} K\n({r.era5_residual_sd_units:+.1f} SD)\n"
+                f"CV R2 {r.cv_r2:.2f}", ha="center", va="bottom", fontsize="x-small")
+    ax.set_xticks(x, ["ridge + EF" if e == "none" else "+ " + e.replace("+", "\n+ ") for e in ext.extra],
+                  fontsize="small")
+    ax.axhline(0, color="0.6", lw=0.8)
+    ax.set_ylabel("27 Jun-4 Jul T2m anomaly (K)")
+    ax.set_ylim(min(0, neg.min()) - 0.5, ext.era5_actual.max() + 1.6)
+    ax.legend(frameon=False, fontsize="small", loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=5)
+    ax.set_title(title, fontsize="medium")
+    fig.tight_layout()
+    return fig
+
+
+class MemberFields:
+    """Cached products of notebook 07 (``history_2012_*`` files of the ``HeatwaveHistory`` data directory)."""
+
+    def __init__(self, hist):
+        self.hist, self.cfg = hist, hist.cfg
+        self.stamp = hist.input_stamp + self.cfg.stamp("field_box", "map_box", "target_year") + "|fields1"
+        self.land_stamp = hist.input_stamp + self.cfg.stamp("rootzone_depth_cm") + "|land1"
+
+    def fields(self) -> xr.Dataset:
+        from util.hind_case_io import cached_dataset
+        p = self.cfg.paths
+        return cached_dataset(self.hist.data_dir / f"history_{self.cfg.target_year}_fields.nc",
+                              lambda: read_target_fields(self.cfg, p.observation_root), self.stamp,
+                              force=self.hist.force_inputs)
+
+    def land(self) -> dict:
+        from util.hind_case_io import cached_dataset
+        p = self.cfg.paths
+        out = {"ERA5": cached_dataset(self.hist.data_dir / "history_land_obs.nc",
+                                      lambda: read_land_series(self.cfg, None, p.observation_root, p.land_support_dir),
+                                      self.land_stamp, force=self.hist.force_inputs)}
+        for s in self.cfg.sources:
+            out[s] = cached_dataset(self.hist.data_dir / f"history_land_{s}.nc",
+                                    lambda s=s: read_land_series(self.cfg, s, land_support_dir=p.land_support_dir),
+                                    self.land_stamp, force=self.hist.force_inputs)
+        return out
