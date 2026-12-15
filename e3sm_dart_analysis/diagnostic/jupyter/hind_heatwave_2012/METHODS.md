@@ -402,12 +402,13 @@ inference):
   days and none at the onset (leads 28-43). **All inference in these notebooks is unpaired** (members resampled
   independently per configuration; `init_benefit` pairs start dates, not members).
 
-## 4e. Historical baseline: heat wave onset in the 1980-2018 May-1 S2S hindcasts (notebook 13)
+## 4e. Historical baseline: heat wave onset in the 1980-2018 May-1 coupled S2S hindcasts (notebook 13)
 
 The study sequence is historical onset fidelity -> 2012 event diagnosis -> atmospheric/land initialization
 contrasts -> physical explanation, so no configuration has to "succeed" in 2012 before the study can proceed.
 
-* **Hindcasts**: the E3SMv3 S2S hindcasts (`HeatwaveHistorySettings`; coupled WCYCL20TR, ne30pg2/r05/IcoswISC30E3r5),
+* **Hindcasts**: the E3SMv3 S2S hindcasts (`HeatwaveHistorySettings`; fully coupled WCYCL20TR with interactive ocean
+  and sea ice, ne30pg2/r05/IcoswISC30E3r5; the 2012 F20TR hindcasts instead prescribe SST and sea ice),
   two sources: Reanalysis (BruteForce) and FOSIRL (JRA55_FOSIRL); start 1 May 1980-2018, 10 members (EN00-EN09),
   daily output 1 May-31 July (lead 1-92; 2-year runs, only the first summer used). 390 integrations per source; FOSIRL
   has no daily land output in 9 years (its land variables are NaN there). Root: notebook input `S2S_HINDCAST_ROOT`.
@@ -443,8 +444,8 @@ contrasts -> physical explanation, so no configuration has to "succeed" in 2012 
   otherwise represented in general but not in 2012 (2012 matched - chance below the 10th percentile of the other
   events) -> the 2012 circulation and land preconditioning. The table reports the evidence; the reading is ours.
 * **Transfer of the reference**: the May-1 drift is compared with the AMIP bias (`model_climatology`) that notebooks
-  04-12 remove from the F20TR hindcasts (2001-2014 without 2012). A different system (coupled ocean, initialized
-  1 May) drifts differently, so the May-1 reference is not used for the May 16-31 F20TR starts unless the two agree.
+  04-12 remove from the F20TR hindcasts (2001-2014 without 2012). A different system (fully coupled, interactive
+  ocean and sea ice, initialized 1 May) drifts differently, so the May-1 reference is not used for the May 16-31 F20TR starts unless the two agree.
 * **Not done**: a May-1 reanalysis-atmosphere / DART-land experiment (no May-1 DART land state exists: the May
   cycling starts on 16 May); the May 16-31 factorial stays the controlled design.
 
@@ -469,11 +470,16 @@ contrasts -> physical explanation, so no configuration has to "succeed" in 2012 
   heat wave onset (frequency, duration, warming, rain/EF preconditioning and the ridge all as in ERA5, the onset-phase
   intensity even 15-20 % too strong). It does not place the observed events at 1-3-month leads: matched - chance is
   zero, BSS below zero, members do not warm at the observed onsets.
-* **Role: supporting, not calibrating.** The May-1 hindcasts are a different system (coupled ocean, one start on
+* **Role: supporting, not calibrating.** The May-1 hindcasts are a different system (fully coupled with interactive
+  ocean and sea ice where the F20TR runs prescribe SST and sea ice; one start on
   1 May, BruteForce / FOSIRL initial states, 10 members, a different drift) from the F20TR 2012 hindcasts of 01-12
   and 14. They show that the model *family* can produce realistic onsets and that observed onsets are rarely placed
   at these leads, which makes weak timing in 2012 unsurprising; they do not set thresholds, references or expected
   skill for the 2012 experiments, and they do not show why the 2012 hindcasts miss the onset (sections 4b and 5).
+  The boundary conditions also differ in information: the F20TR runs are given the observed SST and sea ice of the
+  forecast period (information about the target dates), while the coupled runs must predict them and can drift
+  (the +2.3 to +2.8 K warm drift by 27 June, below). Coupled skill is therefore not an upper or lower bound for the
+  F20TR runs, and ocean-atmosphere feedbacks present in 13 are absent from 01-12 and 14.
 * **2012 is not an exceptional forecast failure**: its forecast sits at the median of the other observed events
   (matched - chance percentile 0.50 Reanalysis, 0.46 FOSIRL). What is exceptional is **the observed event**: with the
   1980-2018 threshold it also starts on 27 June (to 7 July, 11 days); among the 31 ERA5 events of 1980-2018 it is
