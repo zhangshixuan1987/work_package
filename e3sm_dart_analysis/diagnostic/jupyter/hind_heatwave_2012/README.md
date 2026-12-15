@@ -26,7 +26,10 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     and OLR (NOAA CDR); matched-land and matched-atmosphere contrasts; outcome classes.
 11. `11_compute_and_plot_land_pathway.ipynb` - the land pathway from May to the onset: rain and shortwave -> soil
     water -> evaporative fraction and sensible heat -> onset warming; contrasts along the chain, member-level links,
-    verification against references.
+    verification against references; land contrasts by window (DART vs climatological / DATM land), land-flux
+    relationship slopes per configuration, member correspondence, onset-aligned composites.
+12. `12_compute_and_plot_onset_fidelity.ipynb` - the first analysis: what each configuration captures of the onset
+    (timing against chance, warming and intensity, ridge, antecedent rain and fluxes); sets the framing.
 
 The land-surface side (initial state, early adjustment, energy and water budget, coupling on the `CENTRAL_US` box) comes
 from `../hind_lead_eval` 01, 02, 04 and 05.

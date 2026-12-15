@@ -110,8 +110,8 @@ class InitBenefitSettings(_Settings):
 class HeatwaveSettings(_Settings):
     """jupyter/hind_heatwave_2012 (01-09): the 2012 central U.S. heat wave onset (May 2012 starts)."""
     paths: RunPaths
-    configs: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_ATM", "DA_LND_CLIMFILL", "DA_COUPLED", "CLIMO_ATM",
-                      "CLIMO_LND")              # CONFIG_GROUPS["heatwave_2012"]: METHODS.md of hind_heatwave_2012
+    configs: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "CLIMO_LND",
+                      "CLIMO_ATM")              # CONFIG_GROUPS["heatwave_2012"]: METHODS.md of hind_heatwave_2012
     primary: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED")                               # Q1 and Q2
     ic_defect: tuple = ()                       # configs started without radiative tracers: QC only (none now)
     season: str = "JJA"
@@ -139,9 +139,10 @@ class HeatwaveSettings(_Settings):
     # a minus b, single-factor effects against the Y00 of each design (METHODS.md section 2): the strategy design
     # (Y00 ERA5/DATM) total, A and L; the information design (Y00 CLIM/CLIM) total, A (CLIMO_LND) and L (CLIMO_ATM);
     # and ERA5/DATM against climate states (what the CAPT-like reference already gains)
-    contrasts: tuple = (("DA_COUPLED", "ERA5CLIMFILL"), ("DA_ATM", "ERA5CLIMFILL"), ("DA_LND_CLIMFILL", "ERA5CLIMFILL"),
-                        ("DA_COUPLED", "CLIM_BASE"), ("CLIMO_LND", "CLIM_BASE"), ("CLIMO_ATM", "CLIM_BASE"),
-                        ("ERA5CLIMFILL", "CLIM_BASE"))
+    # (pairs whose configurations are not analysed are skipped: the strategy ones need "heatwave_2012_strategy")
+    contrasts: tuple = (("DA_COUPLED", "ERA5CLIMFILL"), ("DA_COUPLED", "CLIM_BASE"), ("ERA5CLIMFILL", "CLIM_BASE"),
+                        ("CLIMO_LND", "CLIM_BASE"), ("CLIMO_ATM", "CLIM_BASE"), ("DA_COUPLED", "CLIMO_LND"),
+                        ("DA_COUPLED", "CLIMO_ATM"), ("DA_ATM", "ERA5CLIMFILL"), ("DA_LND_CLIMFILL", "ERA5CLIMFILL"))
     n_boot: int = 2000
     # heatwave 10 (early verification): lead windows (lead 1 = start date) then the calendar phases of the event
     # (pre-onset and onset phase, from the observed onset and peak); variables and their references; contrasts at
@@ -150,9 +151,20 @@ class HeatwaveSettings(_Settings):
                                                           "days 11-20": (11, 20)})
     verify_variables: tuple = ("TREFHT", "TMQ", "T850", "Q850", "U850", "V850", "Z500", "U200",
                                "PRECT", "PRECT_IMERG", "FLUT")
-    verify_contrasts: tuple = (("DA_ATM", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_LND_CLIMFILL"),
-                               ("DA_LND_CLIMFILL", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_ATM"),
-                               ("DA_COUPLED", "ERA5CLIMFILL"), ("CLIMO_LND", "CLIM_BASE"), ("CLIMO_ATM", "CLIM_BASE"))
+    verify_contrasts: tuple = (("DA_COUPLED", "ERA5CLIMFILL"), ("ERA5CLIMFILL", "CLIM_BASE"),
+                               ("CLIMO_LND", "CLIM_BASE"), ("DA_COUPLED", "CLIMO_ATM"),
+                               ("CLIMO_ATM", "CLIM_BASE"), ("DA_COUPLED", "CLIMO_LND"),
+                               ("DA_ATM", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_LND_CLIMFILL"),
+                               ("DA_LND_CLIMFILL", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_ATM"))
+    # heatwave 12 (onset fidelity): the upper-level ridge as the Z500 mean over this box (all points, 00Z states)
+    ridge_box: dict = field(default_factory=lambda: dict(lat=(35.0, 50.0), lon=(250.0, 280.0)))   # 35-50N, 110-80W
+    # heatwave 11: land contrasts (DART land minus another land state at the same atmosphere), by window; the
+    # interaction compares the first two (and the last two) pairs: does the land effect depend on the atmosphere
+    land_contrasts: dict = field(default_factory=lambda: {
+        "DART - CLIM land | CLIM atm": ("CLIMO_ATM", "CLIM_BASE"),
+        "DART - CLIM land | DART atm": ("DA_COUPLED", "CLIMO_LND"),
+        "DART - DATM land | ERA5 atm": ("DA_LND_CLIMFILL", "ERA5CLIMFILL"),
+        "DART - DATM land | DART atm": ("DA_COUPLED", "DA_ATM")})
     verify_boot: int = 500                      # member resamples of the ensemble-mean RMSE
     # heatwave 11 (land pathway): regional means over the region's land points; the antecedent period runs from
     # the start to the day before the pre-onset week

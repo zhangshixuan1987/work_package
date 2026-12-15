@@ -589,3 +589,482 @@ def plot_links(members: pd.DataFrame, links: pd.DataFrame, configs, styles: dict
                markerscale=3, **LEGEND_BOX)
     fig.suptitle(title)
     return fig
+
+
+# ---------------------------------------------------------------------------
+# 11: land contrasts by window, and member correspondence across configurations
+# ---------------------------------------------------------------------------
+LAND_VARIABLES = {"SM_1M": "root-zone soil water, top 1 m (kg m-2)", "SOILM_5CM": "soil moisture, top 5 cm (m3 m-3)",
+                  "LHFLX": "latent heat flux (W m-2)", "SHFLX": "sensible heat flux (W m-2)",
+                  "EF_ATM": "evaporative fraction (EAM)"}
+LAND_REFERENCES = {"SOILM_5CM": "obs_SOILM_5CM", "LHFLX": "obs_LHFLX", "SHFLX": "obs_SHFLX", "EF_ATM": "obs_EF_ATM"}
+LAND_WINDOWS = {"day 1": (1, 1), "days 2-5": (2, 5), "days 6-10": (6, 10), "days 11-20": (11, 20)}
+
+
+def _window_values(da: xr.DataArray, init, window, calendar_windows: dict) -> xr.DataArray:
+    if window in LAND_WINDOWS:
+        lo, hi = LAND_WINDOWS[window]
+        t0 = np.datetime64(pd.Timestamp(init), "ns")
+        return da.sel(time=slice(t0 + np.timedelta64(lo - 1, "D"), t0 + np.timedelta64(hi - 1, "D"))).mean("time")
+    return da.sel(time=slice(*calendar_windows[window])).mean("time")
+
+
+def land_windows(lp: "LandPathway", n_boot: int = 2000) -> pd.DataFrame:
+    """Each land contrast (``land_contrasts``: DART land minus another land state at one atmosphere) for every land
+    variable and window (lead windows, then the pre-onset week and the onset phase): ensemble-mean difference pooled
+    over the starts, 5-95 % member-resampling interval (members unpaired), member s.d.; rows ``interaction`` give the
+    difference of the two land contrasts of a design (atmosphere dependence) with its interval."""
+    s, cfg = lp.series, lp.cfg
+    cal = {"pre-onset": lp.pre, "onset phase": lp.onset_phase}
+    wins = list(LAND_WINDOWS) + list(cal)
+    rows, boots = [], {}
+    for name, (a, b) in cfg.land_contrasts.items():
+        if a not in lp.configs or b not in lp.configs:
+            continue
+        for v in [v for v in LAND_VARIABLES if v in s]:
+            for w in wins:
+                d, bt, sd = [], [], []
+                for init in s.init.values:
+                    xa = _window_values(s[v].sel(config=a, init=init), init, w, cal).dropna("member_index").values
+                    xb = _window_values(s[v].sel(config=b, init=init), init, w, cal).dropna("member_index").values
+                    rng = np.random.default_rng(_seed(name, v, w, init))
+                    d.append(xa.mean() - xb.mean())
+                    bt.append(rng.choice(xa, (n_boot, xa.size)).mean(1) - rng.choice(xb, (n_boot, xb.size)).mean(1))
+                    sd.append(np.sqrt(0.5 * (xa.var(ddof=1) + xb.var(ddof=1))))
+                bt = np.mean(bt, axis=0)
+                boots[name, v, w] = bt
+                rows.append(dict(contrast=name, a=a, b=b, variable=v, window=w, diff=float(np.mean(d)),
+                                 lo=float(np.quantile(bt, 0.05)), hi=float(np.quantile(bt, 0.95)),
+                                 member_sd=float(np.mean(sd))))
+    names = list(cfg.land_contrasts)
+    for n1, n2 in ((names[0], names[1]), (names[2], names[3])) if len(names) >= 4 else ():
+        for v in LAND_VARIABLES:
+            for w in wins:
+                if (n1, v, w) in boots and (n2, v, w) in boots:
+                    bt = boots[n2, v, w] - boots[n1, v, w]
+                    r1 = next(r for r in rows if r["contrast"] == n1 and r["variable"] == v and r["window"] == w)
+                    r2 = next(r for r in rows if r["contrast"] == n2 and r["variable"] == v and r["window"] == w)
+                    rows.append(dict(contrast=f"interaction: ({n2}) - ({n1})", a="", b="", variable=v, window=w,
+                                     diff=r2["diff"] - r1["diff"], lo=float(np.quantile(bt, 0.05)),
+                                     hi=float(np.quantile(bt, 0.95)), member_sd=r1["member_sd"]))
+    return pd.DataFrame(rows)
+
+
+def land_errors(lp: "LandPathway") -> pd.DataFrame:
+    """Ensemble-mean error of each configuration against the land references, by window, pooled over the starts."""
+    s = lp.series
+    cal = {"pre-onset": lp.pre, "onset phase": lp.onset_phase}
+    rows = []
+    for v, o in LAND_REFERENCES.items():
+        if v not in s or o not in s:
+            continue
+        for w in list(LAND_WINDOWS) + list(cal):
+            for c in lp.configs:
+                e = [float(_window_values(s[v].sel(config=c, init=i).mean("member_index"), i, w, cal)
+                           - _window_values(s[o], i, w, cal)) for i in s.init.values]
+                rows.append(dict(variable=v, window=w, config=c, error=float(np.mean(e))))
+    return pd.DataFrame(rows)
+
+
+def member_correspondence(lp: "LandPathway", ic_metadata_root, reference: str = "DA_COUPLED",
+                          variables=("SM_1M", "SHFLX")) -> pd.DataFrame:
+    """Correlation, across members, of each configuration's member departures (from its ensemble mean) with those of
+    the corresponding ``reference`` members, by window, averaged over the starts.
+
+    Correspondence is taken from the initial-state metadata, not the member labels: the DART-based configurations
+    (DA_*, CLIMO_*) share the DART member labels (``EN<k>`` = DART member k); ERA5CLIMFILL member ``EN<j>`` carries
+    the perturbation of DART member ``output_to_dart_member[EN<j>]``
+    (``<ic_metadata_root>/ic_atm_era5climfill_dartpert20/<date>/dart_perturbation_metadata.json``; EN01 is the
+    unperturbed control); CLIM_BASE members (free-running FREE_CLIM states) correspond to none and are paired by
+    label as a null reference. A high correlation means the members are genuinely paired at that lead."""
+    import json
+    from pathlib import Path
+    s, case = lp.series, lp.case
+    cal = {"pre-onset": lp.pre, "onset phase": lp.onset_phase}
+    wins = list(LAND_WINDOWS) + list(cal)
+    ref_members = list(case.members[reference])
+    rows = []
+    for c in lp.configs:
+        if c == reference:
+            continue
+        for v in variables:
+            if v not in s:
+                continue
+            per = {w: [] for w in wins}
+            n_pairs = 0
+            for init in s.init.values:
+                mem = list(case.members[c])
+                if c == "ERA5CLIMFILL":
+                    date = pd.Timestamp(init).strftime("%Y-%m-%d-00000")
+                    f = Path(ic_metadata_root) / "ic_atm_era5climfill_dartpert20" / date / "dart_perturbation_metadata.json"
+                    inv = {d: o for o, d in json.loads(f.read_text())["output_to_dart_member"].items()}
+                    pairs = [(i, mem.index(inv[m])) for i, m in enumerate(ref_members) if inv.get(m) in mem]
+                    basis = "metadata (perturbation member)"
+                elif c == "CLIM_BASE":
+                    pairs = list(zip(range(len(ref_members)), range(len(mem))))
+                    basis = "none (label order, null)"
+                else:
+                    pairs = [(i, mem.index(m)) for i, m in enumerate(ref_members) if m in mem]
+                    basis = "DART member label"
+                n_pairs = len(pairs)
+                for w in wins:
+                    xa = _window_values(s[v].sel(config=reference, init=init), init, w, cal).values
+                    xb = _window_values(s[v].sel(config=c, init=init), init, w, cal).values
+                    xa = np.array([xa[i] for i, _ in pairs])
+                    xb = np.array([xb[j] for _, j in pairs])
+                    per[w].append(np.corrcoef(xa - xa.mean(), xb - xb.mean())[0, 1])
+            rows.append(dict(config=c, reference=reference, variable=v, basis=basis, n_pairs=n_pairs,
+                             **{w: float(np.nanmean(x)) for w, x in per.items()}))
+    return pd.DataFrame(rows)
+
+
+def plot_land_windows(table: pd.DataFrame, *, title: str):
+    """One panel per land variable: each land contrast (ensemble-mean difference, 5-95 % interval) by window."""
+    t = table[~table.contrast.str.startswith("interaction")]
+    variables = [v for v in LAND_VARIABLES if v in set(t.variable)]
+    names = list(dict.fromkeys(t.contrast))
+    wins = list(dict.fromkeys(t.window))
+    fig, axes = plt.subplots(1, len(variables), figsize=fig_size(4.3 * len(variables), 4.6), squeeze=False)
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    for ax, v in zip(axes[0], variables):
+        for k, n in enumerate(names):
+            g = t[(t.contrast == n) & (t.variable == v)].set_index("window").reindex(wins)
+            x = np.arange(len(wins)) + (k - (len(names) - 1) / 2) * 0.12
+            ls = "-" if "CLIM land" in n else "--"
+            ax.errorbar(x, g["diff"], yerr=[g["diff"] - g.lo, g.hi - g["diff"]], fmt="o", ls=ls, ms=4, capsize=2,
+                        color=colors[k % len(colors)], label=n)
+        ax.axhline(0, color="k", lw=0.8)
+        ax.set_xticks(range(len(wins)), [w.replace("days ", "d") for w in wins], rotation=35, ha="right")
+        ax.set_title(LAND_VARIABLES[v], loc="left")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=min(len(names), 4),
+               **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+def plot_member_correspondence(table: pd.DataFrame, styles: dict, *, title: str, r_crit: float | None = None):
+    """Correlation of corresponding members' departures with the reference configuration's, by window."""
+    variables = list(dict.fromkeys(table.variable))
+    wins = [c for c in table.columns if c in list(LAND_WINDOWS) + ["pre-onset", "onset phase"]]
+    fig, axes = plt.subplots(1, len(variables), figsize=fig_size(5.0 * len(variables), 4.4), squeeze=False, sharey=True)
+    for ax, v in zip(axes[0], variables):
+        for r in table[table.variable == v].itertuples():
+            ax.plot(range(len(wins)), table.loc[r.Index, wins].values.astype(float), "-o", ms=4,
+                    color=styles.get(r.config, {}).get("color"), label=f"{config_label(r.config)} ({r.basis})")
+        if r_crit:
+            ax.axhspan(-r_crit, r_crit, color="0.92", zorder=0)
+        ax.axhline(0, color="k", lw=0.8)
+        ax.set_xticks(range(len(wins)), [w.replace("days ", "d") for w in wins], rotation=35, ha="right")
+        ax.set_title(f"{v}: r with {config_label(table.reference.iloc[0])} members", loc="left")
+        ax.set_ylim(-0.5, 1.05)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=2, **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 11: do the land-flux-atmosphere relationships change? (slopes per configuration and their differences)
+# ---------------------------------------------------------------------------
+RELATIONSHIPS = [("SM_1M_pre", "EF_pre"), ("EF_pre", "SHFLX_pre"), ("EF_pre", "pre_onset_anomaly"),
+                 ("SM_1M_pre", "onset_phase_anomaly"), ("PRECT_ante", "SM_1M_pre")]
+
+
+def relationship_slopes(lp: "LandPathway", comparisons, n_boot: int = 2000) -> pd.DataFrame:
+    """Per configuration, the slope dy/dx (and r) of member departures from their start's ensemble mean, with a
+    5-95 % interval from resampling the members within each start; then for each comparison (a, b) the slope
+    difference a - b and its interval. A slope difference whose interval excludes zero is evidence that the
+    relationship (not only the state) changed."""
+    m = lp.members()
+    boots, rows = {}, []
+    for c in lp.configs:
+        g = m[m.config == c]
+        for x, y in RELATIONSHIPS:
+            if x not in g or y not in g:
+                continue
+            d = g[["init", x, y]].dropna()
+            dx = (d[x] - d.groupby("init")[x].transform("mean")).values
+            dy = (d[y] - d.groupby("init")[y].transform("mean")).values
+            inits = d.init.values
+            rng = np.random.default_rng(_seed(c, x, y))
+            idx = {i: np.where(inits == i)[0] for i in np.unique(inits)}
+            bs = []
+            for _ in range(n_boot):
+                k = np.concatenate([rng.choice(v, v.size) for v in idx.values()])
+                vx = dx[k] - dx[k].mean()
+                bs.append(float(vx @ (dy[k] - dy[k].mean()) / (vx @ vx)))
+            bs = np.array(bs)
+            boots[c, x, y] = bs
+            rows.append(dict(kind="slope", config=c, x=x, y=y, slope=float(np.polyfit(dx, dy, 1)[0]),
+                             r=float(np.corrcoef(dx, dy)[0, 1]), lo=float(np.quantile(bs, 0.05)),
+                             hi=float(np.quantile(bs, 0.95)), n=len(d)))
+    for a, b in comparisons:
+        for x, y in RELATIONSHIPS:
+            if (a, x, y) in boots and (b, x, y) in boots:
+                sa = next(r["slope"] for r in rows if r["config"] == a and r["x"] == x and r["y"] == y)
+                sb = next(r["slope"] for r in rows if r["config"] == b and r["x"] == x and r["y"] == y)
+                bt = boots[a, x, y] - boots[b, x, y]
+                rows.append(dict(kind="difference", config=f"{a} - {b}", x=x, y=y, slope=sa - sb, r=np.nan,
+                                 lo=float(np.quantile(bt, 0.05)), hi=float(np.quantile(bt, 0.95)), n=np.nan))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# 11: composites aligned on each member's own onset vs on the observed onset
+# ---------------------------------------------------------------------------
+COMPOSITE_VARIABLES = ("anom", "SM_1M", "EF_ATM", "SHFLX", "LHFLX")
+
+
+def onset_composites(lp: "LandPathway", lags=range(-14, 11), window: int = 7) -> tuple:
+    """Composites of every member's T2m anomaly (``none``), root-zone soil water, evaporative fraction and turbulent
+    fluxes around (i) its own onset (the first day of its event matched to the observed one, 04) and (ii) the
+    observed onset, and the observed composite. Returns (dataset with dims config, alignment, lag; table per
+    configuration: members with an own onset, warming across the own onset and across the observed onset for the
+    same members, and the observed warming). Warming = mean over days 0..window-1 minus days -window..-1. Aligned on
+    the observed onset, a timing error smears the warming; aligned on the member's own onset, it does not: a weak
+    warming in both points to weak event development rather than timing."""
+    case, s = lp.case, lp.series
+    om = case.onset_metrics()
+    om = om[(om.bias == "none")].copy()
+    om["init"] = om.init.str[:10]
+    lags = np.asarray(list(lags))
+    obs_on = np.datetime64(pd.Timestamp(case.obs.window[0]), "ns")
+    out, rows = {}, []
+    for c in lp.configs:
+        per = {(al, v): [] for al in ("own onset", "observed onset") for v in COMPOSITE_VARIABLES}
+        warm_own, warm_obs = [], []
+        for init in s.init.values:
+            i10 = str(pd.Timestamp(init).date())
+            key = next(k for k in case.series.anom if k[0] == "none" and k[1] == c
+                       and str(pd.Timestamp(k[2]).date()) == i10)
+            anom = case.series.anom[key]
+            mem = list(case.members[c])
+            g = om[(om.config == c) & (om.init == i10)].set_index("member")
+            for k, name in enumerate(mem):
+                on = g.matched_onset.get(name) if name in g.index else None
+                fields = {"anom": anom.isel(member=k).reindex(time=s.time.values)}
+                for v in COMPOSITE_VARIABLES[1:]:
+                    if v in s:
+                        fields[v] = s[v].sel(config=c, init=init).isel(member_index=k)
+                for al, t0 in (("observed onset", obs_on),
+                               ("own onset", np.datetime64(pd.Timestamp(on), "ns") if isinstance(on, str) else None)):
+                    if t0 is None:
+                        continue
+                    times = t0 + lags.astype("timedelta64[D]")
+                    for v, f in fields.items():
+                        per[al, v].append(f.reindex(time=times).values)
+                if isinstance(on, str):
+                    a = fields["anom"]
+                    t0 = np.datetime64(pd.Timestamp(on), "ns")
+                    w = np.timedelta64(window, "D")
+                    warm_own.append(float(a.sel(time=slice(t0, t0 + w - np.timedelta64(1, "D"))).mean()
+                                          - a.sel(time=slice(t0 - w, t0 - np.timedelta64(1, "D"))).mean()))
+                    warm_obs.append(float(a.sel(time=slice(obs_on, obs_on + w - np.timedelta64(1, "D"))).mean()
+                                          - a.sel(time=slice(obs_on - w, obs_on - np.timedelta64(1, "D"))).mean()))
+        for (al, v), lst in per.items():
+            if lst:
+                arr = np.array(lst)
+                out[c, al, v] = (np.nanmean(arr, 0), np.nanquantile(arr, 0.1, 0), np.nanquantile(arr, 0.9, 0), len(lst))
+        rows.append(dict(config=c, members_with_own_onset=len(warm_own),
+                         warming_own_onset=float(np.mean(warm_own)) if warm_own else np.nan,
+                         warming_observed_onset_same_members=float(np.mean(warm_obs)) if warm_obs else np.nan))
+    o = case.obs
+    w = np.timedelta64(window, "D")
+    obs_warm = float(o.a.sel(time=slice(obs_on, obs_on + w - np.timedelta64(1, "D"))).mean()
+                     - o.a.sel(time=slice(obs_on - w, obs_on - np.timedelta64(1, "D"))).mean())
+    table = pd.DataFrame(rows).assign(observed_warming=obs_warm)
+    configs = lp.configs
+    ds = xr.Dataset()
+    for v in COMPOSITE_VARIABLES:
+        for stat, k in (("mean", 0), ("p10", 1), ("p90", 2)):
+            arr = np.full((len(configs), 2, len(lags)), np.nan)
+            for i, c in enumerate(configs):
+                for j, al in enumerate(("observed onset", "own onset")):
+                    if (c, al, v) in out:
+                        arr[i, j] = out[c, al, v][k]
+            ds[f"{v}_{stat}"] = (("config", "alignment", "lag"), arr)
+    ds = ds.assign_coords(config=configs, alignment=["observed onset", "own onset"], lag=lags)
+    times = obs_on + lags.astype("timedelta64[D]")
+    ds["obs_anom"] = ("lag", o.a.reindex(time=times).values)
+    for v in ("EF_ATM", "SHFLX", "LHFLX"):
+        if f"obs_{v}" in s:
+            ds[f"obs_{v}"] = ("lag", s[f"obs_{v}"].reindex(time=times).values)
+    return ds, table
+
+
+def plot_onset_composites(ds: xr.Dataset, styles: dict, *, title: str):
+    """Rows: alignment (observed onset, member's own onset); columns: T2m anomaly, root-zone soil water, evaporative
+    fraction, sensible heat; ensemble composites per configuration, ERA5 in black (aligned on the observed onset)."""
+    cols = [("anom", "T2m anomaly (K)"), ("SM_1M", "soil water, top 1 m (kg m-2)"), ("EF_ATM", "evaporative fraction"),
+            ("SHFLX", "sensible heat (W m-2)")]
+    fig, axes = plt.subplots(2, len(cols), figsize=fig_size(4.4 * len(cols), 7.6), sharex=True, squeeze=False)
+    for i, al in enumerate(ds.alignment.values):
+        for j, (v, lab) in enumerate(cols):
+            ax = axes[i, j]
+            for c in ds.config.values:
+                y = ds[f"{v}_mean"].sel(config=c, alignment=al)
+                ax.plot(ds.lag, y, color=styles.get(c, {}).get("color"), lw=1.6, label=config_label(c))
+            ref = {"anom": "obs_anom"}.get(v, f"obs_{v}")
+            if ref in ds:
+                ax.plot(ds.lag, ds[ref], color="k", lw=2.2, label="ERA5 (observed onset)")
+            ax.axvline(0, color="0.4", ls="--", lw=1)
+            if i == 0:
+                ax.set_title(lab, loc="left")
+            if j == 0:
+                ax.set_ylabel(f"aligned on the\n{al}")
+    for ax in axes[-1]:
+        ax.set_xlabel("days from onset")
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=6, **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# 12: onset fidelity (occurrence and timing, warming and intensity, physical evolution)
+# ---------------------------------------------------------------------------
+def ridge_series(case) -> xr.Dataset:
+    """Box-mean Z500 (``ridge_box``, cos-lat weights, 00Z) of every member on the calendar days of the observed
+    period (dims config, init, member_index, time), ERA5 2012 and the ERA5 calendar-day climatology of the
+    climatology years (``clim_years`` without ``exclude_years``; 31-day running mean)."""
+    from util.fcst_init_data import _reference_series
+    cfg, p = case.cfg, case.cfg.paths
+    box = cfg.ridge_box
+    days = pd.date_range(*cfg.obs_period, freq="D").values
+
+    def bmean(da):
+        da = da.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+        w = np.cos(np.deg2rad(da.lat))
+        return da.weighted(w).mean(("lat", "lon"))
+    per_c = []
+    for c in case.scored:
+        f = case.field(c, "Z500")
+        per_i = []
+        for init in case.inits:
+            x = f.sel(init=np.datetime64(init, "ns"))
+            x = x.assign_coords(lead=calendar(init, x.lead.values).astype("datetime64[ns]")).rename(lead="time")
+            per_i.append(bmean(x).reindex(time=days).drop_vars("member").rename(member="member_index"))
+        per_c.append(xr.concat(per_i, pd.Index(np.array(case.inits, dtype="datetime64[ns]"), name="init")))
+    ds = xr.Dataset({"Z500": xr.concat(per_c, pd.Index(case.scored, name="config"))})
+    obs = observed_box("Z500", *cfg.obs_period, cfg.map_box, observation_root=p.observation_root)
+    ds["obs_Z500"] = bmean(obs).reindex(time=days)
+    clim = []
+    for y in case.years:
+        r = _reference_series("Z500", f"{y}-{days[0].astype('datetime64[D]').astype(str)[5:]}",
+                              f"{y}-{days[-1].astype('datetime64[D]').astype(str)[5:]}", p.observation_root)
+        from util.fcst_init_data import _convert
+        r = bmean(_convert(r, "Z500")).load()
+        r = r.assign_coords(time=pd.to_datetime(r.time.values).strftime("%m-%d"))
+        clim.append(r.groupby("time").mean())
+    c = xr.concat(clim, "year").mean("year")
+    md = pd.to_datetime(days).strftime("%m-%d")
+    c = c.reindex(time=md).rolling(time=31, center=True, min_periods=10).mean()
+    ds["clim_Z500"] = ("time", c.values)
+    # model climatology (free-running AMIP, monthly, interpolated to the days): removes the model's mean bias
+    from util.fcst_init_data import model_climatology
+    mc = model_climatology("Z500", [np.datetime64(days[0], "D")], case.years, max_lead=len(days),
+                           amip_root=p.amip_root, cases=cfg.amip_cases, land_support_dir=p.land_support_dir)
+    ds["amip_clim_Z500"] = ("time", bmean(mc.isel(init=0, drop=True).drop_vars("time", errors="ignore")
+                                          .rename(lead="time")).values)
+    ds.attrs.update(ridge_box=str(box), clim_years=f"{min(case.years)}-{max(case.years)}",
+                    anomalies="model: against the AMIP climatology (mean bias removed); ERA5: against its own")
+    return ds
+
+
+def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.DataFrame:
+    """One row per configuration, member-level (``none`` reference): occurrence and timing, warming and intensity,
+    physical evolution, each with the ERA5 value where one exists (see ``METHODS.md`` section 4c)."""
+    o, cfg = case.obs, case.cfg
+    om = case.onset_metrics()
+    om = om[om.bias == "none"]
+    oo = case.obs_onset
+    on = pd.Timestamp(o.window[0])
+    pre = (on - pd.Timedelta(days=cfg.pre_onset_days), on - pd.Timedelta(days=1))
+    phase = (on, pd.Timestamp(o.peak))
+    ex = case.exceedance()["p_none"]
+    m = lp.members()
+    rows = []
+    for c in lp.configs:
+        g = om[om.config == c]
+        rng = np.random.default_rng(_seed("fid", c))
+        d = (g.matched - g.chance_match).values
+        bt = np.array([rng.choice(d, d.size).mean() for _ in range(n_boot)])
+        p = ex.sel(config=c)
+        p_onset = float(p.sel(time=slice(*phase)).mean())
+        p_june = float(p.sel(time=slice("2012-06-01", "2012-06-19")).mean())
+        r = ridge.Z500.sel(config=c) - ridge.amip_clim_Z500
+        r_obs = ridge.obs_Z500 - ridge.clim_Z500
+        mm = m[m.config == c]
+        e = lp.errors()
+        e = e[e.config == c].groupby("stage").error.mean()
+        obs_chain = lp.observed_chain()
+        rows.append(dict(
+            config=c,
+            matched_minus_chance=float(d.mean()), mmc_lo=float(np.quantile(bt, 0.05)), mmc_hi=float(np.quantile(bt, 0.95)),
+            p_exceed_onset_phase=p_onset, p_exceed_early_june=p_june,
+            false_early_per_member=float(g.n_false_early_events.mean()),
+            warming_median=float(g.onset_warming.median()), warming_obs=float(oo["onset_warming"]),
+            frac_warming_half_obs=float((g.onset_warming >= 0.5 * oo["onset_warming"]).mean()),
+            phase_anom_median=float(g.onset_phase_anomaly.median()), phase_anom_obs=float(oo["onset_phase_anomaly"]),
+            frac_phase_anom_75pct_obs=float((g.onset_phase_anomaly >= 0.75 * oo["onset_phase_anomaly"]).mean()),
+            ridge_pre=float(r.sel(time=slice(*pre)).mean()), ridge_pre_obs=float(r_obs.sel(time=slice(*pre)).mean()),
+            ridge_phase=float(r.sel(time=slice(*phase)).mean()),
+            ridge_phase_obs=float(r_obs.sel(time=slice(*phase)).mean()),
+            frac_ridge_phase_half_obs=float((r.sel(time=slice(*phase)).mean("time")
+                                             >= 0.5 * float(r_obs.sel(time=slice(*phase)).mean())).mean()),
+            rain_ante_ratio=float((mm.PRECT_ante.mean()) / np.mean([v for (k, _), v in obs_chain.items()
+                                                                    if k == "PRECT_ante"])),
+            ef_pre_error=float(e.get("EF_ATM_pre", np.nan)), shflx_pre_error=float(e.get("SHFLX_pre", np.nan)),
+            soilm5_pre_error=float(e.get("SOILM_5CM_pre", np.nan))))
+    t = pd.DataFrame(rows)
+    t["timing"] = np.where(t.mmc_lo > 0, "beyond chance", "at chance")
+    t["warming"] = np.where((t.warming_median >= 0.5 * t.warming_obs) & (t.phase_anom_median >= 0.75 * t.phase_anom_obs),
+                            "reproduced", np.where(t.warming_median >= 0.5 * t.warming_obs, "partial", "too weak"))
+    t["ridge"] = np.where(t.ridge_phase >= 0.5 * t.ridge_phase_obs, "present", "weak or missing")
+    t["land"] = np.where((t.rain_ante_ratio > 1.2) | (t.ef_pre_error > 0.03), "too wet / evaporation too strong",
+                         "reasonable")
+    return t
+
+
+def plot_fidelity(ridge: xr.Dataset, members: pd.DataFrame, obs_onset: dict, configs, styles: dict, *,
+                  window, title: str):
+    """(a) ridge index (box-mean Z500 anomaly) by start: ensemble mean and 10-90 % per configuration, ERA5 black;
+    (b) member distributions of the warming across the onset and of the onset-phase anomaly, ERA5 lines."""
+    inits = ridge.init.values
+    fig = plt.figure(figsize=fig_size(18, 9.0))
+    gs = fig.add_gridspec(2, len(inits))
+    anom = ridge.Z500 - ridge.amip_clim_Z500       # model against the AMIP climatology (mean bias removed)
+    obs = ridge.obs_Z500 - ridge.clim_Z500
+    on = pd.Timestamp(window[0])
+    for j, init in enumerate(inits):
+        ax = fig.add_subplot(gs[0, j])
+        for c in configs:
+            a = anom.sel(config=c, init=init)
+            col = styles.get(c, {}).get("color")
+            ax.plot(a.time, a.mean("member_index"), color=col, lw=1.5, label=config_label(c))
+            ax.fill_between(a.time, a.quantile(0.1, "member_index"), a.quantile(0.9, "member_index"), color=col,
+                            alpha=0.12, lw=0)
+        ax.plot(obs.time, obs, color="k", lw=2.2, label="ERA5")
+        ax.axhline(0, color="0.5", lw=0.8)
+        ax.axvline(on, color="0.4", ls="--", lw=1)
+        ax.set_xlim(pd.Timestamp(init), pd.Timestamp("2012-07-10"))
+        import matplotlib.dates as mdates
+        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
+        ax.set_title(f"(a) ridge Z500 anomaly (m; model vs AMIP clim.), start {pd.Timestamp(init):%d %b}", loc="left")
+    for k, (col_name, lab) in enumerate((("onset_warming", "(b) warming across the onset (K)"),
+                                         ("onset_phase_anomaly", "(c) onset-phase T2m anomaly (K)"))):
+        ax = fig.add_subplot(gs[1, 2 * k:2 * k + 2])
+        for i, c in enumerate(configs):
+            g = members[members.config == c]
+            for x, init in enumerate(sorted(g.init.unique())):
+                v = g[g.init == init][col_name].dropna()
+                xx = x + (i - (len(configs) - 1) / 2) * 0.14
+                ax.plot(np.full(len(v), xx), v, ".", color=styles.get(c, {}).get("color"), alpha=0.5, ms=5)
+                ax.plot(xx, v.median(), "o", color=styles.get(c, {}).get("color"), mec="k", ms=7)
+        ax.axhline(obs_onset[col_name], color="k", lw=2, label="ERA5")
+        ax.axhline(0, color="0.6", lw=0.8)
+        ax.set_xticks(range(len(inits)), [f"{pd.Timestamp(i):%d %b}" for i in inits])
+        ax.set_title(lab + "; dots: members, circles: median", loc="left")
+    h, l = fig.axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="outside lower center", ncol=len(l), **LEGEND_BOX)
+    fig.suptitle(title)
+    return fig

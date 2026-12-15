@@ -1,30 +1,55 @@
 # `hind_heatwave_2012`: data, methods and plan
 
-**Subseasonal predictability of the 2012 central U.S. heat wave onset: sensitivity to atmospheric and land
-initialization.** A focused application of the land-atmosphere initialization framework of
+**Sensitivity of land-atmosphere interactions and heat wave onset to atmospheric and land initialization in
+E3SM: the 2012 central U.S. heat wave.** A focused application of the land-atmosphere initialization framework of
 [`../hind_lead_eval/METHODS.md`](../hind_lead_eval/METHODS.md). The experiments, members and initial states, the
 factorial design and its attribution terms, what else differs between the factorial runs, the time conventions, the
 observations, the climatologies and the bias treatments are defined there (sections 1-5) and used unchanged here.
 Code: settings `HeatwaveSettings` (`configs/hind_lead_eval_cases.py`), products `util/heatwave_workflow.py`, methods
-`util/heatwave_case.py`; outputs `data/hind_heatwave_2012/` and `figure/hind_heatwave_2012/`. Last revised 2026-12-14.
+`util/heatwave_case.py`; outputs `data/hind_heatwave_2012/` and `figure/hind_heatwave_2012/`. Last revised 2026-12-15.
 
 ## 1. Question, hypotheses and scope
 
-**Question.** How do atmospheric and land initialization influence the subseasonal prediction of the onset and early
-intensification of the June-July 2012 central U.S. heat wave, and through which atmospheric and land pathways?
+**Question.** How do atmospheric and land initialization influence the subsequent evolution of land-atmosphere
+interactions and the onset of the 2012 central U.S. heat wave? *Subsequent evolution*: the experiments change the
+initial states, not the model's coupling formulation.
 
-* **H1** (onset): the prediction of onset timing and of the temperature magnitude depends on the initialization and
-  the lead. The first results (section 4) suggest that at 27-42 days the initialization changes the warm background
-  (pre-onset anomaly, threshold exceedances) more than the onset timing, and that no initialization captures the
-  abrupt onset.
-* **H2** (atmosphere): atmospheric initialization mainly affects the development and timing of the circulation
-  anomalies (ridge).
-* **H3** (land): land initialization affects the near-surface temperature through soil-moisture availability and
-  surface energy partitioning.
-* **H4** (coupling): the coupled land-atmosphere evolution affects the magnitude and early intensification.
+**Three linked questions.**
 
-The hypotheses guide the analysis; the results decide whether the atmosphere or the land dominates. A plausible and
-interesting outcome is that the circulation controls the onset while the land controls the amplification.
+1. **How does initialization change the antecedent environment?** Circulation, precipitation and surface radiation;
+   root-zone soil moisture and its persistence; near-surface temperature and humidity: what information survives
+   from the initialization to the onset (10, 11).
+2. **How do those changes affect land-atmosphere interactions?** The pathway soil moisture -> evaporation and
+   sensible heating -> boundary-layer temperature and humidity -> atmospheric response: latent and sensible heat
+   fluxes, evaporative fraction, boundary-layer development (LCL; PBL height not yet in the post-processed
+   streams) and the circulation (11, section 5). Different temperatures, or a nonzero factorial interaction, do not
+   by themselves show a change of coupling strength; a claim about coupling needs the land-flux-atmosphere
+   *relationships* to change (per-configuration slopes and their differences, 11). Hence "changes in land-atmosphere
+   interactions", not "changes in coupling strength".
+3. **Do these pathways affect the onset?** Onset timing and event probability, the rapid warming across the onset,
+   the onset-phase intensity, the early false events (04, 06), with diagnostics aligned on the observed onset and on
+   each member's own onset, to separate timing errors from weak event development (11).
+
+**How the experiments answer them** (main set: CLIM/CLIM, ERA5/DATM, DART/DART; secondary: DART/CLIM, CLIM/DART):
+
+| Comparison | Question |
+|---|---|
+| CLIMO_LND - CLIM_BASE (DART/CLIM - CLIM/CLIM) | what does the DART atmosphere change, with a climate-state land? |
+| CLIMO_ATM - CLIM_BASE (CLIM/DART - CLIM/CLIM) | what does the DART land change, with a climate-state atmosphere? |
+| DA_COUPLED - CLIMO_LND (DART/DART - DART/CLIM) | what does the DART land change, under the DART atmosphere? |
+| DA_COUPLED - CLIMO_ATM (DART/DART - CLIM/DART) | what does the DART atmosphere change, under the DART land? |
+| DA_COUPLED - ERA5CLIMFILL (DART/DART - ERA5/DATM) | do the combined changes improve the onset relative to the CAPT-like reference? |
+
+The factorial interaction (CLIM-DART 2 x 2) tests whether the effect of the land initialization depends on the
+atmospheric initialization, and vice versa; process diagnostics explain that dependence physically. DART/DATM and
+ERA5/DART (`heatwave_2012_strategy`) are supplementary: they ask whether the land response depends on an ERA5 vs a
+DART atmosphere.
+
+**Central hypothesis.** Atmospheric initialization sets the meteorological forcing that maintains or erodes the land
+memory, while land initialization sets the surface-energy partitioning; their combined evolution decides whether
+initialization contributes to realistic onset warming. The results may support this pathway, show that it breaks
+down, or show that the atmospheric trigger dominates; each is a result, whether or not DART/DART outperforms
+ERA5/DATM.
 
 **Bounded objective.** The EAM-DART analyses exist for May 2012 only (the cycled DART run ends on 1 June), so the
 onset of 27 June cannot be tested at short range. The defensible objective is: *assess whether EAM-DART
@@ -217,6 +242,96 @@ at day 1), not between the two analysed land states.
   shortwave in ERA5.
 * The 31 May land-state exchange already in the matrix shows no persistent DART-land signal. By the criterion above,
   a new restart swap is not warranted. The model's antecedent rain and flux bias is the larger obstacle to the onset.
+
+## 4c. Onset fidelity: the first analysis (notebook 12)
+
+What each configuration captures decides which question the experiments can answer; it is not a pass/fail gate.
+Member-level and ensemble, `none` reference (`onset_fidelity.csv`, `onset_fidelity.png`):
+
+| | CLIM/CLIM | ERA5/DATM | DART/DART | DART/CLIM | CLIM/DART | ERA5 |
+|---|---|---|---|---|---|---|
+| matched - chance (5-95 %) | 0.17 (0.12-0.22) | 0.06 (0.01-0.10) | 0.06 (0.02-0.09) | 0.07 (0.04-0.10) | 0.05 (0.02-0.09) | |
+| member fraction above threshold, onset phase / early June | 0.29 / 0.08 | 0.48 / 0.25 | 0.39 / 0.27 | 0.39 / 0.19 | 0.35 / 0.15 | |
+| early false events per member | 0.08 | 0.50 | 0.58 | 0.39 | 0.34 | |
+| warming across the onset, member median (K) | 0.78 | 0.30 | 0.35 | 0.38 | 0.72 | 2.64 |
+| onset-phase anomaly, member median (K) | 1.66 | 2.71 | 2.22 | 2.19 | 2.03 | 5.29 |
+| ridge Z500 anomaly, pre-onset / onset phase (m) | +5 / +12 | +26 / +26 | -13 / -12 | -15 / -17 | +5 / +14 | +26 / +38 |
+| antecedent rain / GPCP | 1.66 | 1.40 | 1.33 | 1.32 | 1.66 | 1 |
+| pre-onset evaporative fraction error (EAM vs ERA5) | +0.10 | +0.06 | +0.06 | +0.08 | +0.07 | |
+
+Ridge: box-mean Z500 over 35-50N, 110-80W; model anomalies against the free-running AMIP climatology (mean bias
+removed; against the ERA5 climatology CLIM/CLIM would show a spurious +35 m "ridge"), ERA5 against its own.
+
+* **Occurrence and timing:** matched - chance is above zero for every configuration but small (0.05-0.07 for the
+  initialized runs); the event probability near 27 June is raised, but so is early June's (false events 0.3-0.6
+  per member). Not a distinct timing signal.
+* **Rapid warming and intensity:** not reproduced by any configuration (warming 0.3-0.8 K against 2.6 K;
+  onset-phase anomaly 1.7-2.7 K against 5.3 K; 15-25 % of members reach 75 % of the ERA5 anomaly).
+* **Physical evolution:** ERA5/DATM builds the ridge (pre-onset +26 m as ERA5; onset phase +26 against +38 m).
+  Every run started from the DART atmosphere has *no* ridge (-12 to -17 m): at the 26 and 31 May starts the DART
+  atmosphere begins 40-60 m below ERA5 in the ridge box and never recovers it. Every configuration is too wet
+  before the onset (rain 1.3-1.7 x GPCP) with too much evaporation (evaporative fraction +0.06 to +0.10).
+* **Framing that follows:** the onset is not reproduced, so the study asks *how atmospheric and land
+  initialization affect the processes leading toward the onset, and where the simulated evolution departs from the
+  observed event*, a diagnosis of onset failure, not an attribution of the observed onset. For the DART-atmosphere
+  runs the ridge is missing, so their weak warming cannot be attributed mainly to the land; for ERA5/DATM the ridge
+  is present but the soils stay too wet and evaporation too strong, where a land-amplification deficit is plausible.
+* **Member-onset-aligned composites** (11, `onset_aligned_warming.csv`): members with a matched event warm 2.1-2.7 K
+  around their own onset (ERA5 2.5 K) but 0.2-0.9 K around the observed onset. These members are *selected* by their
+  threshold crossing, which builds warming into the composite: exploratory only, not primary evidence; the
+  full-ensemble factorial comparisons stay primary.
+
+## 4d. The land initialization questions and member correspondence (notebook 11)
+
+DART land minus another land state at the same atmosphere (`land_contrast_windows.csv`; members unpaired; pooled
+over the May starts; * = 5-95 % interval excludes 0):
+
+| | day 1 | days 6-10 | days 11-20 | pre-onset | onset phase |
+|---|---|---|---|---|---|
+| root-zone water (kg m-2), DART - CLIM land, CLIM atm | -18.7* | -13.2* | -9.8* | -7.8* | -5.6* |
+| same, DART atm | -18.5* | -13.0* | -9.1* | -4.3* | -1.5 |
+| latent heat (W m-2), CLIM atm / DART atm | +5.0* / -4.8* | -6.1* / -6.1* | -5.0* / -4.4* | -5.5* / -2.5* | -6.3* / -0.6 |
+| sensible heat (W m-2), CLIM atm / DART atm | +8.8* / +12.3* | +8.0* / +7.7* | +4.1* / +5.7* | +6.1* / +4.1* | +5.4* / +0.7 |
+| root-zone water, DART - DATM land, ERA5 atm / DART atm (supplementary) | +1.6* / +1.6* | +1.3* / +1.5* | +0.1 / +1.6* | -1.7 / +1.6 | -0.1 / +2.3 |
+
+1. **Meaningful initial contrast?** DART vs climatological land: yes, -18.7 kg m-2 in the top 1 m (about 48 member
+   s.d.), -0.042 m3 m-3 at 5 cm. DART vs DATM-forced land: small, +1.6 kg m-2 (4 s.d. at day 1, but well below the
+   6-13 kg m-2 spread the atmosphere builds by June).
+2. **Survives to the onset?** DART vs climatological land: partly, -7.8 kg m-2 in the pre-onset week under the
+   climatological atmosphere, -4.3 under the DART atmosphere, and -1.5 (not significant) in the onset phase under
+   the DART atmosphere. DART vs DATM land: no, gone after day 10 under the ERA5 atmosphere.
+3. **Changes latent and sensible heating?** Yes, the drier DART land lowers latent heat by 5-6 W m-2 and raises
+   sensible heat by 4-9 W m-2 through the pre-onset week (evaporative fraction -0.02 to -0.05).
+4. **Depends on the atmosphere?** Yes, significant interactions: under the DART atmosphere the land contrast decays
+   faster (root-zone interaction +3.5 kg m-2 pre-onset, +4.1 onset; latent heat +3.0 and +5.7 W m-2): the DART
+   atmosphere's meteorology erodes the land memory, as the central hypothesis puts it.
+5. **More realistic?** Against ERA5 fluxes (model products), yes: every configuration's latent heat is too high and
+   sensible heat too low, and DART land moves both toward ERA5 (e.g. pre-onset sensible heat error -16 W m-2
+   CLIM/CLIM vs -10 CLIM/DART). Against ESA CCI at 5 cm, mixed: the climatological land is too wet (+0.026 at day 1),
+   the DART land too dry (-0.025); ESA CCI may have been assimilated by the DART land analysis.
+
+**Do the relationships change?** (`relationship_slopes.csv`): the soil water -> evaporative fraction slope differs
+between configurations (steeper with the DART atmosphere and the climatological land, +0.0014 per kg m-2; flatter
+with the DART land, -0.0014; both significant), evaporative fraction -> sensible heat is steeper under DART/DART than
+DART/CLIM (-11 W m-2 per unit EF). These are changes of the operating point on a nonlinear evaporation curve (the
+DART land is drier), not of the model's coupling formulation: "changes in land-atmosphere interactions".
+
+**Member correspondence** (`member_correspondence.csv`; checked from the initial-state metadata before any paired
+inference):
+
+* The member labels do not define correspondence across configurations. The DART-based runs (DA_ATM, DA_COUPLED,
+  DA_LND_CLIMFILL, CLIMO_ATM, CLIMO_LND) use 20 of the 40 DART members (labels = DART members; a different subset
+  in May and December). ERA5CLIMFILL and HYB_BASE are EN01-EN20: EN01 the unperturbed control, EN<j> carries the
+  centred perturbation of DART member `output_to_dart_member[EN<j>]` (EN04 <- DART EN05, ...;
+  `ic_atm_era5climfill_dartpert20/<date>/dart_perturbation_metadata.json`). DA_LND_CLIMFILL reads the ERA5
+  perturbation file of the matching DART member (consistent, though its file labels differ). CLIMO_ATM's
+  atmosphere is FREE_CLIM plus the DART perturbation of the same member; CLIMO_LND's land is one FREE_CLIM state.
+  CLIM_BASE members are independent free-running FREE_CLIM states and correspond to none.
+* Empirically (r of member departures with the corresponding DART/DART members, regional T2m): same DART atmosphere
+  0.9-0.99 to day 10, 0.2-0.4 at days 11-20, about 0 after day 20; ERA5/DATM with the metadata mapping 0.8 at days
+  1-5, by label 0.1 (only 11 labels overlap); CLIM/CLIM about 0. Member pairing adds power only in the first 10
+  days and none at the onset (leads 28-43). **All inference in these notebooks is unpaired** (members resampled
+  independently per configuration; `init_benefit` pairs start dates, not members).
 
 ## 5. Atmospheric circulation precursors (WP3, to build)
 

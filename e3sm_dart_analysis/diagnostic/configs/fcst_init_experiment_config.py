@@ -49,7 +49,8 @@ atmosphere x land table for factorial contrasts:
   {DATM-forced, DART} land (ERA5CLIMFILL = CAPT-like, DA_ATM, DA_LND_CLIMFILL, DA_COUPLED) plus CLIM_BASE.
 * ``coupling_consistency`` (d) matched vs mixed initial states: every complete-IC run, matched pairs
   (CLIM/CLIM, ERA5/DATM, DART/DART) and mixed ones (DART/DATM, ERA5/DART, CLIM/DART, DART/CLIM).
-* ``heatwave_2012``: the complete-IC configurations of the heat wave study (baseline, strategy 2 x 2, CLIMO).
+* ``heatwave_2012``: the heat wave study's main set (CLIM_BASE, ERA5CLIMFILL, DA_COUPLED) and secondary CLIMO pair;
+  ``heatwave_2012_strategy`` adds DA_ATM and DA_LND_CLIMFILL (supplementary).
 * ``all``.
 
 CLIM_BASE, ERA5CLIMFILL and HYB_BASE use members EN01-EN20; the DART-based runs (DA_*, CLIMO_*) use 20
@@ -107,9 +108,12 @@ CONFIG_GROUPS = {
     "coupling_consistency": dict(
         question="(d) matched vs mixed atmosphere/land initial states (the states of one system vs a mix of two)",
         configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "DA_ATM", "DA_LND_CLIMFILL", "CLIMO_ATM", "CLIMO_LND")),
-    "heatwave_2012": dict(
-        question="2012 heat wave onset (jupyter/hind_heatwave_2012): baseline, the strategy 2 x 2 and the CLIMO references",
-        configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_ATM", "DA_LND_CLIMFILL", "DA_COUPLED", "CLIMO_ATM", "CLIMO_LND")),
+    "heatwave_2012": dict(   # main set: CLIM/CLIM, ERA5/DATM, DART/DART; secondary: the CLIMO pair
+        question="2012 heat wave onset (jupyter/hind_heatwave_2012): main set and the CLIMO references",
+        configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "CLIMO_LND", "CLIMO_ATM")),
+    "heatwave_2012_strategy": dict(   # supplementary: adds the mixed ERA5/DART runs of the strategy 2 x 2
+        question="2012 heat wave onset: main set + the strategy 2 x 2 (DART/DATM, ERA5/DART), supplementary",
+        configs=("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED", "CLIMO_LND", "CLIMO_ATM", "DA_ATM", "DA_LND_CLIMFILL")),
     "all": dict(question="every experiment", configs=tuple(EXPERIMENTS)),
 }
 
