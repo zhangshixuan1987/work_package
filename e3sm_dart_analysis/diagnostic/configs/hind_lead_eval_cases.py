@@ -175,6 +175,46 @@ class HeatwaveSettings(_Settings):
 
 
 @dataclass(frozen=True)
+class HeatwaveHistorySettings(_Settings):
+    """jupyter/hind_heatwave_2012 notebook 13: heat wave onset in the E3SMv3 S2S May-1 hindcasts 1980-2018
+    (coupled WCYCL20TR, 10 members, daily output 1 May-31 July), the historical baseline for the 2012 study.
+
+    The region, ridge box and event rules are those of ``HeatwaveSettings``; the climatologies and thresholds
+    are rebuilt from the 39 hindcast years, leaving the scored year out (``METHODS.md`` section 4e).
+    """
+    paths: RunPaths
+    hindcast_root: Path                         # S2S hindcast archive: <root>/<case>/<ENxx>/post/... (notebook input)
+    era5land_root: Path                         # ERA5-Land soil water on ELM layers (joint_v1, r05; notebook input)
+    sources: tuple = ("BruteForce", "JRA55_FOSIRL")
+    source_labels: dict = field(default_factory=lambda: {"BruteForce": "Reanalysis", "JRA55_FOSIRL": "FOSIRL"})
+    case_template: str = "WCYCL20TR_ne30pg2_r05_IcoswISC30E3r5_{source}_{year}{month:02d}0100"
+    years: tuple = (1980, 2018)                 # start years (inclusive)
+    init_month: int = 5
+    members: int = 10                           # EN00..EN09
+    n_days: int = 92                            # 1 May-31 July (lead 1 = 1 May)
+    target_year: int = 2012
+    region: dict = field(default_factory=lambda: dict(name="CENTRAL_US", lat=(35.0, 45.0), lon=(255.0, 275.0),
+                                                      mask="land"))
+    ridge_box: dict = field(default_factory=lambda: dict(lat=(35.0, 50.0), lon=(250.0, 280.0)))
+    variables: tuple = ("TREFHT", "PRECT", "LHFLX", "SHFLX", "Z500", "SOILWATER_10CM")
+    soil_depth_cm: float = 10.0                 # ERA5-Land soil water summed over 0 to this depth (model SOILWATER_10CM)
+    percentile: float = 0.9
+    half_window: int = 7                        # days on either side: calendar-day climatology and percentile
+    min_event_days: int = 3
+    search_window: tuple = ("06-01", "07-31")   # events whose onset falls in these calendar days (MM-DD)
+    pre_onset_days: int = 7
+    antecedent_days: int = 30                   # rain and soil water before the onset
+    onset_tolerance_days: int = 7               # an event matches an observed one when it overlaps it +- this
+    skill_windows: dict = field(default_factory=lambda: {"1-15 Jun": ("06-01", "06-15"), "16-30 Jun": ("06-16", "06-30"),
+                                                         "1-15 Jul": ("07-01", "07-15"), "16-31 Jul": ("07-16", "07-31")})
+    composite_lags: tuple = (-20, 10)           # days around the onset in the onset-aligned composites
+    compat_years: tuple = (2001, 2014)          # reference compatibility check against the AMIP climatology
+    amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
+    n_boot: int = 1000                          # resamples of start years (all members of a year kept together)
+    workers: int = 16                           # processes reading model output (cache builds only)
+
+
+@dataclass(frozen=True)
 class WinterStormSettings(_Settings):
     """Notebook series 08: the January 2012 Pacific Northwest storm (Dec 2011 starts)."""
     paths: RunPaths
@@ -351,6 +391,6 @@ class LandAtmSettings(_Settings):
         return {self.roles.get(k, k): w for k, w in self.contrasts[name].items()}
 
 
-__all__ = ["RunPaths", "INIT_BENEFIT_DESIGNS", "InitBenefitSettings", "HeatwaveSettings", "WinterStormSettings",
+__all__ = ["RunPaths", "INIT_BENEFIT_DESIGNS", "InitBenefitSettings", "HeatwaveSettings", "HeatwaveHistorySettings", "WinterStormSettings",
            "TRACER_CHAIN", "TracerInitSettings", "LAND_ATM_REGIONS",
            "LAND_ATM_SEASON_REGIONS", "LAND_ATM_VARIABLES", "LandAtmSettings"]

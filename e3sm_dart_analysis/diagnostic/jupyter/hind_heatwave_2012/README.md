@@ -30,6 +30,10 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     relationship slopes per configuration, member correspondence, onset-aligned composites.
 12. `12_compute_and_plot_onset_fidelity.ipynb` - the first analysis: what each configuration captures of the onset
     (timing against chance, warming and intensity, ridge, antecedent rain and fluxes); sets the framing.
+13. `13_compute_and_plot_historical_baseline.ipynb` - the historical baseline: heat wave onset in the 1980-2018 May-1
+    E3SMv3 S2S hindcasts (2 sources x 39 years x 10 members): lead-dependent reference and drift, event
+    representation against ERA5, probability and event skill, 2012 against the historical distributions
+    (`HeatwaveHistorySettings`, `util/heatwave_history.py`; METHODS.md section 4e).
 
 The land-surface side (initial state, early adjustment, energy and water budget, coupling on the `CENTRAL_US` box) comes
 from `../hind_lead_eval` 01, 02, 04 and 05.
