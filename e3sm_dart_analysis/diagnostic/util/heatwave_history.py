@@ -1532,6 +1532,76 @@ def bridge_fits(cfg, tab: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _fe_fit(d: pd.DataFrame, ridge: str, fe: list):
+    """OLS T_onset ~ fixed effects (one intercept per ``fe`` group) + a ridge/10 + b EF_pre/0.1: (a, b, intercepts)."""
+    key = d[fe].astype(str).agg("|".join, axis=1)
+    cats = sorted(key.unique())
+    D = np.column_stack([(key == c).astype(float).values for c in cats])
+    X = np.column_stack([d[ridge].values / 10.0, d.EF_pre.values / 0.1, D])
+    beta, *_ = np.linalg.lstsq(X, d.T_onset.values, rcond=None)
+    return beta[0], beta[1], dict(zip(cats, beta[2:]))
+
+
+def crossvalidated_relations(cfg, tab: pd.DataFrame, ridge: str = "ridge_eddy_onset", dry_q: float = 0.1) -> tuple:
+    """Out-of-sample test of the conditional relation T(onset phase) = window intercept + a ridge + b EF(pre-onset)
+    on the fixed windows of ``bridge_table`` (the 2012 extra window left out). For each held-out year: the slopes
+    fitted on the other years by each source, by the pooled members and by ERA5 itself; ERA5's held-out rows are
+    predicted with each set of slopes and ERA5's own (training) window intercepts, so only the conditional response
+    differs. Returns (per-row held-out predictions, summary): RMSE and mean residual of ERA5 overall, in ERA5's dry
+    tail (pre-onset EF anomaly <= its ``dry_q`` quantile) and in the target year, with year-resampled intervals of
+    the difference from ERA5's own slopes; and the model's support of that tail (fraction of member rows in it)."""
+    t = tab[(tab.onset != cfg.bridge_target)].dropna(subset=["T_onset", ridge, "EF_pre"])
+    era = t[t.group == "ERA5"]
+    dry = float(era.EF_pre.quantile(dry_q))
+    rows = []
+    for y in sorted(era.year.unique()):
+        tr = t[t.year != y]
+        e_tr, e_te = tr[tr.group == "ERA5"], era[era.year == y]
+        a_e, b_e, ic_e = _fe_fit(e_tr, ridge, ["onset"])
+        sets = {"ERA5": (a_e, b_e)}
+        for s in cfg.sources:
+            a_s, b_s, _ = _fe_fit(tr[tr.group == s], ridge, ["onset"])
+            sets[s] = (a_s, b_s)
+        a_p, b_p, _ = _fe_fit(tr[tr.group.isin(cfg.sources)], ridge, ["group", "onset"])
+        sets["pooled"] = (a_p, b_p)
+        for name, (a, b) in sets.items():
+            pred = np.array([ic_e[o] for o in e_te.onset]) + a * e_te[ridge].values / 10.0 + b * e_te.EF_pre.values / 0.1
+            rows.append(e_te[["year", "onset", "T_onset", "EF_pre", ridge]].assign(slopes=name, a=a, b=b, fitted=pred,
+                                                                                residual=e_te.T_onset.values - pred))
+    cv = pd.concat(rows, ignore_index=True)
+    cv["dry_tail"] = cv.EF_pre <= dry
+    by = _boot_years(cv.year, cfg.n_boot)
+    out = []
+    ref = cv[cv.slopes == "ERA5"].set_index(["year", "onset"]).residual
+    for name, d in cv.groupby("slopes", sort=False):
+        d = d.set_index(["year", "onset"])
+        for subset, mask in (("all", np.ones(len(d), bool)), ("dry tail", d.dry_tail.values),
+                             (str(cfg.target_year), d.index.get_level_values(0) == cfg.target_year)):
+            r, r0 = d.residual[mask], ref.reindex(d.index)[mask]
+            yrs = np.asarray(d.index.get_level_values(0))[mask]
+            rmse = lambda x: float(np.sqrt(np.mean(x ** 2))) if len(x) else np.nan
+
+            def boot(fn):
+                vals = []
+                for ys in by:
+                    idx = np.concatenate([np.nonzero(yrs == yy)[0] for yy in ys]) if len(yrs) else np.array([], int)
+                    vals.append(fn(r.values[idx]) - fn(r0.values[idx]) if idx.size else np.nan)
+                return np.nanquantile(vals, [0.05, 0.95]) if np.isfinite(vals).any() else (np.nan, np.nan)
+            row = dict(slopes=name, subset=subset, n=int(len(r)), a=float(d.a.mean()), b=float(d.b.mean()),
+                       rmse=rmse(r.values), mean_residual=float(r.mean()) if len(r) else np.nan,
+                       rmse_minus_era5=rmse(r.values) - rmse(r0.values),
+                       mean_minus_era5=float(r.mean() - r0.mean()) if len(r) else np.nan)
+            if subset != str(cfg.target_year) and name != "ERA5":
+                row["rmse_diff_lo"], row["rmse_diff_hi"] = boot(rmse)
+                row["mean_diff_lo"], row["mean_diff_hi"] = boot(np.mean)
+            out.append(row)
+    summ = pd.DataFrame(out)
+    m = t[t.group.isin(cfg.sources)]
+    support = pd.DataFrame([dict(group=g, dry_threshold=dry, frac_in_dry_tail=float((d.EF_pre <= dry).mean()),
+                                 n=len(d)) for g, d in [("ERA5", era)] + [(s, m[m.group == s]) for s in cfg.sources]])
+    return cv, summ, support
+
+
 def zlib_seed(*keys) -> int:
     return zlib.crc32("|".join(map(str, keys)).encode())
 
