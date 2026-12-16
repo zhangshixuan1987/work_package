@@ -370,6 +370,63 @@ def circulation_metrics(cfg, fields: xr.Dataset, ref: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def ridge_shift_metrics(cfg, fields: xr.Dataset, ref: dict, *, max_dlat: int = 8, max_dlon: int = 15,
+                        min_cover: float = 0.8, near_km: float = 500.0) -> pd.DataFrame:
+    """Ridge displacement and amplitude, separately. For each series, the window-mean (``w0``-``w1``) eddy Z500 is
+    moved by every whole-degree shift within +-``max_dlat`` / +-``max_dlon`` and compared with ERA5's pattern on
+    ``map_box`` (only shifts that keep ``min_cover`` of the box inside the fields). The shift with the highest
+    pattern correlation gives the displacement (``shift_km``, at ERA5's ridge latitude) and, at that shift, the
+    amplitude along ERA5's pattern (``amp_shift``): the strength the member's wave would have if it were in ERA5's
+    place. ``amp_onset`` (no shift) minus ``amp_shift`` is the part of the amplitude deficit owed to placement.
+    ``ridge_reading``: in place (shift <= ``near_km``) or displaced, crossed with ERA5-like strength
+    (``amp_shift`` >= ``circ_amplitude``) or weak; no matching wave when even the best shift has r below
+    ``circ_pattern_r``."""
+    lat, lon = fields.lat.values, fields.lon.values
+    mask = _box_mask(lat, lon, cfg.map_box)
+    w = np.cos(np.deg2rad(lat))[:, None] * mask
+    z = _nanmean(fields["Z500_eddy"].values[:, ref["w0"]:ref["w1"] + 1], 1)
+    E = z[0]
+    e_lat = _peak(E, lat, lon, mask, cfg.circ_smooth_points)[0]
+    dlat, dlon = float(np.diff(lat[:2])[0]), float(np.diff(lon[:2])[0])
+    ny, nx = E.shape
+
+    def shifted(x, dy, dx):
+        """x moved by (dy, dx) grid steps: out[i, j] = x[i - dy, j - dx] (NaN outside)."""
+        out = np.full_like(x, np.nan)
+        ys, yd = (slice(0, ny - dy), slice(dy, ny)) if dy >= 0 else (slice(-dy, ny), slice(0, ny + dy))
+        xs, xd = (slice(0, nx - dx), slice(dx, nx)) if dx >= 0 else (slice(-dx, nx), slice(0, nx + dx))
+        out[yd, xd] = x[ys, xs]
+        return out
+
+    n_box = mask.sum()
+    rows = []
+    for s in range(z.shape[0]):
+        x = z[s]
+        best = (-np.inf, 0, 0)
+        for dy in range(-max_dlat, max_dlat + 1):
+            for dx in range(-max_dlon, max_dlon + 1):
+                xs = shifted(x, dy, dx)
+                if (np.isfinite(xs) & mask).sum() < min_cover * n_box:
+                    continue
+                r = _pattern_corr(xs, E, w)
+                if r > best[0]:
+                    best = (r, dy, dx)
+        r_s, dy, dx = best
+        xs = shifted(x, dy, dx)
+        km = _gc_km(e_lat, 0.0, e_lat - dy * dlat, -dx * dlon)
+        amp_s, amp0 = _projection(xs, E, w), _projection(x, E, w)
+        if r_s < cfg.circ_pattern_r:
+            reading = "no matching wave"
+        else:
+            reading = ("in place" if km <= near_km else "displaced") + (
+                ", ERA5-like strength" if amp_s >= cfg.circ_amplitude else ", weak")
+        rows.append(dict(group=str(fields.group.values[s]), member=int(fields.member.values[s]),
+                         r_onset=_pattern_corr(x, E, w), amp_onset=amp0, r_shift=r_s, amp_shift=amp_s,
+                         shift_lat=-dy * dlat, shift_lon=-dx * dlon, shift_km=km,
+                         placement_loss=amp_s - amp0, ridge_reading="ERA5" if s == 0 else reading))
+    return pd.DataFrame(rows)
+
+
 def class_summary(circ: pd.DataFrame) -> pd.DataFrame:
     m = circ[circ.group != "ERA5"]
     t = pd.crosstab(m.group, m.circulation_class).reindex(columns=list(CIRC_CLASSES), fill_value=0)
@@ -385,12 +442,14 @@ def _pct(v, pool):
     return float((pool < v).mean() + 0.5 * (pool == v).mean()) if pool.size and np.isfinite(v) else np.nan
 
 
-def land_table(cfg, ref: dict, an: dict, land_an: dict, land: dict) -> pd.DataFrame:
+def land_table(cfg, ref: dict, an: dict, land_an: dict, land: dict, raw_atm: dict | None = None) -> pd.DataFrame:
     """Per series of the target year (ERA5 and every member with output): root-zone soil water (3 days before the
     diagnosis window, 1-3 June and 1 May, the initial day; anomaly, absolute and percentile among the other years of
     the same source), and the anomalies of EF, latent and sensible heat, FSDS, FSNS, FLNS, RN and T2m in the week
     before the window (``pre``) and in the window ``w0``-``w1`` (``phase``); percentile of each against the other
-    years (model: all their members)."""
+    years (model: all their members). With ``raw_atm`` ({group: {variable: array}}, the absolute EF, LHFLX, SHFLX of
+    ``HeatwaveHistory.model`` / ``obs``) also the absolute values ``*_abs`` of EF, LH, SH, RN (net radiation, from
+    ``land``) and the turbulent sum LH + SH (``TURB``; RN minus it is the ground heat flux and closure)."""
     o, p, P = ref["w0"], ref["w1"], cfg.pre_onset_days
     ty, i = cfg.target_year, cfg.target_year - int(cfg.years[0])
     d1 = _mmdd_index(cfg, "06-01")
@@ -418,6 +477,13 @@ def land_table(cfg, ref: dict, an: dict, land_an: dict, land: dict) -> pd.DataFr
                     x = _nanmean(get(A[v])[a0:a1])
                     r[f"{v}_{wn}"] = x
                     r[f"{v}_{wn}_pct"] = _pct(x, _nanmean(pool(A[v])[:, a0:a1], 1))
+            for wn, (a0, a1) in wins.items():
+                r[f"TURB_{wn}"] = r[f"LHFLX_{wn}"] + r[f"SHFLX_{wn}"]
+                if raw_atm is not None:
+                    R = {**raw_atm[g], "RN": raw["RN"].values}
+                    for v in ("EF", "LHFLX", "SHFLX", "RN"):
+                        r[f"{v}_{wn}_abs"] = _nanmean(get(R[v])[a0:a1])
+                    r[f"TURB_{wn}_abs"] = r[f"LHFLX_{wn}_abs"] + r[f"SHFLX_{wn}_abs"]
             rows.append(r)
     return pd.DataFrame(rows)
 
@@ -433,6 +499,70 @@ def energy_partition(lt: pd.DataFrame, window: str = "phase") -> pd.DataFrame:
     t = pd.DataFrame(out)
     t[f"RN-LH-SH_{window}"] = t[f"RN_{window}"] - t[f"LHFLX_{window}"] - t[f"SHFLX_{window}"]
     return t
+
+
+ENERGY_TERMS = (("RN", "net radiation"), ("TURB", "LH + SH"), ("LHFLX", "latent heat"), ("SHFLX", "sensible heat"),
+                ("EF", "EF"))
+
+
+def energy_summary(lt: pd.DataFrame) -> pd.DataFrame:
+    """Absolute and anomaly values of ``ENERGY_TERMS`` in the week before (``pre``) and in the window (``phase``):
+    ERA5, each source's member mean and range, all members."""
+    rows = []
+    for wn in ("pre", "phase"):
+        for v, lab in ENERGY_TERMS:
+            for kind, col in (("absolute", f"{v}_{wn}_abs"), ("anomaly", f"{v}_{wn}")):
+                if col not in lt:
+                    continue
+                r = dict(window=wn, term=v, label=lab, kind=kind, ERA5=float(lt.loc[lt.group == "ERA5", col].iloc[0]))
+                for g in GROUP_ORDER[1:]:
+                    x = lt.loc[lt.group == g, col]
+                    r.update({g: float(x.mean()), f"{g}_min": float(x.min()), f"{g}_max": float(x.max())})
+                r["all members"] = float(lt.loc[lt.group != "ERA5", col].mean())
+                rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def plot_energy_summary(es: pd.DataFrame, labels: dict, *, title: str):
+    """Columns: week before, window; rows: absolute, anomaly. Bars: ERA5 and each source's member mean (whisker:
+    member range) for net radiation, LH + SH, LH, SH (W/m2); EF on a second axis in the last group."""
+    fig, axes = plt.subplots(2, 2, figsize=(16, 9), sharex=True)
+    groups = ["ERA5", *GROUP_ORDER[1:]]
+    terms = [v for v, _ in ENERGY_TERMS]
+    width = 0.8 / len(groups)
+    for i, kind in enumerate(("absolute", "anomaly")):
+        for j, wn in enumerate(("pre", "phase")):
+            ax = axes[i, j]
+            ax2 = ax.twinx()
+            d = es[(es.kind == kind) & (es.window == wn)].set_index("term")
+            for k, g in enumerate(groups):
+                for n, v in enumerate(terms):
+                    if v not in d.index:
+                        continue
+                    a = ax2 if v == "EF" else ax
+                    y = d.loc[v, g]
+                    err = None if g == "ERA5" else [[y - d.loc[v, f"{g}_min"]], [d.loc[v, f"{g}_max"] - y]]
+                    a.bar(n + (k - 1) * width, y, width, color=COLORS[g], yerr=err, capsize=3,
+                          label=(labels.get(g, g) if n == 0 else None), alpha=0.85 if v != "EF" else 0.6,
+                          hatch="//" if v == "EF" else None)
+            ax.axhline(0, color="0.5", lw=0.8)
+            ax.axvline(len(terms) - 1.5, color="0.7", lw=0.8)
+            ax.set_xticks(range(len(terms)), [l for _, l in ENERGY_TERMS])
+            ax.set_ylabel("W/m2")
+            ax2.set_ylabel("EF (hatched)")
+            if kind == "absolute":
+                ax2.set_ylim(0, 1)
+            else:                       # the same zero line on both axes
+                lo, hi = ax.get_ylim()
+                lo2, hi2 = ax2.get_ylim()
+                s = max(hi2 / hi if hi > 0 else 0, lo2 / lo if lo < 0 else 0)
+                ax2.set_ylim(lo * s, hi * s)
+            ax.set_title(f"{kind}, {'week before' if wn == 'pre' else 'window'}", fontsize="medium")
+            ax.grid(axis="y", alpha=0.3)
+    axes[0, 0].legend(frameon=False, fontsize="small")
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    return fig
 
 
 # ---------------------------------------------------------------------------

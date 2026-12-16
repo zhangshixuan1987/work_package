@@ -390,6 +390,9 @@ residual rows are for the daily maximum with the daily mean in brackets.
 |---|---|---|---|
 | circulation classes (27 Jun-4 Jul) | | 0 ERA5-like, 2 weak, 5 mistimed (+-3-10 d), 12 misplaced (7 on the CONUS edge), 1 other | ridges exist but are not anchored over the central US |
 | ensemble pattern correlation / amplitude | 1 / 1 | 0.00 / 0.00 | no shared 2012 circulation signal |
+| displacement and amplitude separately (best shift onto ERA5's pattern; `history_2012_ridge_shift.csv`) | | 7 ERA5-strength waves 780-1410 km away, 2 weaker and displaced, 1 weaker in place, 10 no matching wave at any shift (13 of 20 shifts at the search limit) | displacement for a third; no observed-like wave for half |
+| absolute EF / RN / SH, week before (W m-2) (`history_2012_energy_summary.csv`) | 0.64 / 171 / 57 | 0.64-0.65 / 155-159 / 50 | equally evaporation-limited in absolute terms, with less energy |
+| EF / RN / SH anomaly, week before | -0.12 / +8 / +22 | -0.02 / -1 to +3 / +3 | ERA5's anomaly partly reflects its wetter climatology |
 | root-zone soil water, 1 May (percentile) | 8th (-23 kg m-2) | 45th, one state for all members (spread 0.02 kg m-2) | **the land initial state missed the spring deficit** |
 | root-zone, 3 days before the window | 0th (-60 kg m-2, -3.0 SD) | 5 of 20 below the 10th; deficits at most 17 kg m-2 | |
 | model vs ERA5-Land 1 May root zone, 1980-2018 | | r = 0.71 (Reanalysis), 0.74 (FOSIRL) | the initial state usually follows the observed anomaly |
@@ -397,7 +400,7 @@ residual rows are for the daily maximum with the daily mean in brackets.
 | ERA5 27 Jun-4 Jul T2m anomaly | +6.2 K (+5.0 K), 100th percentile | mean +0.9 K (+0.6 K) | |
 | ERA5 residual: ridge + EF | +3.3 K (2.1 SD), CV R2 0.50 [+2.3 K (1.7 SD), 0.56] | | |
 | + root-zone soil water / + FSDS / + RN | +2.4 / +1.6 / +2.9 K [+1.6 / +1.2 / +2.1 K] | | |
-| + root-zone soil water + FSDS | **+0.8 K (0.6 SD)**, CV R2 0.67 [+0.5 K (0.4 SD), 0.68] | | ERA5 2012 fits the model's statistics |
+| + root-zone soil water + FSDS | **+0.8 K (0.6 SD)**, CV R2 0.67 [+0.5 K (0.4 SD), 0.68] | | ERA5 2012 consistent with the extended regression |
 | coefficients: soil water (K per SD) / FSDS (K per 10 W m-2) | -0.60 / +0.55 [-0.50 / +0.36] | | land and radiation act more on Tmax |
 
 * **Diagnosis**: two failures that never meet in a member: ridges that are misplaced or mistimed and do not
