@@ -215,6 +215,15 @@ last column gives the daily mean (CTM90, Reanalysis / FOSIRL) where it differs.
   forecast period (information about the target dates), while the coupled runs must predict them and can drift
   (the +2.4 to +3.0 K warm drift of daily maximum T2m by 27 June, below). Coupled skill is therefore not an upper or
   lower bound for the F20TR runs, and ocean-atmosphere feedbacks present here are absent from the F20TR runs.
+* **Onset calendar and phases (02, 2026-12-16;** `history_calendar_matched.csv`, `history_phase_fluxes.png`). Member
+  events reweighted to ERA5's onset calendar (10-day bins, weights p_ERA5 / p_source, recomputed in every resample)
+  differ from the unweighted ones by less than their intervals (warming ratio by 0.005 [CTM90 0.03] at most): no
+  difference above is a seasonal shift. EF realism is limited to the pre-onset anomaly (+0.01, interval including
+  0). Absolute EF is 0.09-0.10 lower than ERA5's in the week before, the onset week and the week after (ERA5's fluxes
+  are model products too). In the onset week the model's EF anomaly is -0.08 / -0.06 against ERA5's -0.03 and its
+  latent heat anomaly -14 / -12 against +1 W m-2 (difference intervals exclude 0); the week after, the anomalies agree.
+  The model's stronger onset warming comes with a stronger drop in evaporation, not with a weaker land coupling.
+  Daily mean: the same (onset-week EF -0.08 / -0.06 against -0.03).
 * **2012 is not an exceptional forecast failure**: its forecast sits near the median of the other observed events
   (matched - chance percentile 0.47 Reanalysis, 0.30 FOSIRL). What is exceptional is **the observed event**
   (`history_2012_ranking.csv`). One population: the 31 ERA5 events with onset in June-July, i.e. the 30 events of

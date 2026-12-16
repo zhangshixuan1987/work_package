@@ -492,6 +492,133 @@ def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, year
 
 
 # ---------------------------------------------------------------------------
+# Surface fluxes before, during and after the onset; calendar-matched comparison
+# ---------------------------------------------------------------------------
+PHASES = ("pre", "onset", "post")
+
+
+def phase_fluxes(cfg, events: pd.DataFrame, model: dict, obs: xr.Dataset, an: dict,
+                 variables=("EF", "SHFLX", "LHFLX")) -> pd.DataFrame:
+    """ERA5 events and the model-threshold member events with, per variable, the anomaly (own climatology) and
+    the absolute value (``_raw``) over three ``pre_onset_days`` windows: ``pre`` (the days before the onset),
+    ``onset`` (the onset day and after) and ``post`` (the days after the event's last day; NaN when that runs past
+    31 July, so censored events have none)."""
+    n, y0 = cfg.pre_onset_days, int(cfg.years[0])
+    ev = events[((events.group == "ERA5") | (events.threshold == "model"))].reset_index(drop=True)
+    out = {f"{v}_{ph}{sfx}": np.full(len(ev), np.nan) for v in variables for ph in PHASES for sfx in ("", "_raw")}
+    for k, r in enumerate(ev.itertuples()):
+        i, k0 = int(r.year) - y0, int(r.onset_index)
+        k1 = k0 + int(r.days) - 1
+        wins = {"pre": (k0 - n, k0), "onset": (k0, k0 + n), "post": (k1 + 1, k1 + 1 + n)}
+        for v in variables:
+            if r.group == "ERA5":
+                a, x = an["obs"][v][i], obs[v].values[i]
+            else:
+                a, x = an[r.group][v][i, int(r.member)], model[r.group][v].values[i, int(r.member)]
+            for ph, (i0, i1) in wins.items():
+                if i0 < 0 or i1 > a.size:
+                    continue
+                with np.errstate(invalid="ignore"), warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    out[f"{v}_{ph}"][k] = np.nanmean(a[i0:i1])
+                    out[f"{v}_{ph}_raw"][k] = np.nanmean(x[i0:i1])
+    return pd.concat([ev, pd.DataFrame(out)], axis=1)
+
+
+def _wmedian(v, w):
+    ok = np.isfinite(v) & np.isfinite(w) & (w > 0)
+    if not ok.any():
+        return np.nan
+    v, w = v[ok], w[ok]
+    o = np.argsort(v)
+    c = np.cumsum(w[o])
+    return float(v[o][np.searchsorted(c, 0.5 * c[-1])])
+
+
+CALENDAR_METRICS = {   # metric: compare as ratio to ERA5 (heat) or difference
+    "onset_warming": True, "onset_phase_anomaly": True, "peak_anomaly": True, "days": True,
+    "ridge_eddy_pre": False, "ridge_eddy_phase": False, "ridge_pre": False, "ridge_phase": False,
+    "zdom_pre": False, "zdom_phase": False, "precip_antecedent": False, "sm_pre": False,
+    **{f"{v}_{ph}{s}": False for v in ("EF", "SHFLX", "LHFLX") for ph in PHASES for s in ("", "_raw")}}
+
+
+def _onset_bins(cfg, pf: pd.DataFrame, bin_days: int) -> pd.DataFrame:
+    k_lo = _mmdd_index(cfg, cfg.search_window[0])
+    return pf.assign(onset_bin=((pf.onset_index - k_lo) // bin_days).clip(lower=0).astype(int))
+
+
+def onset_distribution(cfg, pf: pd.DataFrame, bin_days: int = 10) -> pd.DataFrame:
+    """Fraction of the events of ERA5 and of each source (model threshold) with onset in each ``bin_days`` bin."""
+    pf = _onset_bins(cfg, pf, bin_days)
+    nb, k_lo = int(pf.onset_bin.max()) + 1, _mmdd_index(cfg, cfg.search_window[0])
+    rows = []
+    for g in ["ERA5", *cfg.sources]:
+        c = np.bincount(pf[pf.group == g].onset_bin.to_numpy(), minlength=nb).astype(float)
+        rows += [dict(group=g, start=calendar_days(cfg)[k_lo + b * bin_days].strftime("%m-%d"),
+                      fraction=c[b] / max(c.sum(), 1), events=int(c[b])) for b in range(nb)]
+    return pd.DataFrame(rows)
+
+
+def calendar_matched_summary(cfg, pf: pd.DataFrame, bin_days: int = 10) -> pd.DataFrame:
+    """Model-threshold member events against ERA5 events, as they are (``raw``) and reweighted to ERA5's onset
+    calendar (``matched``): each member event gets the weight p_ERA5(bin) / p_source(bin) of its onset bin
+    (``bin_days`` from the start of ``search_window``), so a seasonal shift of the model's onsets cannot pass for a
+    difference in warming, ridge or fluxes. Medians (weighted for ``matched``); intervals and the differences
+    (or ratios) from ERA5 resample start years, weights recomputed in every resample."""
+    pf = _onset_bins(cfg, pf, bin_days)
+    nb = int(pf.onset_bin.max()) + 1
+    era = pf[pf.group == "ERA5"]
+    by = _boot_years(era.year, cfg.n_boot)
+
+    def frac(d):
+        c = np.bincount(d.onset_bin.to_numpy(), minlength=nb).astype(float)
+        return c / max(c.sum(), 1)
+
+    rows = []
+    groups = {y: np.nonzero(era.year.to_numpy() == y)[0] for y in np.unique(era.year)}
+    for s in cfg.sources:
+        mod = pf[pf.group == s]
+        mg = {y: np.nonzero(mod.year.to_numpy() == y)[0] for y in np.unique(mod.year)}
+
+        def weights(e, m):
+            pe, pm = frac(e), frac(m)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                r = np.where(pm > 0, pe / pm, 0.0)
+            return r[m.onset_bin.to_numpy()]
+
+        w_all = weights(era, mod)
+        boots = []
+        for ys in by:
+            ie = np.concatenate([groups.get(y, np.array([], int)) for y in ys])
+            im = np.concatenate([mg.get(y, np.array([], int)) for y in ys])
+            e_b, m_b = era.iloc[ie], mod.iloc[im]
+            boots.append((e_b, m_b, weights(e_b, m_b)))
+        for metric, as_ratio in CALENDAR_METRICS.items():
+            if metric not in pf:
+                continue
+            ve, vm = era[metric].to_numpy(float), mod[metric].to_numpy(float)
+            e_est = _wmedian(ve, np.ones_like(ve))
+            est = {"raw": _wmedian(vm, np.ones_like(vm)), "matched": _wmedian(vm, w_all)}
+            cmp = {"raw": [], "matched": []}
+            for e_b, m_b, w_b in boots:
+                eb = _wmedian(e_b[metric].to_numpy(float), np.ones(len(e_b)))
+                for kind, ww in (("raw", np.ones(len(m_b))), ("matched", w_b)):
+                    mb = _wmedian(m_b[metric].to_numpy(float), ww)
+                    with np.errstate(invalid="ignore", divide="ignore"):
+                        cmp[kind].append(mb / eb if as_ratio else mb - eb)
+            for kind in ("raw", "matched"):
+                c = np.asarray(cmp[kind], float)
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    vs = est[kind] / e_est if as_ratio else est[kind] - e_est
+                rows.append(dict(metric=metric, source=s, weighting=kind, era5=e_est, model=est[kind],
+                                 compare="ratio" if as_ratio else "difference", vs_era5=vs,
+                                 vs_lo=float(np.nanquantile(c, 0.05)) if np.isfinite(c).any() else np.nan,
+                                 vs_hi=float(np.nanquantile(c, 0.95)) if np.isfinite(c).any() else np.nan,
+                                 n_era5=int(np.isfinite(ve).sum()), n_model=int(np.isfinite(vm).sum())))
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
 # The five heat wave aspects (Perkins and Alexander 2013)
 # ---------------------------------------------------------------------------
 ASPECTS = {   # aspect: (label, statistic over seasons)
@@ -1150,6 +1277,21 @@ class HeatwaveHistory:
                             lambda: aspect_summary(self.aspects(), self.cfg), self.event_stamp + "|aspects1",
                             force=self.force)
 
+    def phase_fluxes(self) -> pd.DataFrame:
+        """ERA5 and model-threshold member events with the pre / onset / post fluxes (``phase_fluxes``)."""
+        return cached_table(self.data_dir / "history_events_phase_fluxes.csv",
+                            lambda: phase_fluxes(self.cfg, self.events(), self.model(), self.obs(), self.anomalies()),
+                            self.event_stamp + "|phase1", force=self.force)
+
+    def calendar_matched(self) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Model against ERA5 events, as they are and reweighted to ERA5's onset calendar, and the onset-bin
+        distributions (``calendar_matched_summary``, ``onset_distribution``)."""
+        pf = self.phase_fluxes()
+        summ = cached_table(self.data_dir / "history_calendar_matched.csv",
+                            lambda: calendar_matched_summary(self.cfg, pf), self.event_stamp + "|calmatch1",
+                            force=self.force)
+        return summ, onset_distribution(self.cfg, pf)
+
     def composites(self) -> xr.Dataset:
         return cached_dataset(self.data_dir / "history_composites.nc",
                               lambda: composites(self.cfg, self.events(), self.anomalies_eddy()), self.event_stamp,
@@ -1327,6 +1469,47 @@ def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, ti
     axes[1, 0].legend(frameon=False, fontsize="small")
     fig.suptitle(title)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
+    return fig
+
+
+PHASE_PANELS = (("EF_{}_raw", "EF, absolute"), ("EF_{}", "EF anomaly"), ("SHFLX_{}", "sensible heat anomaly (W/m2)"),
+                ("LHFLX_{}", "latent heat anomaly (W/m2)"), ("ridge_eddy_{}", "eddy ridge (m)"),
+                ("zdom_{}", "CONUS-mean Z500 (m)"))
+
+
+def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str = "matched", title: str):
+    """Median over events of each quantity before (``pre``), during (``onset``) and after (``post``) the onset:
+    ERA5 (black) and each source's model-threshold events reweighted to ERA5's onset calendar; the bar is the
+    5-95 % interval of the model-minus-ERA5 difference added to ERA5's median (resampled start years). The ridge
+    panels have two phases (week before, onset to peak)."""
+    fig, axes = plt.subplots(2, 3, figsize=(16, 9))
+    off = {"ERA5": -0.2, **{s: 0.2 * (k + 0) for k, s in enumerate(cfg.sources)}}
+    for ax, (key, lab) in zip(axes.flat, PHASE_PANELS):
+        phases = ("pre", "phase") if key.startswith(("ridge", "zdom")) else PHASES
+        for x, ph in enumerate(phases):
+            m = key.format(ph)
+            d = summ[(summ.metric == m) & (summ.weighting == weighting)]
+            if d.empty:
+                continue
+            e = float(d.era5.iloc[0])
+            ax.plot(x + off["ERA5"], e, "o", ms=9, color="k", label="ERA5" if x == 0 else None)
+            for k, s in enumerate(cfg.sources):
+                r = d[d.source == s]
+                if r.empty:
+                    continue
+                r = r.iloc[0]
+                ax.errorbar(x + 0.2 * k, r.model, yerr=[[r.vs_era5 - r.vs_lo], [r.vs_hi - r.vs_era5]], fmt="o", ms=8,
+                            color=COLORS[s], capsize=4, label=labels[s] if x == 0 else None)
+        ax.set_xticks(range(len(phases)))
+        ax.set_xticklabels(["week before" if p == "pre" else "onset week" if p == "onset" else
+                            "onset to peak" if p == "phase" else "week after the end" for p in phases])
+        if not key.endswith("_raw"):
+            ax.axhline(0, color="0.6", lw=0.8)
+        ax.set_title(lab)
+        ax.grid(axis="y", alpha=0.3)
+    axes[0, 0].legend(frameon=False)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
     return fig
 
 
