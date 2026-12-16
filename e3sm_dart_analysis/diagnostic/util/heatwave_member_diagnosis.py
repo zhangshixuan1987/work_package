@@ -431,6 +431,172 @@ def all_event_diagnosis(cfg, model: dict, obs, an: dict, events: pd.DataFrame) -
     return pd.concat(members, ignore_index=True), pd.DataFrame(summary)
 
 
+def own_event_residuals(cfg, an: dict, events: pd.DataFrame) -> pd.DataFrame:
+    """Every event with onset in ``search_window`` (ERA5; members with the model threshold) scored on its *own*
+    window: the onset regression of ``all_event_diagnosis`` (onset day and the 7 after, EF over the week before),
+    fitted without the event's year on a window starting at its onset, applied to it. Selection is the same for ERA5
+    and the members (each crosses its own threshold on that onset day), so their residual distributions compare
+    like with like. Adds the event's peak anomaly and the predictors."""
+    ev = events[(events.group == "ERA5") | (events.threshold == "model")]
+    days = calendar_days(cfg)
+    cols = ["group", "year", "member", "onset_index", "days", "peak_anomaly", "precip_antecedent", "sm_pre"]
+    ev = ev[cols].copy()
+    out = []
+    for o, d in ev.groupby("onset_index"):
+        wt = window_table(cfg, an, int(o))
+        mmdd = days[int(o)].strftime("%m-%d")
+        for y, dy in d.groupby("year"):
+            _, pred = out_of_sample_fit(cfg, wt, "ridge_eddy_onset", onset=mmdd, year=int(y))
+            pred = pred[pred.coefficients == "common"]
+            out.append(dy.merge(pred[["group", "member", "ridge", "EF_pre", "ridge_term", "ef_term", "fitted",
+                                      "actual", "residual", "residual_sd_units"]], on=["group", "member"], how="inner"))
+    r = pd.concat(out, ignore_index=True)
+    r["onset"] = days[r.onset_index.values].strftime("%m-%d")
+    r["sample"] = np.where(r.group == "ERA5", "ERA5 events", "model own events")
+    return r
+
+
+def conditioned_residuals(cfg, mem: pd.DataFrame, own: pd.DataFrame, calendar_days_tol: int = 7) -> pd.DataFrame:
+    """The residual (onset-phase T2m minus the model's ridge-EF regression) under each conditioning, one row per
+    sample value: ERA5 at its events; all members on the observed event dates; members matched to an observed
+    event (own onset within ``diag_tolerance``); model members during their own events; those own events with an
+    onset within ``calendar_days_tol`` days of an ERA5 event onset (season-matched: each ERA5 event's set weighted
+    equally); and own events with a peak anomaly in the range of ERA5's (intensity-matched)."""
+    tol = cfg.diag_tolerance
+    m = mem[mem.group != "ERA5"]
+    e_own = own[own.group == "ERA5"]
+    m_own = own[own.group != "ERA5"]
+    rows = [e_own.assign(sample="ERA5 events")[["sample", "group", "year", "residual", "EF_pre"]],
+            m.assign(sample="all members, observed dates")[["sample", "group", "year", "residual", "EF_pre"]],
+            m[m[f"status_{tol}"] == "matched"].assign(sample="matched members, observed dates")[
+                ["sample", "group", "year", "residual", "EF_pre"]],
+            m_own.assign(sample="model own events")[["sample", "group", "year", "residual", "EF_pre"]]]
+    cal = []
+    for ev in e_own.itertuples():
+        sel = m_own[(m_own.onset_index - ev.onset_index).abs() <= calendar_days_tol]
+        if len(sel):
+            cal.append(sel.assign(sample="model own events, season-matched", weight=1.0 / len(sel)))
+    if cal:
+        c = pd.concat(cal, ignore_index=True)
+        rows.append(c[["sample", "group", "year", "residual", "EF_pre", "weight"]])
+    lo, hi = e_own.peak_anomaly.quantile([0.05, 0.95])
+    rows.append(m_own[(m_own.peak_anomaly >= lo) & (m_own.peak_anomaly <= hi)].assign(
+        sample="model own events, intensity-matched")[["sample", "group", "year", "residual", "EF_pre"]])
+    out = pd.concat(rows, ignore_index=True)
+    out["weight"] = out["weight"].fillna(1.0) if "weight" in out else 1.0
+    return out
+
+
+def _wmedian(v, w):
+    o = np.argsort(v)
+    v, w = v[o], w[o]
+    c = np.cumsum(w) / w.sum()
+    return float(v[np.searchsorted(c, 0.5)])
+
+
+def conditioning_summary(cfg, cres: pd.DataFrame) -> pd.DataFrame:
+    """Per sample: n, (weighted) median residual with a year-cluster 5-95 % interval, its difference from ERA5's
+    events on the same resampled years, and the Spearman r of the residual with the pre-onset EF anomaly (does the
+    residual grow for dry onsets within the sample)."""
+    by = _boot_years_md(cres.year, cfg.n_boot)
+    era = cres[cres["sample"] == "ERA5 events"]
+
+    def med(d, ys=None):
+        if ys is not None:
+            d = pd.concat([d[d.year == y] for y in ys])
+        d = d[np.isfinite(d.residual)]
+        return _wmedian(d.residual.values, d.weight.values) if len(d) else np.nan
+
+    e_boot = np.array([med(era, ys) for ys in by])
+    rows = []
+    for smp, d in cres.groupby("sample", sort=False):
+        b = np.array([med(d, ys) for ys in by])
+        r, p, n = _perm_spearman(d.EF_pre.astype(float).values, d.residual.astype(float).values, n=2000)
+        rows.append(dict(sample=smp, n=int(np.isfinite(d.residual).sum()), median_residual=med(d),
+                         lo=np.nanquantile(b, 0.05), hi=np.nanquantile(b, 0.95),
+                         minus_era5=med(d) - med(era), minus_era5_lo=np.nanquantile(b - e_boot, 0.05),
+                         minus_era5_hi=np.nanquantile(b - e_boot, 0.95), r_residual_EF=r, p_perm=p))
+    return pd.DataFrame(rows)
+
+
+def _boot_years_md(years, n_boot, seed=0):
+    rng = np.random.default_rng(seed)
+    uniq = np.array(sorted(set(int(y) for y in years)))
+    return [rng.choice(uniq, uniq.size) for _ in range(n_boot)]
+
+
+def criteria_sensitivity(cfg, mem: pd.DataFrame, event: str | None, fractions=(0.5, 0.75, 0.9)) -> pd.DataFrame:
+    """Sensitivity of 08's counts to the rules: per timing tolerance (``diag_tolerances``) the median matched -
+    chance, the matched members' median residual and ERA5's excess over it (all events; and the target event);
+    per ridge fraction the median number of ridge members, the events with none and the target event's count."""
+    rows = []
+    m, e = mem[mem.group != "ERA5"], mem[mem.group == "ERA5"].set_index("event")
+    for tol in cfg.diag_tolerances:
+        g = m.groupby("event")
+        mmc = g.apply(lambda d: (d[f"status_{tol}"] == "matched").mean() - d[f"chance_{tol}"].mean())
+        mres = g.apply(lambda d: d.loc[d[f"status_{tol}"] == "matched", "residual"].median())
+        exc = e.residual.reindex(mres.index) - mres
+        rows.append(dict(rule=f"timing +-{tol} d", median_matched_minus_chance=mmc.median(),
+                         median_matched_residual=mres.median(), median_era5_excess=exc.median(),
+                         events_with_matched=int(mres.notna().sum()),
+                         target_matched_minus_chance=mmc.get(event, np.nan), target_era5_excess=exc.get(event, np.nan)))
+    for fr in fractions:
+        cnt = {}
+        for ev, d in m.groupby("event"):
+            ee = e.loc[ev, "eddy_phase"]
+            cnt[ev] = int((d.eddy_phase >= fr * ee).sum()) if ee > 0 else np.nan
+        c = pd.Series(cnt)
+        rows.append(dict(rule=f"ridge >= {fr:.0%} of ERA5", median_ridge_members=c.median(),
+                         events_with_none=int((c == 0).sum()), events_counted=int(c.notna().sum()),
+                         target_ridge_members=c.get(event, np.nan)))
+    return pd.DataFrame(rows)
+
+
+def plot_conditioning(cfg, cres: pd.DataFrame, csum: pd.DataFrame, own: pd.DataFrame, *, title: str):
+    """Left: residual distributions under each conditioning (box: 25-75 %, whiskers 5-95 %, dot: median with
+    the year-resampled interval). Right: residual against pre-onset EF anomaly for ERA5 events and model own
+    events, with binned medians."""
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(20, 7.5), gridspec_kw=dict(width_ratios=[1.3, 1]))
+    order = list(csum["sample"])
+    for k, smp in enumerate(order):
+        d = cres[cres["sample"] == smp].residual.dropna().values
+        q = np.quantile(d, [0.05, 0.25, 0.5, 0.75, 0.95])
+        col = "k" if smp.startswith("ERA5") else ("#e4572e" if "own" in smp else "#1f6fbf")
+        a1.add_patch(plt.Rectangle((k - 0.3, q[1]), 0.6, q[3] - q[1], fc=col, alpha=0.25, ec=col))
+        a1.plot([k, k], [q[0], q[1]], color=col)
+        a1.plot([k, k], [q[3], q[4]], color=col)
+        r = csum[csum["sample"] == smp].iloc[0]
+        a1.errorbar(k, r.median_residual, yerr=[[r.median_residual - r.lo], [r.hi - r.median_residual]], fmt="o",
+                    color=col, capsize=5, ms=8)
+        a1.text(k, q[4] + 0.15, f"n={r.n}", ha="center", fontsize="small")
+    a1.axhline(0, color="k", lw=0.8)
+    e_med = csum.loc[csum["sample"] == "ERA5 events", "median_residual"].iloc[0]
+    a1.axhline(e_med, color="k", ls="--", lw=0.8)
+    a1.set_xticks(range(len(order)))
+    a1.set_xticklabels([o.replace(", ", ",\n") for o in order], fontsize="small")
+    a1.set_xlim(-0.6, len(order) - 0.4)
+    a1.set_ylabel("onset-phase T2m minus the model's ridge-EF regression (K)")
+    a1.set_title("residual under each conditioning (dashed: ERA5 events' median)")
+    for smp, col in (("model own events", "#e4572e"), ("ERA5 events", "k")):
+        d = own[own["sample"] == smp].dropna(subset=["EF_pre", "residual"])
+        a2.scatter(d.EF_pre, d.residual, s=8 if smp.startswith("model") else 40, c=col,
+                   alpha=0.25 if smp.startswith("model") else 0.9, label=smp)
+        bins = np.quantile(d.EF_pre, np.linspace(0, 1, 6))
+        idx = np.clip(np.digitize(d.EF_pre, bins[1:-1]), 0, 4)
+        mx = [d.EF_pre[idx == i].median() for i in range(5)]
+        my = [d.residual[idx == i].median() for i in range(5)]
+        a2.plot(mx, my, "-o", color=col, lw=2.5, ms=7, mec="w")
+    a2.axhline(0, color="0.6", lw=0.8)
+    a2.axvline(0, color="0.6", lw=0.8)
+    a2.set_xlabel("pre-onset EF anomaly")
+    a2.set_ylabel("residual (K)")
+    a2.set_title("residual against antecedent dryness, each on its own events (lines: quintile medians)")
+    a2.legend(frameon=False)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    return fig
+
+
 def _perm_spearman(x, y, n: int = 5000, seed: int = 0):
     """Spearman r and a two-sided permutation p-value (events treated as exchangeable)."""
     ok = np.isfinite(x) & np.isfinite(y)
