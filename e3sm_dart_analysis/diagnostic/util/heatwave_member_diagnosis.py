@@ -47,17 +47,20 @@ def _nanmean(x, axis=None):
 # Reference event and series
 # ---------------------------------------------------------------------------
 def reference_event(cfg, events: pd.DataFrame, an: dict) -> dict:
-    """The observed event of ``diag_event`` in ``target_year``: day indices of onset ``o``, peak ``p`` (largest
-    ERA5 anomaly within the event) and end ``e``, plus its ERA5 metrics."""
+    """The observed event of ``target_year`` whose days include ``diag_event`` (the 27 June onset of the
+    daily-mean definition; other heat wave definitions can start it earlier): day indices of onset ``o``, peak
+    ``p`` (largest ERA5 anomaly within the event) and end ``e``, plus its ERA5 metrics."""
     ty = cfg.target_year
-    ev = events[(events.group == "ERA5") & (events.year == ty) & (events.onset == cfg.diag_event)]
+    days = calendar_days(cfg)
+    k = int(np.nonzero(days.strftime("%m-%d") == cfg.diag_event)[0][0])
+    ev = events[(events.group == "ERA5") & (events.year == ty)]
+    ev = ev[(ev.onset_index <= k) & (ev.onset_index + ev.days > k)]
     if ev.empty:
-        raise ValueError(f"no ERA5 event with onset {cfg.diag_event} in {ty}")
+        raise ValueError(f"no ERA5 event in {ty} covers {cfg.diag_event}")
     ev = ev.iloc[0]
     o, n = int(ev.onset_index), int(ev.days)
     t = an["obs"]["TREFHT"][ty - int(cfg.years[0])]
     p = o + int(np.nanargmax(t[o:o + n]))
-    days = calendar_days(cfg)
     return dict(o=o, p=p, e=o + n - 1, onset=days[o].strftime("%m-%d"), peak=days[p].strftime("%m-%d"),
                 end=days[o + n - 1].strftime("%m-%d"), days=n, onset_warming=float(ev.onset_warming),
                 year=ty)
