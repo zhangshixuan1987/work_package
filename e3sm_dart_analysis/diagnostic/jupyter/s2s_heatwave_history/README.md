@@ -45,3 +45,10 @@ root, `<case>/<ENxx>/post`), `ERA5LAND_ROOT`, `AMIP_ROOT` (compatibility check),
 "s2s_heatwave_history"`, `CASE_OVERRIDES` (changes to the `HeatwaveHistorySettings` defaults), `FORCE_COMPUTE` /
 `FORCE_INPUTS`. Products are saved with the settings they were computed from and read back when unchanged; the first
 run reads 2 x 390 members (about an hour with 16 workers).
+
+**Heat wave definition** (`heatwave_definition`, after Perkins and Alexander 2013): `"CTM90"` (default, daily-mean
+T2m, TREFHT), `"CTX90"` (daily maximum, TREFHTMX, the paper's CTX90pct) or `"CTN90"` (daily minimum, TREFHTMN): at
+least 3 days above the calendar-day 90th percentile (15-day window) of that temperature. Set it with
+`CASE_OVERRIDES={"heatwave_definition": "CTX90"}`; the other definitions write to the subfolder `<definition>/` of
+the data and figure folders, and every figure names its definition in the bottom-right corner. The ERA5 TREFHTMX /
+TREFHTMN files (`ERA5/1x1/daily`) are the UTC-day extremes of the hourly 2-m maximum / minimum temperature.

@@ -62,6 +62,7 @@ def _sel_box(da, box):
 # ---------------------------------------------------------------------------
 def _model_field_path(cfg, source: str, year: int, member: int, var: str) -> Path:
     fvar, comp, _ = _MODEL_FIELD[var]
+    fvar = cfg.temperature_variable if var == "TREFHT" else fvar
     case = cfg.case_template.format(source=source, year=year, month=cfg.init_month)
     m1 = (pd.Timestamp(year, cfg.init_month, 1) + pd.Timedelta(days=cfg.n_days - 1)).month
     return Path(cfg.hindcast_root) / _MODEL_FILE.format(case=case, member=member, comp=comp, var=fvar, year=year,
@@ -71,7 +72,8 @@ def _model_field_path(cfg, source: str, year: int, member: int, var: str) -> Pat
 def _read_model_field(path: Path, var: str, box: dict, n_days: int):
     if not path.is_file():
         return None
-    fvar, _, lev = _MODEL_FIELD[var]
+    _, _, lev = _MODEL_FIELD[var]
+    fvar = path.name.rsplit("_", 2)[0]
     with xr.open_dataset(path, decode_times=False) as ds:
         da = ds[fvar] if lev is None else ds[fvar].sel(plev=lev)
         a = _sel_box(da, box).values[:n_days].astype("float32")
@@ -103,8 +105,9 @@ def _read_era5_year(job):
     days = pd.date_range(f"{year}-{cfg.init_month:02d}-01", periods=cfg.n_days, freq="D")
     out = {}
     for v in FIELD_VARS:
-        with xr.open_dataset(Path(observation_root) / _ERA5_DAILY.format(name=v, year=int(year))) as ds:
-            da = _normalize(ds[v])
+        fv = cfg.temperature_variable if v == "TREFHT" else v
+        with xr.open_dataset(Path(observation_root) / _ERA5_DAILY.format(name=fv, year=int(year))) as ds:
+            da = _normalize(ds[fv])
             da = da.assign_coords(time=da.time.dt.floor("D")).reindex(time=days.values)
             da = _sel_box(da, cfg.field_box).load()
             out[v] = (_convert(da, v) if v == "Z500" else da).values.astype("float32")
@@ -235,7 +238,8 @@ def read_land_series(cfg, source: str | None, observation_root=None, land_suppor
     nodes, top = _layer_weights(cfg)
     tmpl = _model_field_path(cfg, source, int(years[0]), 0, "TREFHT")
     with xr.open_dataset(tmpl, decode_times=False) as ds:
-        weights = _weights(_sel_box(ds["TREFHT"].isel(time=0), cfg.region).load(), cfg, land_support_dir)["region"]
+        weights = _weights(_sel_box(ds[cfg.temperature_variable].isel(time=0), cfg.region).load(), cfg,
+                           land_support_dir)["region"]
     jobs = [(cfg, source, int(y), int(m), weights, nodes, top) for y in years for m in range(cfg.members)]
     print(f"[READ] {source}: land and radiation series of {len(jobs)} members ({cfg.workers} workers)", flush=True)
     res = _parallel_map(_read_member_land, jobs, cfg.workers)

@@ -203,6 +203,11 @@ class HeatwaveHistorySettings(_Settings):
     ridge_box: dict = field(default_factory=lambda: dict(lat=(35.0, 50.0), lon=(250.0, 280.0)))
     variables: tuple = ("TREFHT", "PRECT", "LHFLX", "SHFLX", "Z500", "SOILWATER_10CM")
     soil_depth_cm: float = 10.0                 # ERA5-Land soil water summed over 0 to this depth (model SOILWATER_10CM)
+    # heat wave definition (Perkins and Alexander 2013): the daily temperature the events, thresholds and T metrics
+    # use; CTM90 daily mean (TREFHT), CTX90 daily maximum (TREFHTMX), CTN90 daily minimum (TREFHTMN). Everything
+    # else (percentile, +-half_window days, >= min_event_days) is shared. Outputs other than CTM90 go to
+    # data|figure/s2s_heatwave_history/<definition>/.
+    heatwave_definition: str = "CTM90"
     percentile: float = 0.9
     half_window: int = 7                        # days on either side: calendar-day climatology and percentile
     min_event_days: int = 3
@@ -227,6 +232,11 @@ class HeatwaveHistorySettings(_Settings):
     diag_tolerance: int = 5                     # primary onset tolerance (days), fixed before the analysis
     diag_tolerances: tuple = (3, 5, 7)          # sensitivity of the timing classification
     diag_lags: tuple = (-15, 15)                # days around the onset in the alignment composites
+
+    @property
+    def temperature_variable(self) -> str:
+        """Model and ERA5 daily variable of ``heatwave_definition`` (read into the ``TREFHT`` series)."""
+        return {"CTM90": "TREFHT", "CTX90": "TREFHTMX", "CTN90": "TREFHTMN"}[self.heatwave_definition]
     diag_ridge_fraction: float = 0.75           # a "ridge member": onset-phase eddy ridge >= this fraction of ERA5's
     # circulation fields and land/energy state of the target year (s2s_heatwave_history 07); rules fixed before use
     field_box: dict = field(default_factory=lambda: dict(lat=(20.0, 60.0), lon=(190.0, 310.0)))  # anomaly maps

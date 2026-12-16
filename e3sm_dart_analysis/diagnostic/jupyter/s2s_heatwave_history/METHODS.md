@@ -48,6 +48,10 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
 * **Thresholds (detection)**: *observed*: raw model T2m above ERA5's percentile, T_m - mu_ERA5 > Q90_ERA5 - mu_ERA5
   (can the model reach the observed magnitude?); *model*: T_m - mu_m > Q90_m - mu_m, the hindcasts' own percentile
   and climatology, drift removed (an unusual event for the model's own climate). Both kept.
+* **Heat wave definition** (`heatwave_definition`): the temperature behind the detection and every T2m metric.
+  Default CTM90 (daily mean TREFHT; the results below). CTX90 (daily maximum: model TREFHTMX, ERA5 the UTC-day maximum
+  of the hourly mx2t) is the CTX90pct of Perkins and Alexander (2013); CTN90 uses the daily minimum. Same window,
+  percentile and minimum duration; outputs in the subfolder `<definition>/`.
 * **Detection and diagnostic references are separate** (`event_metrics`, `event_table`; since 2026-12-15).
   The threshold only selects the event days. Every event diagnostic without suffix (T2m peak, onset-phase and
   pre-onset anomaly, warming across the onset, and all process anomalies) and every composite is against the

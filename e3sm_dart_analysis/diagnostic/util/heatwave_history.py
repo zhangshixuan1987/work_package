@@ -49,6 +49,23 @@ _MODEL_FILE = "{case}/EN{member:02d}/post/{comp}/180x360_aave/ts/daily/0yr/{var}
 _REF_YEAR = 2001                                 # a non-leap year for calendar dates (Feb is never simulated)
 _INPUT_KEYS = ("sources", "case_template", "years", "init_month", "members", "n_days", "region", "ridge_box",
                "variables", "soil_depth_cm")
+DEFINITION_LABELS = {"CTM90": "CTM90pct: daily-mean T2m", "CTX90": "CTX90pct: daily-maximum T2m (Perkins and Alexander 2013)",
+                     "CTN90": "CTN90pct: daily-minimum T2m (Perkins and Alexander 2013)"}
+
+
+def file_variable(cfg, var: str) -> str:
+    """The file variable behind a series name: ``TREFHT`` is the temperature of ``heatwave_definition``."""
+    return cfg.temperature_variable if var == "TREFHT" else var
+
+
+def definition_saver(save, cfg):
+    """``save`` that first writes the heat wave definition in the bottom-right corner of the figure."""
+    def wrapped(fig, name):
+        fig.text(0.995, 0.002, f"heat wave definition {DEFINITION_LABELS[cfg.heatwave_definition]}; "
+                 f"{cfg.percentile * 100:.0f}th percentile, >= {cfg.min_event_days} days", ha="right", va="bottom",
+                 fontsize="x-small", color="0.35")
+        return save(fig, name)
+    return wrapped
 _ANALYSIS_KEYS = _INPUT_KEYS + ("percentile", "half_window", "min_event_days", "search_window", "pre_onset_days",
                                 "antecedent_days", "onset_tolerance_days", "skill_windows", "composite_lags",
                                 "n_boot", "target_year")
@@ -86,8 +103,9 @@ def _area_mean(values: np.ndarray, w: np.ndarray) -> np.ndarray:
 def _member_paths(cfg: HeatwaveHistorySettings, source: str, year: int, member: int) -> dict:
     case = cfg.case_template.format(source=source, year=year, month=cfg.init_month)
     m1 = (pd.Timestamp(year, cfg.init_month, 1) + pd.Timedelta(days=cfg.n_days - 1)).month
-    return {v: Path(cfg.hindcast_root) / _MODEL_FILE.format(case=case, member=member, comp=COMPONENT[v], var=v,
-                                                             year=year, m0=cfg.init_month, m1=m1)
+    return {v: Path(cfg.hindcast_root) / _MODEL_FILE.format(case=case, member=member, comp=COMPONENT[v],
+                                                             var=file_variable(cfg, v), year=year,
+                                                             m0=cfg.init_month, m1=m1)
             for v in cfg.variables}
 
 
@@ -100,7 +118,7 @@ def _read_member(job) -> dict:
             out[var] = None
             continue
         with xr.open_dataset(path, decode_times=False) as ds:
-            da = ds[var].sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+            da = ds[Path(path).name.rsplit("_", 2)[0]].sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
             values = da.values[:n_days].astype("float64")
         series = _area_mean(values, weights[DOMAIN.get(var, "region")]) * MODEL_SCALE.get(var, 1.0)
         out[var] = series if series.size == n_days else None
@@ -170,10 +188,11 @@ def read_observations(cfg: HeatwaveHistorySettings, observation_root, land_suppo
         rows = []
         for y in years:
             days = pd.date_range(f"{y}-{cfg.init_month:02d}-01", periods=cfg.n_days, freq="D")
-            f = Path(observation_root) / _ERA5_DAILY.format(name=var, year=int(y))
+            fv = file_variable(cfg, var)
+            f = Path(observation_root) / _ERA5_DAILY.format(name=fv, year=int(y))
             with xr.open_dataset(f) as ds:
-                da = _normalize(ds[var])
-                units = ds[var].attrs.get("units", "")
+                da = _normalize(ds[fv])
+                units = ds[fv].attrs.get("units", "")
                 da = da.assign_coords(time=da.time.dt.floor("D")).reindex(time=days.values)
                 da = da.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"])).load()
             if weights is None:
@@ -758,6 +777,12 @@ def compatibility(cfg, model: dict, obs: xr.Dataset, *, observation_root, amip_r
     end = str((pd.Timestamp(start) + pd.Timedelta(days=cfg.n_days - 1)).date())
     rows = {}
     for var, box in (("TREFHT", cfg.region), ("Z500", cfg.ridge_box)):
+        if var == "TREFHT" and cfg.heatwave_definition != "CTM90":   # the AMIP reference is daily-mean T2m only
+            sel = obs.sel(year=years)
+            for s in model:
+                rows[(var, f"{s} - ERA5 (daily)")] = (model[s][var].sel(year=years).mean(("year", "member")).values
+                                                     - sel[var].mean("year").values)
+            continue
         cl = climatologies(var, start, end, years, dict(lat=box["lat"], lon=box["lon"]), observation_root=observation_root,
                            amip_root=amip_root, amip_cases=cfg.amip_cases, land_support_dir=land_support_dir)
         w = _weights(cl["clim_obs"].isel(time=0), cfg, land_support_dir)[DOMAIN.get(var, "region")]
@@ -782,10 +807,14 @@ class HeatwaveHistory:
     def __init__(self, settings: HeatwaveHistorySettings, *, force_compute: bool = False, force_inputs: bool = False):
         self.cfg = settings
         p = settings.paths
-        self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, output_root=p.diagnostic_output_root)
+        sub = () if settings.heatwave_definition == "CTM90" else (settings.heatwave_definition,)
+        self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, *sub,
+                                                              output_root=p.diagnostic_output_root)
+        print(f"[DEFINITION] {DEFINITION_LABELS[settings.heatwave_definition]}")
         self.force, self.force_inputs = force_compute or force_inputs, force_inputs
-        self.input_stamp = settings.stamp(*_INPUT_KEYS) + "|history_v1"
-        self.stamp = settings.stamp(*_ANALYSIS_KEYS) + "|history_v1"
+        dstamp = "" if settings.heatwave_definition == "CTM90" else f"|{settings.heatwave_definition}"
+        self.input_stamp = settings.stamp(*_INPUT_KEYS) + "|history_v1" + dstamp
+        self.stamp = settings.stamp(*_ANALYSIS_KEYS) + "|history_v1" + dstamp
         print(f"[DATA] {self.data_dir}\n[FIGURE] {self.figure_dir}")
 
     # inputs ------------------------------------------------------------------
