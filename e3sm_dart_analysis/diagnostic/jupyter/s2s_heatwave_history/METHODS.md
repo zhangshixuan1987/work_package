@@ -293,6 +293,45 @@ residual rows are for the daily maximum with the daily mean in brackets.
   deficit. With the observed deep-soil dryness and sunshine the observed onset is within the model's statistics.
 * Caveats: window FSDS is partly a response to the ridge (the 0.8 K residual, 0.5 K for the daily mean, is an
   upper bound on the agreement); ELM and ERA5-Land soil water are compared by percentile or own-SD standardization; FOSIRL `H2OSOI` is
-  missing for 1980, 1982, 1983 and 2004-2009 (not post-processed; root-zone fits use 670 of 760 rows); edge maxima
+  missing for 1980, 1982, 1983 and 2004-2009 (not in the model's daily ELM output of those runs: their `elm.h1` stream carries 9 variables, without soil water, in every member; root-zone fits use 670 of 760 rows); edge maxima
   only bound the ridge position; one event, 20 members.
 
+## 6. Every observed event, member by member (notebook 08; step 5 of the 2012 diagnosis)
+
+**Method** (`util/heatwave_member_diagnosis.all_event_diagnosis`, `event_diagnosis_summary`; rules of 06, fixed
+before): for each ERA5 event with onset 1 June-31 July, the reference is its own onset, peak and end; the 20 members
+of its year get 06's member table (timing within +-5 days against each member's chance rate, warming across the
+observed onset, onset-phase eddy ridge, pre-onset EF and soil water; ridge member >= 75 % of ERA5's eddy ridge, land
+member <= half of ERA5's EF anomaly), and 06's regression T2m(onset day + 7) = alpha + a eddy ridge + b EF(week
+before) is fitted on that calendar window over all other years (sources pooled) and applied to ERA5 and the members.
+**Selection control**: ERA5 is hot on its event dates by construction, so its residual is positive; members matched
+to the event are selected the same way, and ERA5's residual minus their median (`era5_excess_residual`) is what the
+model's relation misses. 06's alignment views and other-year chance baseline are not repeated per event.
+Across-event relations: Spearman r with permutation p (events share years: indicative).
+
+**Results (2026-12-15).** Daily maximum, 34 events [daily mean, 31 events]; median and 5-95 % over events, 2012
+(23 Jun event [27 Jun]) and its percentile.
+
+| Metric | Events | 2012 | Reading |
+|---|---|---|---|
+| matched - chance (+-5 d) | -0.02 (-0.14 to +0.15) [+0.01] | +0.11, 88th [+0.11, 90th] | no timing information in general; 2012 among the better |
+| member median warming at the observed onset | 0.2 K, 6 % of ERA5's | 0.96 K [-0.40 K] | observed onsets are not forecast |
+| ridge members of 20 | 4 (0-10); none in 4 of 30 events [3; 6] | 0, 7th [2] | 2012's circulation miss is rare; its ERA5 eddy ridge +52 m is at the 93rd percentile |
+| land members of 20 | 6 (2-11) [7] | 5 [8] | typical, although ERA5 2012 EF and soil water are at the 10th [5-8th] percentile |
+| ridge and land members | 1; none in 14 of 34 events [0; 17 of 31] | 0 | the joint state is rare everywhere |
+| ERA5 residual (ridge + EF) | +1.65 K (-0.5 to +3.5) [+1.04 K] | +2.2 K, 75th [+2.3 K, 89th] | |
+| matched members' residual | +1.88 K [+1.42 K] | +1.6 K [+1.3 K] | selection gives as much as ERA5's residual |
+| ERA5 beyond the matched members | -0.56 K (-2.5 to +2.2) [-0.33 K] | +0.59 K, 82nd [+0.94 K, 91st] | |
+| r(ERA5 excess, pre-onset EF / soil water) | -0.10 / -0.14 (p 0.6 / 0.5) [+0.19 / +0.10] | | no sign of a too-weak land response |
+| r(ERA5 residual, ERA5 eddy ridge) | -0.39 (p 0.03) [-0.40] | | stronger ridges leave less unexplained |
+
+* **Reading.** The features of the 2012 forecast are those of most observed events (chance timing, little warming at
+  the observed onset, land members as often as elsewhere), except the circulation: 2012 needs one of the strongest
+  observed eddy ridges and no member produces 75 % of it. The ERA5 residual of 06 (+3.3 K on the fixed 27 Jun-4 Jul
+  window) and of 07 (+0.8 K with root-zone water and shortwave) includes the selection of a hot observed event; on the
+  event's own window and against matched members 2012 exceeds the model's relation by +0.6 K [+0.9 K]. Across events
+  this excess does not grow with pre-onset dryness: the 2012 forecast lacks the land state (06, 07), not the land
+  response.
+* Caveats: events share years and members; the ridge and land criteria are relative to ERA5 (easier when ERA5's
+  anomaly is small, harder for 2012's strong ridge); the regression window starts at each event's onset (8 days),
+  06 uses the fixed 27 June window.

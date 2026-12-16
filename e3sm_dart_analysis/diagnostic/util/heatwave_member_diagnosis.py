@@ -289,14 +289,18 @@ def _loyo_r2(X, y, years):
     return float(1 - np.nansum((y - pred) ** 2) / np.nansum((y - y.mean()) ** 2))
 
 
-def out_of_sample_fit(cfg, bt: pd.DataFrame, ridge: str = "ridge_eddy_onset") -> tuple[pd.DataFrame, pd.DataFrame]:
+def out_of_sample_fit(cfg, bt: pd.DataFrame, ridge: str = "ridge_eddy_onset", *, onset: str | None = None,
+                      year: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Fit T_onset = alpha + a ridge/10 m + b EF_pre/0.1 on the ``bridge_target`` window (27 Jun-4 Jul; EF over
     20-26 Jun) of every year except the target year, per source, for the sources pooled (common a and b, one
     intercept per source) and for ERA5; leave-one-year-out cross-validated R2 of ridge only, EF only and both.
     Applied to the target year: per series and coefficient set (own, common) the ridge term, EF term, intercept,
-    fitted and actual T and the residual (also in units of the training residual SD)."""
-    w = bt[(bt.onset == cfg.bridge_target)].dropna(subset=["T_onset", ridge, "EF_pre"])
-    train, test = w[w.year != cfg.target_year], w[w.year == cfg.target_year]
+    fitted and actual T and the residual (also in units of the training residual SD). ``onset``, ``year``: another
+    window (a calendar onset in ``bt.onset``) and held-out year (step 5: every observed event)."""
+    onset = cfg.bridge_target if onset is None else onset
+    year = cfg.target_year if year is None else year
+    w = bt[(bt.onset == onset)].dropna(subset=["T_onset", ridge, "EF_pre"])
+    train, test = w[w.year != year], w[w.year == year]
     X = lambda d: np.column_stack([d[ridge].values / 10.0, d.EF_pre.values / 0.1])
     coefs, fits = [], {}
     for g in GROUP_ORDER + ("common",):
@@ -336,6 +340,205 @@ def out_of_sample_fit(cfg, bt: pd.DataFrame, ridge: str = "ridge_eddy_onset") ->
                              EF_pre=r.EF_pre, intercept=alpha, ridge_term=rt, ef_term=et, fitted=fit,
                              actual=r.T_onset, residual=r.T_onset - fit, residual_sd_units=(r.T_onset - fit) / sd))
     return pd.DataFrame(coefs), pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
+# Step 5: the same diagnosis for every observed event
+# ---------------------------------------------------------------------------
+def event_reference(cfg, ev, an: dict) -> dict:
+    """``reference_event`` for one ERA5 row of the event table: onset ``o``, peak ``p`` (largest ERA5 anomaly
+    within the event), end ``e``."""
+    days = calendar_days(cfg)
+    o, n, y = int(ev.onset_index), int(ev.days), int(ev.year)
+    t = an["obs"]["TREFHT"][y - int(cfg.years[0])]
+    p = o + int(np.nanargmax(t[o:o + n]))
+    return dict(o=o, p=p, e=o + n - 1, onset=days[o].strftime("%m-%d"), peak=days[p].strftime("%m-%d"),
+                end=days[o + n - 1].strftime("%m-%d"), days=n, onset_warming=float(ev.onset_warming), year=y)
+
+
+def window_table(cfg, an: dict, o: int) -> pd.DataFrame:
+    """The regression variables of notebook 05 on the window of onset day ``o`` (every year, ERA5 and every
+    member): T2m and ridge over the onset day and the ``bridge_onset_days`` - 1 after, EF over the
+    ``pre_onset_days`` before; anomalies against each one's leave-one-year-out climatology."""
+    L, P = cfg.bridge_onset_days, cfg.pre_onset_days
+    mmdd = calendar_days(cfg)[o].strftime("%m-%d")
+    years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
+    rows = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        for g in GROUP_ORDER:
+            a = an["obs"] if g == "ERA5" else an[g]
+            T = a["TREFHT"] if g != "ERA5" else a["TREFHT"][:, None, :]
+            get = (lambda v: a[v][:, None, :]) if g == "ERA5" else (lambda v: a[v])
+            t_on = np.nanmean(T[..., o:o + L], -1)
+            z_on = np.nanmean(get("Z500_eddy")[..., o:o + L], -1)
+            zb_on = np.nanmean(get("Z500")[..., o:o + L], -1)
+            ef = np.nanmean(get("EF")[..., max(o - P, 0):o], -1)
+            for i, y in enumerate(years):
+                for j in range(T.shape[1]):
+                    if np.isfinite(t_on[i, j]):
+                        rows.append(dict(group=g, year=int(y), member=-1 if g == "ERA5" else j, onset=mmdd,
+                                         T_onset=t_on[i, j], ridge_eddy_onset=z_on[i, j], ridge_onset=zb_on[i, j],
+                                         EF_pre=ef[i, j]))
+    return pd.DataFrame(rows)
+
+
+def all_event_diagnosis(cfg, model: dict, obs, an: dict, events: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Steps 1 and 3 of the target-year diagnosis for every ERA5 event with onset in ``search_window``: the member
+    table on that event's dates (members of its year, model threshold; timing with the chance rate, warming,
+    eddy ridge, EF, soil water) and the onset regression fitted without its year on a window starting on its
+    onset, applied to ERA5 and the members. **Selection control**: ERA5 is selected for being hot on these dates,
+    so its residual is positive by construction; the members matched to the event (own event within
+    ``diag_tolerance``) are selected the same way, and ``era5_excess_residual`` is ERA5's residual minus theirs. Returns the member rows (all events) and one summary row per event.
+    Criteria as in notebook 06: a ridge member has an onset-phase eddy ridge >= ``diag_ridge_fraction`` of
+    ERA5's (only when ERA5's is positive); a land member a pre-onset EF anomaly <= half of ERA5's (only when
+    ERA5's is negative)."""
+    obs_ev = events[(events.group == "ERA5")].sort_values(["year", "onset_index"])
+    tol, fr = cfg.diag_tolerance, cfg.diag_ridge_fraction
+    members, summary = [], []
+    for ev in obs_ev.itertuples():
+        ref = event_reference(cfg, ev, an)
+        tab = member_table(cfg, model, obs, an, ref, ref["year"])
+        _, pred = out_of_sample_fit(cfg, window_table(cfg, an, ref["o"]), "ridge_eddy_onset",
+                                    onset=calendar_days(cfg)[ref["o"]].strftime("%m-%d"), year=ref["year"])
+        pred = pred[pred.coefficients == "common"][["group", "member", "ridge_term", "ef_term", "fitted", "actual",
+                                                     "residual", "residual_sd_units"]]
+        tab = tab.merge(pred, on=["group", "member"], how="left")
+        tab.insert(0, "event", f"{ref['year']}-{ref['onset']}")
+        members.append(tab)
+        e, m = tab[tab.group == "ERA5"].iloc[0], tab[tab.group != "ERA5"]
+        ridge_ok = m.eddy_phase >= fr * e.eddy_phase if e.eddy_phase > 0 else pd.Series(False, index=m.index)
+        land_ok = m.EF_pre <= 0.5 * e.EF_pre if e.EF_pre < 0 else pd.Series(False, index=m.index)
+        matched = (m[f"status_{tol}"] == "matched").mean()
+        chance = m[f"chance_{tol}"].mean()
+        summary.append(dict(
+            event=f"{ref['year']}-{ref['onset']}", year=ref["year"], onset=ref["onset"], end=ref["end"],
+            days=ref["days"], peak_anomaly=float(ev.peak_anomaly), accumulated_exceedance=float(ev.accumulated_exceedance),
+            phase_days=ref["p"] - ref["o"] + 1, members=len(m),
+            era5_warming=e.T_warming, member_warming=m.T_warming.median(),
+            warming_ratio=m.T_warming.median() / e.T_warming if e.T_warming > 0 else np.nan,
+            matched=matched, chance=chance, matched_minus_chance=matched - chance,
+            era5_eddy_phase=e.eddy_phase, member_eddy_phase=m.eddy_phase.median(),
+            ridge_members=int(ridge_ok.sum()) if e.eddy_phase > 0 else np.nan,
+            era5_EF_pre=e.EF_pre, member_EF_pre=m.EF_pre.median(),
+            land_members=int(land_ok.sum()) if e.EF_pre < 0 else np.nan,
+            both_members=int((ridge_ok & land_ok).sum()),
+            era5_SM_pre=e.SM_pre, member_SM_pre=m.SM_pre.median(), era5_rain_ante=e.rain_ante,
+            era5_ridge_term=e.ridge_term, era5_ef_term=e.ef_term, era5_fitted=e.fitted, era5_actual=e.actual,
+            era5_residual=e.residual, era5_residual_sd=e.residual_sd_units, member_residual=m.residual.median(),
+            matched_member_residual=m.loc[m[f"status_{tol}"] == "matched", "residual"].median(),
+            era5_excess_residual=e.residual - m.loc[m[f"status_{tol}"] == "matched", "residual"].median()))
+    return pd.concat(members, ignore_index=True), pd.DataFrame(summary)
+
+
+def _perm_spearman(x, y, n: int = 5000, seed: int = 0):
+    """Spearman r and a two-sided permutation p-value (events treated as exchangeable)."""
+    ok = np.isfinite(x) & np.isfinite(y)
+    rx, ry = pd.Series(x[ok]).rank().values, pd.Series(y[ok]).rank().values
+    r = float(np.corrcoef(rx, ry)[0, 1])
+    rng = np.random.default_rng(seed)
+    null = np.array([np.corrcoef(rx, rng.permutation(ry))[0, 1] for _ in range(n)])
+    return r, float((np.abs(null) >= abs(r)).mean()), int(ok.sum())
+
+
+def event_diagnosis_summary(cfg, summ: pd.DataFrame, event: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(1) Each metric over all events: median, 5-95 %, and the percentile of ``event`` (default the target-year
+    event of ``diag_event``); (2) across events, Spearman r (permutation p) of the ERA5 residual with ERA5's
+    preconditioning (pre-onset EF, soil water, antecedent rain) and of the timing and warming metrics with the
+    ridge and land member counts. Events overlap in years (several per summer): read the p-values as indicative."""
+    metrics = ["matched_minus_chance", "warming_ratio", "member_warming", "ridge_members", "land_members",
+               "both_members", "era5_eddy_phase", "member_eddy_phase", "era5_EF_pre", "era5_SM_pre", "era5_residual",
+               "era5_residual_sd", "member_residual", "matched_member_residual", "era5_excess_residual"]
+    rows = []
+    for k in metrics:
+        v = summ[k].astype(float).values
+        f = v[np.isfinite(v)]
+        x = float(summ.loc[summ.event == event, k].iloc[0]) if event is not None and (summ.event == event).any() else np.nan
+        rows.append(dict(metric=k, n_events=f.size, median=np.median(f) if f.size else np.nan,
+                         lo=np.quantile(f, 0.05) if f.size else np.nan, hi=np.quantile(f, 0.95) if f.size else np.nan,
+                         target=x, target_percentile=float((f < x).mean() + 0.5 * (f == x).mean()) if f.size and np.isfinite(x) else np.nan,
+                         events_with_none=int((f == 0).sum()) if k.endswith("_members") else np.nan))
+    pairs = [("era5_residual", "era5_EF_pre"), ("era5_residual", "era5_SM_pre"), ("era5_residual", "era5_rain_ante"),
+             ("era5_excess_residual", "era5_EF_pre"), ("era5_excess_residual", "era5_SM_pre"),
+             ("era5_residual", "era5_eddy_phase"), ("member_warming", "member_eddy_phase"),
+             ("matched_minus_chance", "era5_eddy_phase"), ("warming_ratio", "era5_EF_pre")]
+    rel = []
+    for a, b in pairs:
+        r, p, n = _perm_spearman(summ[a].astype(float).values, summ[b].astype(float).values)
+        rel.append(dict(y=a, x=b, spearman_r=r, p_perm=p, n_events=n))
+    return pd.DataFrame(rows), pd.DataFrame(rel)
+
+
+def plot_all_events(cfg, summ: pd.DataFrame, event: str | None, *, title: str):
+    """Six panels over all observed events (target event starred): matched - chance; member against ERA5 warming;
+    ridge and land member counts; ERA5 onset-phase T2m split into the regression's ridge, EF and residual terms;
+    ERA5 residual against the matched members' (selection control); ERA5's excess residual against its pre-onset
+    EF."""
+    fig, axes = plt.subplots(2, 3, figsize=(21, 12))
+    s = summ.reset_index(drop=True)
+    hl = s.event == event if event is not None else pd.Series(False, index=s.index)
+    x = np.arange(len(s))
+    ax = axes[0, 0]
+    ax.bar(x, s.matched_minus_chance, color=np.where(hl, "gold", "0.55"), edgecolor="k", lw=0.4)
+    ax.axhline(0, color="k", lw=0.8)
+    ax.set_xticks(x)
+    ax.set_xticklabels(s.event, rotation=90, fontsize="x-small")
+    ax.set_ylabel(f"matched - chance (+-{cfg.diag_tolerance} d)")
+    ax.set_title("timing: members of the event's year")
+    ax = axes[0, 1]
+    ax.scatter(s.era5_warming, s.member_warming, c="0.5", ec="k", s=40)
+    ax.scatter(s.era5_warming[hl], s.member_warming[hl], marker="*", s=300, c="gold", ec="k", zorder=5)
+    lim = [min(0, s.era5_warming.min()), s.era5_warming.max() * 1.05]
+    ax.plot(lim, lim, "k--", lw=0.8)
+    ax.axhline(0, color="0.7", lw=0.8)
+    ax.set_xlabel("ERA5 warming across the onset (K)")
+    ax.set_ylabel("member median warming at the observed onset (K)")
+    ax.set_title("warming at the observed onset")
+    ax = axes[0, 2]
+    jit = np.random.default_rng(0).uniform(-0.15, 0.15, (2, len(s)))
+    ax.scatter(s.ridge_members + jit[0], s.land_members + jit[1], c="0.5", ec="k", s=40)
+    ax.scatter(s.ridge_members[hl], s.land_members[hl], marker="*", s=300, c="gold", ec="k", zorder=5)
+    ax.set_xlabel(f"ridge members (eddy ridge >= {cfg.diag_ridge_fraction:.0%} of ERA5)")
+    ax.set_ylabel("land members (EF anomaly <= half of ERA5)")
+    ax.set_title(f"of {int(s.members.median())} members; NaN: ERA5 ridge <= 0 or EF anomaly >= 0")
+    ax = axes[1, 0]
+    o = np.argsort(s.era5_actual.values)
+    ax.bar(x, s.era5_ridge_term.values[o], color="#1f6fbf", label="ridge term")
+    ax.bar(x, s.era5_ef_term.values[o], bottom=np.where(s.era5_ef_term.values[o] * s.era5_ridge_term.values[o] > 0,
+                                                       s.era5_ridge_term.values[o], 0), color="#2ca02c", label="EF term")
+    ax.plot(x, s.era5_residual.values[o], "ko", ms=5, label="residual")
+    ax.plot(x, s.era5_actual.values[o], "r_", ms=12, mew=2, label="ERA5 T2m (anomaly)")
+    for k in np.nonzero(hl.values[o])[0]:
+        ax.axvline(k, color="gold", lw=6, alpha=0.4, zorder=0)
+    ax.set_xticks(x)
+    ax.set_xticklabels(s.event.values[o], rotation=90, fontsize="x-small")
+    ax.axhline(0, color="k", lw=0.8)
+    ax.set_ylabel("K (regression without the event's year)")
+    ax.set_title("ERA5 onset-phase T2m: model regression terms")
+    ax.legend(frameon=False, fontsize="small")
+    ax = axes[1, 1]
+    ax.scatter(s.matched_member_residual, s.era5_residual, c="0.5", ec="k", s=40)
+    ax.scatter(s.matched_member_residual[hl], s.era5_residual[hl], marker="*", s=300, c="gold", ec="k", zorder=5)
+    lim = [np.nanmin([s.era5_residual.min(), s.matched_member_residual.min()]) - 0.3,
+           np.nanmax([s.era5_residual.max(), s.matched_member_residual.max()]) + 0.3]
+    ax.plot(lim, lim, "k--", lw=0.8)
+    ax.axhline(0, color="0.7", lw=0.8)
+    ax.axvline(0, color="0.7", lw=0.8)
+    ax.set_xlabel("matched members' median residual (K): selected like ERA5")
+    ax.set_ylabel("ERA5 residual (K)")
+    ax.set_title(f"selection control: ERA5 minus matched members, median {s.era5_excess_residual.median():+.2f} K")
+    ax = axes[1, 2]
+    ax.scatter(s.era5_EF_pre, s.era5_excess_residual, c="0.5", ec="k", s=40)
+    ax.scatter(s.era5_EF_pre[hl], s.era5_excess_residual[hl], marker="*", s=300, c="gold", ec="k", zorder=5)
+    r, p, n = _perm_spearman(s.era5_EF_pre.astype(float).values, s.era5_excess_residual.astype(float).values)
+    ax.axhline(0, color="0.7", lw=0.8)
+    ax.axvline(0, color="0.7", lw=0.8)
+    ax.set_xlabel("ERA5 pre-onset EF anomaly")
+    ax.set_ylabel("ERA5 residual beyond the matched members (K)")
+    ax.set_title(f"is the excess larger for dry onsets? Spearman r = {r:+.2f} (p = {p:.2f}, {n} events)")
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    return fig
 
 
 # ---------------------------------------------------------------------------

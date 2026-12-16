@@ -7,7 +7,7 @@ hindcasts (WCYCL20TR; Reanalysis = BruteForce and FOSIRL = JRA55_FOSIRL; 39 year
 where 2012 sits among the observed events. The coupled system differs from the 2012 F20TR hindcasts (prescribed SST
 and sea ice): onset representation is used as background, skill and drift are not transferred. Data, methods and
 results: [`METHODS.md`](METHODS.md). One diagnostic and one message per notebook; run 01 first (it reads the
-hindcasts once and caches the regional series), then 02-05 in any order (each reads or rebuilds what it needs).
+hindcasts once and caches the regional series), then 02-08 in any order (each reads or rebuilds what it needs).
 
 1. `01_compute_and_plot_reference_and_drift.ipynb` - lead-dependent reference, drift and 90th percentile (leave one
    year out); compatibility of the May-1 drift with the AMIP bias of the 2012 study. *Message*: the coupled runs drift
@@ -44,6 +44,12 @@ hindcasts once and caches the regional series), then 02-05 in any order (each re
    persists over the central US; every member starts from one land state at the 45th percentile while ERA5-Land
    is at the 8th (0th by June); with root-zone dryness and sunshine ERA5 2012 fits the model's statistics (Tmax residual
    +3.3 -> +0.8 K; daily mean +2.3 -> +0.5 K).
+8. `08_compute_and_plot_all_event_diagnosis.ipynb` - step 5 of the 2012 diagnosis: 06's member diagnosis and its
+   regression without the event's year for every observed event 1980-2018, with a selection control (members
+   matched to the event). *Message*: timing is at chance in general (2012 at the 88th percentile); 2012 stands out
+   in circulation (no member with 75 % of a top-decile eddy ridge, 4 of 30 events alike), not in land response; the
+   ERA5 residual beyond ridge and EF is mostly selection (matched members exceed the regression by +1.9 K, ERA5 by
+   +1.65 K; 2012 +0.6 K beyond its matched members) and does not grow with pre-onset dryness.
 
 ## Running
 
@@ -54,8 +60,8 @@ root, `<case>/<ENxx>/post`), `ERA5LAND_ROOT`, `AMIP_ROOT` (compatibility check),
 run reads 2 x 390 members (about an hour with 16 workers).
 
 **Heat wave definition** (`heatwave_definition`, after Perkins and Alexander 2013): `"CTX90"` (default and main,
-daily maximum T2m, TREFHTMX, the paper's CTX90pct), `"CTM90"` (daily mean, TREFHT; the sensitivity test and the
-definition of `../hind_heatwave_2012`) or `"CTN90"` (daily minimum, TREFHTMN): at least 3 days above the
+daily maximum T2m, TREFHTMX, the paper's CTX90pct), `"CTM90"` (daily mean, TREFHT; the sensitivity test, as in
+`../hind_heatwave_2012`) or `"CTN90"` (daily minimum, TREFHTMN): at least 3 days above the
 calendar-day 90th percentile (15-day window) of that temperature. Set it with
 `CASE_OVERRIDES={"heatwave_definition": "CTM90"}`; definitions other than the main one write to the subfolder
 `<definition>/` of the data and figure folders, and every figure names its definition in the bottom-right corner. The ERA5 TREFHTMX /

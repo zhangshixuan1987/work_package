@@ -257,7 +257,7 @@ The 2012 central U.S. heat wave onset study: how atmospheric and land initializa
 
 Background for the 2012 heat wave study: heat wave onset over the central U.S. in the 1980-2018 May-1 fully coupled E3SMv3 S2S hindcasts (WCYCL20TR; Reanalysis = BruteForce and FOSIRL = JRA55_FOSIRL, 39 years x 10 members) against ERA5 and ERA5-Land. Same atmosphere and land model configuration as the F20TR hindcasts, interactive ocean and sea ice instead of prescribed SST: onset representation is background, skill and drift are not transferred. Data, methods and results: [`s2s_heatwave_history/METHODS.md`](s2s_heatwave_history/METHODS.md). Settings `HeatwaveHistorySettings` (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and `figure/s2s_heatwave_history/`.
 
-One diagnostic and one message per notebook; 01 reads the hindcasts once and caches the series, 02-07 reuse the cache. Heat waves are defined on daily maximum T2m (CTX90pct, Perkins and Alexander 2013); the daily mean (CTM90) is the sensitivity test, as in `hind_heatwave_2012`.
+One diagnostic and one message per notebook; 01 reads the hindcasts once and caches the series, 02-08 reuse the cache. Heat waves are defined on daily maximum T2m (CTX90pct, Perkins and Alexander 2013); the daily mean (CTM90) is the sensitivity test, as in `hind_heatwave_2012`.
 
 1. `01_compute_and_plot_reference_and_drift.ipynb` - lead-dependent reference and drift (leave one year out) and its compatibility with the AMIP bias of the 2012 study: the May-1 drift does not transfer.
 2. `02_compute_and_plot_event_representation.ipynb` - heat wave events against ERA5 (model and observed thresholds), onset-aligned composites: onset is represented, too strongly for daily Tmax (warming across the onset +14-16 %); the five heat wave aspects (HWN, HWF, HWD, HWM, HWA): number, days and duration realistic, magnitude 22-25 % too strong.
@@ -266,6 +266,7 @@ One diagnostic and one message per notebook; 01 reads the hindcasts once and cac
 5. `05_compute_and_plot_onset_sensitivity.ipynb` - the model's onset sensitivity to the ridge and the pre-onset EF on fixed windows: the bridge applied in `hind_heatwave_2012/15`.
 6. `06_compute_and_plot_2012_member_diagnosis.ipynb` - the 2012 onset member by member on the observed date (timing, circulation, land, three alignments against a chance baseline, the regression without 2012): mostly the wrong circulation, no member with the land drying.
 7. `07_compute_and_plot_2012_circulation_and_land.ipynb` - the 2012 circulation maps and member classes, root-zone soil water and the surface energy budget, 06's regression with root-zone soil water and FSDS: ridges misplaced or mistimed and never anchored; the land initial state missed the observed root-zone deficit; with it and the sunshine ERA5 2012 fits the model's statistics.
+8. `08_compute_and_plot_all_event_diagnosis.ipynb` - the 2012 member diagnosis applied to every observed event 1980-2018, with a selection control: timing at chance in general, 2012 stands out in circulation (no member with 75 % of a top-decile eddy ridge), the ERA5 residual beyond ridge and EF is mostly selection and does not grow with pre-onset dryness.
 
 ## `hind_ic_test/`
 
