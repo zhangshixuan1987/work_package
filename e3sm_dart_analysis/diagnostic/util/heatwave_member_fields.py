@@ -438,11 +438,12 @@ def energy_partition(lt: pd.DataFrame, window: str = "phase") -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # The observed residual: notebook 06's regression with one more term
 # ---------------------------------------------------------------------------
-def window_terms(cfg, land_an: dict) -> pd.DataFrame:
-    """Per (group, year, member), on the ``bridge_target`` window: root-zone soil water anomaly over the 3 days
-    before (raw and standardized by the source's SD over years and members), and onset-phase (``bridge_onset_days``)
-    anomalies of FSDS and RN."""
-    i, L = _mmdd_index(cfg, cfg.bridge_target), cfg.bridge_onset_days
+def window_terms(cfg, land_an: dict, onset_index: int | None = None) -> pd.DataFrame:
+    """Per (group, year, member), on the window of onset day ``onset_index`` (default ``bridge_target``): root-zone
+    soil water anomaly over the 3 days before (raw and standardized by the source's SD over years and members), and
+    onset-phase (``bridge_onset_days``) anomalies of FSDS and RN."""
+    i = _mmdd_index(cfg, cfg.bridge_target) if onset_index is None else int(onset_index)
+    L = cfg.bridge_onset_days
     years = np.arange(cfg.years[0], cfg.years[1] + 1)
     rows = []
     for g, A in land_an.items():
@@ -498,6 +499,175 @@ def extended_fit(cfg, bt: pd.DataFrame, wt: pd.DataFrame, ridge: str = "ridge_ed
                      era5_residual=e.T_onset - fit, era5_residual_sd_units=(e.T_onset - fit) / np.std(res))
         rows.append(r)
     return pd.DataFrame(rows)
+
+
+def _fit_predict(train: pd.DataFrame, test: pd.DataFrame, cols: list, scales: list, ridge: str):
+    """Pooled fit (one intercept per source) on ``train``; prediction for ``test`` (ERA5: mean intercept)."""
+    X = lambda q: np.column_stack([q[ridge].values / 10.0, q.EF_pre.values / 0.1]
+                                  + [q[c].values / sc for c, sc in zip(cols, scales)])
+    srcs = sorted(train.group.unique())
+    D = lambda q: np.column_stack([(q.group == s_).astype(float).values for s_ in srcs[1:]]) if len(srcs) > 1 \
+        else np.zeros((len(q), 0))
+    beta, res = _ols(np.column_stack([X(train), D(train)]), train.T_onset.values)
+    nx = X(train).shape[1]
+    icpt = {srcs[0]: beta[0], **{s_: beta[0] + beta[1 + nx + k] for k, s_ in enumerate(srcs[1:])}}
+    a = np.array([icpt.get(g, np.mean(list(icpt.values()))) for g in test.group])
+    return a + X(test) @ beta[1:1 + nx], float(np.std(res))
+
+
+def extended_heldout(cfg, an: dict, land_an: dict, own: pd.DataFrame, ridge: str = "ridge_eddy_onset") -> pd.DataFrame:
+    """Out-of-sample test of the extended regressions (``EXTRA_TERMS``) on every event of ``own``
+    (``own_event_residuals``: ERA5 events and model own events, each on a window starting at its onset): for each
+    term set, fitted on the members of all other years (sources pooled) and applied to the event. Rows with every
+    predictor available for every term set (common sample), one row per event and term set."""
+    from util.heatwave_member_diagnosis import window_table
+    full = sorted({c for cols, _, _ in EXTRA_TERMS.values() for c in cols})
+    out = []
+    for o, d in own.groupby("onset_index"):
+        w = window_table(cfg, an, int(o)).merge(window_terms(cfg, land_an, int(o)), on=["group", "year", "member"],
+                                                how="left").dropna(subset=["T_onset", ridge, "EF_pre"] + full)
+        for y, dy in d.groupby("year"):
+            test = w[(w.year == y)].merge(dy[["group", "member"]], on=["group", "member"])
+            if test.empty:
+                continue
+            train = w[(w.year != y) & (w.group != "ERA5")]
+            for name, (cols, scales, _) in EXTRA_TERMS.items():
+                pred, sd = _fit_predict(train, test, list(cols), list(scales), ridge)
+                out.append(test[["group", "year", "member", "T_onset", "EF_pre"]].assign(
+                    onset_index=int(o), terms=name, fitted=pred, residual=test.T_onset.values - pred, residual_sd=sd))
+    r = pd.concat(out, ignore_index=True)
+    r["sample"] = np.where(r.group == "ERA5", "ERA5 events", "model own events")
+    return r
+
+
+def fixed_window_heldout(cfg, an: dict, land_an: dict, ridge: str = "ridge_eddy_onset") -> pd.DataFrame:
+    """Every year on the fixed ``bridge_target`` window (no event selection): each term set fitted on the members
+    of the other years and applied to ERA5 and the members of the held-out year. Common sample of rows."""
+    from util.heatwave_member_diagnosis import window_table
+    o = _mmdd_index(cfg, cfg.bridge_target)
+    full = sorted({c for cols, _, _ in EXTRA_TERMS.values() for c in cols})
+    w = window_table(cfg, an, o).merge(window_terms(cfg, land_an, o), on=["group", "year", "member"],
+                                       how="left").dropna(subset=["T_onset", ridge, "EF_pre"] + full)
+    out = []
+    for y in sorted(w.year.unique()):
+        test, train = w[w.year == y], w[(w.year != y) & (w.group != "ERA5")]
+        for name, (cols, scales, _) in EXTRA_TERMS.items():
+            pred, _ = _fit_predict(train, test, list(cols), list(scales), ridge)
+            out.append(test[["group", "year", "member", "T_onset"]].assign(terms=name, fitted=pred,
+                                                                          residual=test.T_onset.values - pred))
+    return pd.concat(out, ignore_index=True)
+
+
+def heldout_summary(ext_ev: pd.DataFrame, ext_fix: pd.DataFrame) -> pd.DataFrame:
+    """Per term set: on the events (ERA5 / model own events) the median residual and RMSE, and ERA5's median minus
+    the model's; on the fixed window over all years the RMSE and correlation of the held-out prediction for ERA5
+    and for the members (the improvement out of sample across years, not only in 2012)."""
+    rows = []
+    for name in EXTRA_TERMS:
+        e = ext_ev[(ext_ev.terms == name)]
+        ee, mm = e[e.group == "ERA5"], e[e.group != "ERA5"]
+        f = ext_fix[ext_fix.terms == name]
+        fe, fm = f[f.group == "ERA5"], f[f.group != "ERA5"]
+        rmse = lambda d: float(np.sqrt(np.mean(d.residual ** 2)))
+        rows.append(dict(terms=name, n_era5_events=len(ee), n_model_events=len(mm),
+                         era5_event_median=ee.residual.median(), model_event_median=mm.residual.median(),
+                         era5_minus_model=ee.residual.median() - mm.residual.median(),
+                         era5_event_rmse=rmse(ee), model_event_rmse=rmse(mm),
+                         fixed_era5_rmse=rmse(fe), fixed_era5_r=float(np.corrcoef(fe.fitted, fe.T_onset)[0, 1]),
+                         fixed_member_rmse=rmse(fm), fixed_member_r=float(np.corrcoef(fm.fitted, fm.T_onset)[0, 1])))
+    return pd.DataFrame(rows)
+
+
+def land_error_evolution(cfg, land_an: dict, year: int | None = None, variable: str = "ROOTSM") -> pd.DataFrame:
+    """Daily, from the start: the target year's ERA5(-Land) anomaly of ``variable``, each member's, and the member
+    error split into the initial error (day 1, 1 May) and the change since (evolution); anomalies are also given in
+    units of each one's interannual SD (the soils differ: compare standardized values, not kg m-2)."""
+    year = cfg.target_year if year is None else year
+    i = year - int(cfg.years[0])
+    days = calendar_days(cfg)
+    e = land_an["ERA5"][variable]
+    e_sd = np.nanstd(np.delete(e, i, 0), 0)
+    rows = []
+    for g in GROUP_ORDER[1:]:
+        a = land_an[g][variable]
+        sd = np.nanstd(np.delete(a, i, 0).reshape(-1, a.shape[-1]), 0)
+        for j in range(a.shape[1]):
+            x = a[i, j]
+            if not np.isfinite(x).any():
+                continue
+            z, ze = x / sd, e[i] / e_sd
+            err = z - ze
+            rows.append(pd.DataFrame(dict(group=g, member=j, day=days.strftime("%m-%d"), lead=np.arange(1, x.size + 1),
+                                          anomaly=x, z=z, era5_anomaly=e[i], era5_z=ze, error_z=err,
+                                          initial_error_z=err[0], evolution_z=err - err[0])))
+    return pd.concat(rows, ignore_index=True)
+
+
+def land_memory_skill(cfg, land_an: dict, variable: str = "ROOTSM") -> pd.DataFrame:
+    """Across the 39 years, by lead day: correlation of the member-mean anomaly of ``variable`` with ERA5-Land's,
+    and of the day-1 member-mean anomaly with ERA5-Land's at that lead (how much of the land state at each lead the
+    initial state alone predicts)."""
+    e = land_an["ERA5"][variable]
+    rows = []
+    for g in GROUP_ORDER[1:]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            m = np.nanmean(land_an[g][variable], 1)                     # (year, day)
+        for k in range(m.shape[1]):
+            ok = np.isfinite(m[:, k]) & np.isfinite(e[:, k]) & np.isfinite(m[:, 0])
+            if ok.sum() < 5:
+                continue
+            rows.append(dict(source=g, lead=k + 1, r_forecast=float(np.corrcoef(m[ok, k], e[ok, k])[0, 1]),
+                             r_initial=float(np.corrcoef(m[ok, 0], e[ok, k])[0, 1]), n_years=int(ok.sum())))
+    return pd.DataFrame(rows)
+
+
+def plot_land_evolution(cfg, evo: pd.DataFrame, mem_skill: pd.DataFrame, labels: dict, ref: dict, *, title: str):
+    """(a) The target year's standardized root-zone anomaly: ERA5-Land and every member; (b) member error split into
+    the initial error and the evolution since; (c) across years, member-mean vs ERA5-Land correlation by lead, and
+    that of the day-1 state alone."""
+    fig, axes = plt.subplots(1, 3, figsize=(24, 6.5))
+    days = calendar_days(cfg)
+    x = np.arange(cfg.n_days)
+    ax = axes[0]
+    for (g, j), d in evo.groupby(["group", "member"]):
+        ax.plot(x, d.z, color=COLORS[g], lw=0.8, alpha=0.6)
+    e = evo.drop_duplicates("lead")
+    ax.plot(x, e.era5_z, color="k", lw=3, label="ERA5-Land")
+    for g in GROUP_ORDER[1:]:
+        ax.plot([], [], color=COLORS[g], label=f"{labels.get(g, g)} members")
+    ax.set_ylabel("root-zone soil water anomaly (interannual SD)")
+    ax.set_title(f"{cfg.target_year}: standardized root-zone anomaly")
+    ax.legend(frameon=False)
+    ax = axes[1]
+    med = evo.groupby("lead")[["error_z", "evolution_z", "initial_error_z"]].median()
+    q = evo.groupby("lead").error_z.quantile([0.1, 0.9]).unstack()
+    ax.fill_between(x, q[0.1], q[0.9], color="0.8", label="member error 10-90 %")
+    ax.plot(x, med.error_z, "k", lw=2.5, label="member error (median)")
+    ax.plot(x, med.initial_error_z, "--", color="#1f6fbf", lw=2, label="initial error (1 May)")
+    ax.plot(x, med.evolution_z, color="#e4572e", lw=2, label="evolution since 1 May")
+    ax.set_ylabel("member minus ERA5-Land (SD)")
+    ax.set_title("error = initial error + evolution")
+    ax.legend(frameon=False, fontsize="small")
+    ax = axes[2]
+    for g, d in mem_skill.groupby("source"):
+        ax.plot(d.lead - 1, d.r_forecast, color=COLORS[g], lw=2.5, label=f"{labels.get(g, g)}: forecast")
+        ax.plot(d.lead - 1, d.r_initial, color=COLORS[g], lw=1.5, ls="--", label=f"{labels.get(g, g)}: day-1 state only")
+    ax.set_ylabel(f"correlation with ERA5-Land over {cfg.years[0]}-{cfg.years[1]}")
+    ax.set_title("land memory: member-mean root-zone anomaly")
+    ax.legend(frameon=False, fontsize="small")
+    ax.axhline(0, color="k", lw=0.8)
+    for ax in axes:
+        ticks = [k for k in x if days[k].day in (1, 15)]
+        ax.set_xticks(ticks)
+        ax.set_xticklabels([days[k].strftime("%d %b") for k in ticks], rotation=45)
+        for key in ("o", "w0"):
+            if key in ref:
+                ax.axvline(ref[key], color="0.5", ls=":", lw=1)
+        ax.grid(alpha=0.3)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    return fig
 
 
 # ---------------------------------------------------------------------------
