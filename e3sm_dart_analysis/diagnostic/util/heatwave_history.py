@@ -135,7 +135,7 @@ def read_model(cfg: HeatwaveHistorySettings, source: str, land_support_dir) -> x
         p = _member_paths(cfg, source, int(y), 0)[cfg.variables[0]]
         if p.is_file():
             with xr.open_dataset(p, decode_times=False) as ds:
-                template = ds[cfg.variables[0]].isel(time=0).sel(lat=slice(*box["lat"]), lon=slice(*box["lon"])).load()
+                template = ds[file_variable(cfg, cfg.variables[0])].isel(time=0).sel(lat=slice(*box["lat"]), lon=slice(*box["lon"])).load()
             break
     if template is None:
         raise FileNotFoundError(f"{source}: no hindcast output under {cfg.hindcast_root}")
