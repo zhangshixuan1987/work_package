@@ -45,8 +45,17 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   (= lead day) come from the other 38 start years, pooled over +-7 days (and over members for the model). The model
   climatology minus ERA5's is the lead-dependent drift. The 2012 row is built without 2012. No detrending (the
   1980-2018 warming stays in both).
-* **Thresholds**: *observed* (ERA5 percentile, raw model temperature against the ERA5 climatology: magnitude) and
-  *model* (the hindcasts' percentile and climatology: an unusual event for the model's own climate). Both kept.
+* **Thresholds (detection)**: *observed*: raw model T2m above ERA5's percentile, T_m - mu_ERA5 > Q90_ERA5 - mu_ERA5
+  (can the model reach the observed magnitude?); *model*: T_m - mu_m > Q90_m - mu_m, the hindcasts' own percentile
+  and climatology, drift removed (an unusual event for the model's own climate). Both kept.
+* **Detection and diagnostic references are separate** (`event_metrics`, `event_table`; since 2026-12-15).
+  The threshold only selects the event days. Every event diagnostic without suffix (T2m peak, onset-phase and
+  pre-onset anomaly, warming across the onset, and all process anomalies) and every composite is against the
+  series' own climatology for both thresholds. `accumulated_exceedance` and the `*_detect` columns (peak,
+  onset-phase, pre-onset T2m and warming) use the detection reference; for the observed threshold they include the
+  lead-dependent drift (it changes by about 0.4 K over the pre-onset week, so even the warming differs). Before
+  this, the observed-threshold T2m metrics and the T2m composite were against the ERA5 climatology while the
+  process anomalies and titles said each one's own.
 * **Events**: at least 3 days above the threshold, onset 1 June-31 July. Metrics as in `hind_heatwave_2012` notebooks 04/11: duration,
   peak, onset-phase anomaly (onset to peak), pre-onset anomaly (7 days), warming across the onset, accumulated
   exceedance; rain over the 30 days before, soil water over the 3 days before, EF, SHFLX and the ridge over the
@@ -86,6 +95,7 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
 |---|---|---|---|---|
 | events per summer, model threshold (ERA5 threshold) | 0.80 | 0.85 (3.09) | 0.85 (3.04) | model threshold: realistic frequency; raw model: about 4 x too many (drift) |
 | duration (days), model threshold | 4.8 | 5.0 | 4.8 | realistic |
+| ERA5-threshold events: onset-phase T2m, own climatology (detection reference) (K, median) | 3.84 | 1.86 (4.87) | 2.07 (4.84) | against the model's own climate these "events" are half of ERA5's: drift, not heat waves |
 | warming across the onset (K, median) | 2.83 | 3.02 (ratio 1.07, 0.91-1.21) | 3.09 (1.09, 0.92-1.23) | **realistic** |
 | onset-phase / peak anomaly (K, median) | 3.84 / 4.46 | 4.59 / 5.14 | 4.58 / 5.20 | 15-20 % too strong |
 | antecedent rain / pre-onset EF anomaly | -0.48 mm/day / -0.027 | -0.40 / -0.024 | -0.50 / -0.029 | same preconditioning as ERA5 |

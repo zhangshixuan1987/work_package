@@ -290,10 +290,20 @@ def add_eddy_anomalies(cfg, an: dict, dom: dict) -> dict:
     return out
 
 
-def event_metrics(anom_t: np.ndarray, thr: np.ndarray, proc: dict, raw: dict, cfg) -> list[dict]:
-    """Events of one series (TREFHT anomaly ``anom_t`` above ``thr``) with onset in ``search_window`` and their
-    metrics: duration, peak, onset-phase anomaly (onset to peak), pre-onset anomaly (``pre_onset_days``), warming
-    across the onset, accumulated exceedance, and the process anomalies (``proc``) and raw values (``raw``) before
+def event_metrics(detect_t: np.ndarray, thr: np.ndarray, diag_t: np.ndarray, proc: dict, raw: dict, cfg) -> list[dict]:
+    """Events of one series with onset in ``search_window`` and their metrics.
+
+    Two T2m references, kept apart. **Detection**: the event days are where ``detect_t`` (the T2m anomaly against
+    the detection reference) exceeds ``thr`` (the threshold anomaly against the same reference) for at least
+    ``min_event_days``; ``accumulated_exceedance`` is the sum of ``detect_t - thr`` over the event, and the
+    ``*_detect`` columns are the T2m metrics against the detection reference. **Diagnosis**: ``diag_t`` is the T2m
+    anomaly against the series' own climatology (ERA5: ERA5's; model: the model's, drift removed), and the T2m
+    metrics without suffix use it: peak (day and anomaly), onset-phase anomaly (onset to peak), pre-onset anomaly
+    (``pre_onset_days``) and the warming across the onset. For ERA5 and the model threshold the two references are
+    the same; for the observed threshold detection is against the ERA5 climatology (raw model T2m above ERA5's
+    percentile) and the ``*_detect`` metrics include the model's lead-dependent drift.
+
+    Also: duration, and the process anomalies (``proc``, own climatology) and raw values (``raw``) before
     the onset: rain over ``antecedent_days``, soil water over the 3 days before, EF, SHFLX, LHFLX over the
     pre-onset week, the ridge (Z500) over the pre-onset week and the onset phase; with ``Z500_eddy`` in ``proc``
     (``add_eddy_anomalies``) also the eddy ridge and the map-box mean over the same two windows."""
@@ -306,17 +316,22 @@ def event_metrics(anom_t: np.ndarray, thr: np.ndarray, proc: dict, raw: dict, cf
         seg = a[max(i0, 0):max(i1, 0)]
         return float(np.nanmean(seg)) if seg.size and np.isfinite(seg).any() else np.nan
 
-    for e in series_events(anom_t, days, thr, cfg.min_event_days):
+    for e in series_events(detect_t, days, thr, cfg.min_event_days):
         k0 = int((e["onset"] - days[0]).days)
         if not k_lo <= k0 <= k_hi:
             continue
-        k1, kp = int((e["end"] - days[0]).days), int((e["peak"] - days[0]).days)
-        phase, before = mean(anom_t, k0, kp + 1), mean(anom_t, k0 - pre, k0)
+        k1 = int((e["end"] - days[0]).days)
+        t = {}
+        for key, a in (("", diag_t), ("_detect", detect_t)):
+            kp = k0 + int(np.nanargmax(a[k0:k1 + 1]))
+            phase, before = mean(a, k0, kp + 1), mean(a, k0 - pre, k0)
+            t.update({f"peak_anomaly{key}": float(a[kp]), f"peak_index{key}": kp, f"onset_phase_anomaly{key}": phase,
+                      f"pre_onset_anomaly{key}": before, f"onset_warming{key}": phase - before})
+        kp = t["peak_index"]
         rows.append(dict(
             onset=e["onset"].strftime("%m-%d"), end=e["end"].strftime("%m-%d"), onset_index=k0, days=e["days"],
-            censored=int(k1 == len(days) - 1), peak_anomaly=e["peak_anomaly"], onset_phase_anomaly=phase,
-            pre_onset_anomaly=before, onset_warming=phase - before,
-            accumulated_exceedance=float(np.nansum(anom_t[k0:k1 + 1] - thr[k0:k1 + 1])),
+            censored=int(k1 == len(days) - 1), **t,
+            accumulated_exceedance=float(np.nansum(detect_t[k0:k1 + 1] - thr[k0:k1 + 1])),
             precip_antecedent=mean(proc["PRECT"], k0 - ant, k0), sm_pre=mean(proc["SOILWATER_10CM"], k0 - 3, k0),
             ef_pre=mean(proc["EF"], k0 - pre, k0), shflx_pre=mean(proc["SHFLX"], k0 - pre, k0),
             lhflx_pre=mean(proc["LHFLX"], k0 - pre, k0), ridge_pre=mean(proc["Z500"], k0 - pre, k0),
@@ -331,14 +346,18 @@ def event_metrics(anom_t: np.ndarray, thr: np.ndarray, proc: dict, raw: dict, cf
 
 def event_table(cfg, model: dict, obs: xr.Dataset, an: dict) -> pd.DataFrame:
     """Every event of ERA5 (``group`` ERA5, threshold observed) and of every member (``group`` = source, threshold
-    ``model`` or ``observed``), one row each; series without an event appear in ``series_table``."""
+    ``model`` or ``observed``), one row each; series without an event appear in ``series_table``. Detection uses
+    ``detect_reference`` (the model with the observed threshold: the ERA5 climatology); every diagnostic anomaly
+    without the ``_detect`` suffix is against the series' own climatology (``event_metrics``)."""
     rows = []
     vars_ = list(obs.data_vars)
     for i, y in enumerate(obs.year.values):
         raw = {v: obs[v].values[i] for v in vars_}
         proc = {v: x[i] for v, x in an["obs"].items()}
-        for r in event_metrics(an["obs"]["TREFHT"][i], an["thr_obs"][i], proc, raw, cfg):
-            rows.append(dict(group="ERA5", threshold="observed", year=int(y), member=-1, **r))
+        a_t = an["obs"]["TREFHT"][i]
+        for r in event_metrics(a_t, an["thr_obs"][i], a_t, proc, raw, cfg):
+            rows.append(dict(group="ERA5", threshold="observed", year=int(y), member=-1,
+                             detect_reference="own climatology", **r))
     for s in model:
         for i, y in enumerate(model[s].year.values):
             for j in model[s].member.values:
@@ -346,10 +365,13 @@ def event_table(cfg, model: dict, obs: xr.Dataset, an: dict) -> pd.DataFrame:
                 if not np.isfinite(raw["TREFHT"]).any():
                     continue
                 proc = {v: x[i, j] for v, x in an[s].items()}
-                for mode, a_t, thr in (("model", an[s]["TREFHT"][i, j], an[(s, "thr_model")][i]),
+                own = an[s]["TREFHT"][i, j]
+                for mode, a_t, thr in (("model", own, an[(s, "thr_model")][i]),
                                        ("observed", an[(s, "obsclim")][i, j], an[(s, "thr_obs")][i])):
-                    for r in event_metrics(a_t, thr, proc, raw, cfg):
-                        rows.append(dict(group=s, threshold=mode, year=int(y), member=int(j), **r))
+                    for r in event_metrics(a_t, thr, own, proc, raw, cfg):
+                        rows.append(dict(group=s, threshold=mode, year=int(y), member=int(j),
+                                         detect_reference="ERA5 climatology" if mode == "observed" else "own climatology",
+                                         **r))
     return pd.DataFrame(rows)
 
 
@@ -400,6 +422,7 @@ def _boot_years(years, n_boot, seed=0):
 REP_METRICS = {   # metric: (statistic, compare as ratio to ERA5)
     "events_per_summer": (np.mean, True), "days": (np.mean, True), "onset_warming": (np.median, True),
     "onset_phase_anomaly": (np.median, True), "peak_anomaly": (np.median, True),
+    "onset_phase_anomaly_detect": (np.median, True), "peak_anomaly_detect": (np.median, True),
     "precip_antecedent": (np.median, False), "sm_pre": (np.median, False), "ef_pre": (np.median, False),
     "shflx_pre": (np.median, False), "ridge_pre": (np.median, False), "ridge_phase": (np.median, False),
     "ridge_eddy_pre": (np.median, False), "ridge_eddy_phase": (np.median, False), "zdom_pre": (np.median, False),
@@ -452,7 +475,9 @@ COMPOSITE_VARS = ("TREFHT", "PRECT", "SOILWATER_10CM", "EF", "SHFLX", "Z500", "Z
 
 def composites(cfg, events: pd.DataFrame, an: dict) -> xr.Dataset:
     """Mean anomaly around the onset (lags ``composite_lags``) of every event of ERA5 and of each source and
-    threshold, with year-cluster 5-95 % intervals. Both sides are selected by the same threshold crossing, so the
+    threshold, with year-cluster 5-95 % intervals. Every variable, T2m included, is against the series' own
+    climatology for both thresholds; the threshold only selects the events (observed: raw model T2m above ERA5's
+    percentile, i.e. detection against the ERA5 climatology). Both sides are selected by the same threshold crossing, so the
     comparison of ERA5 and model events is like for like (unlike composites of 2012 members on their own onsets)."""
     l0, l1 = cfg.composite_lags
     lags = np.arange(l0, l1 + 1)
@@ -465,9 +490,7 @@ def composites(cfg, events: pd.DataFrame, an: dict) -> xr.Dataset:
             continue
         by = _boot_years(e.year, cfg.n_boot, seed=gi)
         for vi, v in enumerate(COMPOSITE_VARS):
-            src = an["obs"][v] if g == "ERA5" else an[g][v]
-            if g != "ERA5" and v == "TREFHT" and mode == "observed":
-                src = an[(g, "obsclim")]
+            src = an["obs"][v] if g == "ERA5" else an[g][v]      # own climatology for every variable and threshold
             seg = np.full((len(e), lags.size), np.nan)
             for k, r in enumerate(e.itertuples()):
                 a = src[r.year - years0] if g == "ERA5" else src[r.year - years0, r.member]
@@ -693,7 +716,7 @@ def implication(cfg, rep: pd.DataFrame, ess: pd.DataFrame, place: pd.DataFrame, 
     rows = []
     for s in cfg.sources:
         r = rep[(rep.group == s) & (rep.threshold == "model") & (rep.metric == "onset_warming")]
-        ro = rep[(rep.group == s) & (rep.threshold == "observed") & (rep.metric == "onset_phase_anomaly")]
+        ro = rep[(rep.group == s) & (rep.threshold == "observed") & (rep.metric == "onset_phase_anomaly_detect")]
         t = ess[(ess.source == s) & (ess.statistic == "matched_minus_chance")]
         pl = place[(place.source == s) & (place.statistic == "matched_minus_chance")] if not place.empty else place
         if r.empty or t.empty:
@@ -805,7 +828,7 @@ class HeatwaveHistory:
     @property
     def event_stamp(self) -> str:
         """Stamp of the event products (events, representation, composites): they carry the eddy ridge."""
-        return self.stamp + self.cfg.stamp("map_box") + "|eddy1"
+        return self.stamp + self.cfg.stamp("map_box") + "|eddy1|ref2"
 
     def coverage(self) -> pd.DataFrame:
         rows = []
@@ -922,8 +945,11 @@ def plot_reference(cfg, ref: xr.Dataset, compat: pd.DataFrame, labels: dict, *, 
 
 
 REP_PANELS = (("events_per_summer", "events per summer"), ("days", "duration (days)"),
-              ("onset_warming", "warming across onset (K)"), ("onset_phase_anomaly", "onset-phase anomaly (K)"),
-              ("peak_anomaly", "peak anomaly (K)"), ("precip_antecedent", "antecedent rain anomaly (mm/day)"),
+              ("onset_warming", "warming across onset, own clim (K)"),
+              ("onset_phase_anomaly", "onset-phase T2m, own clim (K)"), ("peak_anomaly", "peak T2m, own clim (K)"),
+              ("onset_phase_anomaly_detect", "onset-phase T2m, detection ref.* (K)"),
+              ("peak_anomaly_detect", "peak T2m, detection ref.* (K)"),
+              ("precip_antecedent", "antecedent rain anomaly (mm/day)"),
               ("sm_pre", "pre-onset soil water anomaly (kg/m2)"), ("ef_pre", "pre-onset EF anomaly"),
               ("shflx_pre", "pre-onset sensible heat anomaly (W/m2)"),
               ("ridge_pre", "pre-onset ridge-box Z500 (m)"), ("ridge_phase", "onset-phase ridge-box Z500 (m)"),
