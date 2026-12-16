@@ -106,6 +106,11 @@ class InitBenefitSettings(_Settings):
         return d["reference"] if d and d["roles"] == self.roles else f"E00 {self.roles.get('E00')}"
 
 
+# heat wave definitions (Perkins and Alexander 2013): the daily temperature behind events, thresholds and T metrics
+HEATWAVE_TEMPERATURE = {"CTX90": "TREFHTMX", "CTM90": "TREFHT", "CTN90": "TREFHTMN"}
+MAIN_HEATWAVE_DEFINITION = "CTX90"   # daily maximum (CTX90pct); the others are sensitivity tests in <definition>/
+
+
 @dataclass(frozen=True)
 class HeatwaveSettings(_Settings):
     """jupyter/hind_heatwave_2012 (01-09): the 2012 central U.S. heat wave onset (May 2012 starts)."""
@@ -130,6 +135,8 @@ class HeatwaveSettings(_Settings):
     min_event_days: int = 3
     event_window: tuple | None = None           # e.g. ("2012-06-27", "2012-07-07"); None: largest event from June on
     peak_tolerance_days: int = 7
+    # heat wave definition: CTX90 daily maximum T2m (main), CTM90 daily mean (sensitivity, outputs in CTM90/)
+    heatwave_definition: str = MAIN_HEATWAVE_DEFINITION
     onset_tolerance_days: int = 7               # heatwave 04: a member event matches when it overlaps the window +- this
     pre_onset_days: int = 7                     # heatwave 04: days before the observed onset (warming across the onset)
     biases: tuple = ("none", "amip")
@@ -178,6 +185,11 @@ class HeatwaveSettings(_Settings):
     circulation_variables: tuple = ("Z500", "T850", "U850", "V850", "FSDS")
     ridge_fraction: float = 0.5
 
+    @property
+    def temperature_variable(self) -> str:
+        """Model and ERA5 daily variable of ``heatwave_definition`` (the event temperature)."""
+        return HEATWAVE_TEMPERATURE[self.heatwave_definition]
+
 
 @dataclass(frozen=True)
 class HeatwaveHistorySettings(_Settings):
@@ -207,7 +219,7 @@ class HeatwaveHistorySettings(_Settings):
     # use; CTM90 daily mean (TREFHT), CTX90 daily maximum (TREFHTMX), CTN90 daily minimum (TREFHTMN). Everything
     # else (percentile, +-half_window days, >= min_event_days) is shared. Main definition CTX90 (the paper's
     # CTX90pct); the others are sensitivity tests in data|figure/s2s_heatwave_history/<definition>/.
-    heatwave_definition: str = "CTX90"
+    heatwave_definition: str = MAIN_HEATWAVE_DEFINITION
     percentile: float = 0.9
     half_window: int = 7                        # days on either side: calendar-day climatology and percentile
     min_event_days: int = 3
@@ -236,7 +248,7 @@ class HeatwaveHistorySettings(_Settings):
     @property
     def temperature_variable(self) -> str:
         """Model and ERA5 daily variable of ``heatwave_definition`` (read into the ``TREFHT`` series)."""
-        return {"CTM90": "TREFHT", "CTX90": "TREFHTMX", "CTN90": "TREFHTMN"}[self.heatwave_definition]
+        return HEATWAVE_TEMPERATURE[self.heatwave_definition]
     diag_ridge_fraction: float = 0.75           # a "ridge member": onset-phase eddy ridge >= this fraction of ERA5's
     # circulation fields and land/energy state of the target year (s2s_heatwave_history 07); rules fixed before use
     field_box: dict = field(default_factory=lambda: dict(lat=(20.0, 60.0), lon=(190.0, 310.0)))  # anomaly maps

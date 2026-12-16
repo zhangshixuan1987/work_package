@@ -32,6 +32,7 @@ from util.heatwave_case import (bootstrap_contrast, calendar, climatologies, cov
                                 exceedance_probability, heat_metrics, lead_window_scores, model_box, observed_box,
                                 observed_events, onset_metrics, percentile_threshold, region_mean, region_weights,
                                 runs)
+from util.heatwave_history import DEFINITION_LABELS, definition_subdirs
 from util.hind_case_io import cached_dataset, cached_table
 
 VARIABLES = ("TREFHT", "PRECT")
@@ -47,7 +48,7 @@ TOLERANT_METRICS = ["peak_anomaly_tol", "peak_date_error_tol_days", "longest_run
 START_METRICS = ["event_mean_T_error", "event_mean_anomaly", "exceedance_days", "accumulated_exceedance",
                  "area_fraction_mean", "event_precip_mm"]
 CONTRAST_METRICS = ["event_mean_anomaly", "exceedance_days", "event_precip_mm", "crps_event_mean"]
-SERIES_YLABELS = {"TREFHT": "TREFHT anomaly (K)", "PRECT": "precipitation since start (mm)"}
+SERIES_YLABELS = {"TREFHT": "T2m anomaly (K; heat wave definition temperature)", "PRECT": "precipitation since start (mm)"}
 
 # settings each product depends on
 _OBS_KEYS = ("map_box", "region", "obs_period", "clim_years", "exclude_years", "amip_cases", "percentile",
@@ -70,7 +71,10 @@ class HeatwaveCase:
         self._fields = {}
         check_configs(list(settings.configs))
         p = settings.paths
-        self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, output_root=p.diagnostic_output_root)
+        self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name,
+                                                              *definition_subdirs(settings.heatwave_definition),
+                                                              output_root=p.diagnostic_output_root)
+        print(f"[DEFINITION] {DEFINITION_LABELS[settings.heatwave_definition]}")
         self.scored = [c for c in settings.configs if c not in settings.ic_defect]   # scores, rankings, contrasts
         self.primary = [c for c in settings.primary if c in self.scored]
         self.inits = list(init_dates([settings.season])[settings.season])
@@ -84,7 +88,8 @@ class HeatwaveCase:
               f"[QC ONLY] {list(settings.ic_defect)}")
 
     def stamp(self, *keys: str, extra: str = "") -> str:
-        return self.cfg.stamp(*keys) + extra + case_stamp(self.cfg.configs)
+        d = self.cfg.heatwave_definition    # CTM90 (the original daily-mean products) keeps its stamps
+        return self.cfg.stamp(*keys) + extra + case_stamp(self.cfg.configs) + ("" if d == "CTM90" else f"|{d}")
 
     @property
     def metrics_stamp(self) -> str:
@@ -106,13 +111,14 @@ class HeatwaveCase:
 
     def _observed_fields(self) -> xr.Dataset:
         cfg, p = self.cfg, self.cfg.paths
-        obs_T = observed_box("TREFHT", *cfg.obs_period, cfg.map_box, observation_root=p.observation_root)
+        T = cfg.temperature_variable
+        obs_T = observed_box(T, *cfg.obs_period, cfg.map_box, observation_root=p.observation_root)
         obs_P = observed_box("PRECT", *cfg.obs_period, cfg.map_box, observation_root=p.observation_root)
         mask = region_masks([cfg.region], obs_T.lat.values, obs_T.lon.values,
                             land_support_dir=p.land_support_dir).isel(region=0, drop=True)
-        clim = climatologies("TREFHT", *cfg.obs_period, self.years, cfg.map_box, observation_root=p.observation_root,
+        clim = climatologies(T, *cfg.obs_period, self.years, cfg.map_box, observation_root=p.observation_root,
                              amip_root=p.amip_root, amip_cases=cfg.amip_cases, land_support_dir=p.land_support_dir)
-        thr = percentile_threshold("TREFHT", *cfg.obs_period, self.years, cfg.map_box, region_weights(mask),
+        thr = percentile_threshold(T, *cfg.obs_period, self.years, cfg.map_box, region_weights(mask),
                                    q=cfg.percentile, half_window=cfg.half_window, observation_root=p.observation_root)
         ds = xr.merge([obs_T.rename("obs_T"), obs_P.rename("obs_P"), mask.rename("mask").astype("int8"),
                        clim.clim_obs, clim.clim_amip, thr.thr_grid, thr.thr_region], join="exact",
@@ -196,7 +202,7 @@ class HeatwaveCase:
         o, s = self.obs, SimpleNamespace(absT={}, anom={}, area={}, prect={}, precip={})
         for c in self.cfg.configs:
             for init in self.inits:
-                T = self.on_calendar(self.field(c, "TREFHT"), init)
+                T = self.on_calendar(self.field(c, self.cfg.temperature_variable), init)
                 t = T.time.values
                 s.absT[c, init] = region_mean(T, o.w)
                 s.prect[c, init] = region_mean(self.on_calendar(self.field(c, "PRECT"), init), o.w)
@@ -422,7 +428,7 @@ class HeatwaveCase:
             for y0, y1 in cfg.sens_threshold_years:
                 ys = [y for y in range(y0, y1 + 1) if y not in cfg.exclude_years]
                 for q in cfg.sens_percentiles:
-                    th = percentile_threshold("TREFHT", *cfg.obs_period, ys, cfg.map_box, o.w, q=q,
+                    th = percentile_threshold(cfg.temperature_variable, *cfg.obs_period, ys, cfg.map_box, o.w, q=q,
                                               half_window=cfg.half_window,
                                               observation_root=cfg.paths.observation_root).thr_region
                     hot = (o.s > th).sel(time=slice(*o.window)).values

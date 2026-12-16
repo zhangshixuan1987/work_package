@@ -109,10 +109,12 @@ hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
 
 * **Region**: land of 35-45N, 105-85W (`HeatwaveSettings.region`; `CENTRAL_US` in the `hind_lead_eval` land
   notebooks).
-* **Observed event** (01): ERA5 daily-mean TREFHT, area-weighted over the region, above its calendar-day 90th
-  percentile (2001-2014 without 2012, +-7 days) for at least 3 days; the event is the run from June on with the
-  largest accumulated exceedance: **27 June-7 July 2012** (11 days), regional anomaly peak **4 July, +6.22 K**, event
-  mean +5.32 K. The anomaly is against the observed climatology of `hind_lead_eval/METHODS.md` section 4 (2001-2014
+* **Observed event** (01; heat wave definition `heatwave_definition`, section 3b): ERA5 daily maximum T2m
+  (CTX90, main since 2026-12-15; the daily mean TREFHT for CTM90), area-weighted over the region, above its
+  calendar-day 90th percentile (2001-2014 without 2012, +-7 days) for at least 3 days; the event is the run from June
+  on with the largest accumulated exceedance. **CTX90: 23 June-7 July 2012** (15 days), peak **28 June, +7.64 K**,
+  event mean +5.91 K. CTM90 (the numbers in the rest of this section): **27 June-7 July 2012** (11 days), regional
+  anomaly peak **4 July, +6.22 K**, event mean +5.32 K. The anomaly is against the observed climatology of `hind_lead_eval/METHODS.md` section 4 (2001-2014
   without 2012, monthly means interpolated to the day); against a calendar-day mean (+-7 days) the peak is +5.94 K.
   ("+5.1 K" in earlier notes is superseded.) ERA5 also exceeds the threshold on 26-28 May, 18-20 June, 16-19 July and
   22-25 July (shorter events).
@@ -122,6 +124,42 @@ hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
   days after the start), end at lead day 53, 48, 43, 38, peak at lead day 50, 45, 40, 35 (lead day 1 = start date).
 * The definition is fixed from the observations and applied unchanged to every configuration, start and member; the
   forecast anomaly is against the observed (`none`) or the AMIP (`amip`) climatology.
+
+## 3b. Heat wave definition: daily maximum (CTX90) since 2026-12-15
+
+The heat wave temperature is a setting (`HeatwaveSettings.heatwave_definition`, as in `../s2s_heatwave_history`):
+**CTX90** (main), the CTX90pct of Perkins and Alexander (2013), daily maximum T2m (model TREFHTMX, daily output of
+every configuration; ERA5 the UTC-day maximum, `ERA5/1x1/daily`); **CTM90** (sensitivity), the daily mean TREFHT
+used before. Same percentile, window and minimum duration. Run a notebook with
+`CASE_OVERRIDES={"heatwave_definition": "CTM90"}` for the sensitivity; its outputs are in the `CTM90/` subfolder
+of `data/` and `figure/` (the main definition writes to the folders themselves). Only what is computed from the event
+temperature changes (thresholds, event, T2m anomalies and scores); the land, flux, circulation and verification fields
+are the same, but **every phase window follows the observed event**, so it moves with the definition:
+
+| | CTX90 (main) | CTM90 (sensitivity) |
+|---|---|---|
+| observed event | 23 Jun-7 Jul, 15 days, peak 28 Jun +7.64 K, mean +5.91 K | 27 Jun-7 Jul, 11 days, peak 4 Jul +6.22 K, mean +5.32 K |
+| pre-onset week / onset phase (10-15) | 16-22 Jun / 23-28 Jun | 20-26 Jun / 27 Jun-4 Jul |
+| onset lead day (16, 21, 26, 31 May starts) | 39, 34, 29, 24 | 43, 38, 33, 28 |
+| ERA5 warming across the onset; onset-phase anomaly | 2.58 K; 5.74 K | 2.64 K; 5.29 K |
+| ERA5 ridge-box / eddy ridge, pre-onset (12) | +14 / +8 m | +26 / +26 m |
+| ERA5 ridge-box / eddy ridge, onset phase | +39 / +50 m | +38 / +37 m |
+| matched - chance, pooled over starts (04, `none`) | initialized -0.02 to +0.02 (at chance); CLIM/CLIM +0.08 | 0.05-0.07 (beyond chance); CLIM/CLIM +0.17 |
+| early false events per member | initialized 0.40-0.70; CLIM/CLIM 0.29 | 0.34-0.57; 0.08 |
+| member warming across the onset, minus ERA5's (`none`) | -2.0 to -2.4 K; CLIM/CLIM -1.6 K | -1.8 to -2.4 K; -1.9 K |
+| onset-phase anomaly, minus ERA5's (`none`) | -2.6 to -3.8 K | -2.7 to -3.6 K |
+| eddy ridge, onset phase, ensemble median (12) | +5 to +12 m against +50 m | +6 to +13 m against +37 m |
+| coupled bridge coefficients, 2012 window (15) | a = 0.66 K / 10 m, b = -0.37 K / 0.1 EF | 0.62 / -0.29 |
+| onset-phase error = ridge part + EF part + residual (15, mean of the starts) | -2.6 to -3.8 K = -2.6 to -3.2 (82-100 %) + -0.14 to -0.31 + -0.4 to +0.1 | -2.7 to -3.6 K = -1.7 to -2.1 (56-64 %) + -0.17 to -0.31 + -0.8 to -1.2 |
+
+Reading. With the daily maximum the event starts on 23 June, four days before the mean-temperature event, with a
+weak pre-onset ridge and an eddy ridge that builds to +50 m in the onset phase. All configurations miss this ridge
+(by 40-49 m) and with it nearly all of the missing onset warming: the residual of the bridge drops from about 1 K to a
+few tenths. Onset timing is no longer better than chance in the initialized runs, which already exceed the Tmax
+threshold more often in June. The land results do not change sign (the EF part stays 0.1-0.3 K). **The result
+text of sections 4-5b below gives the CTM90 numbers** (the definition at the time it was written); the table above
+gives the main-definition values of the headline results. Executed notebooks of both runs: `run_logs` (not in the
+repository).
 
 ## 4. Onset prediction (WP2)
 
@@ -409,8 +447,8 @@ Moved to its own directory ([`../s2s_heatwave_history/METHODS.md`](../s2s_heatwa
 members). A different system from the F20TR hindcasts here (prescribed SST and sea ice), with the same atmosphere and
 land components (EAM v3 and ELM with identical physics and tuning namelists, the same grid, topography and
 land-use timeseries; the configuration check is in that METHODS), used as **background for how E3SMv3 represents
-heat wave onset**, not to calibrate these experiments. That directory defines heat waves on daily maximum T2m
-(CTX90pct of Perkins and Alexander 2013) and keeps the daily mean used here as a sensitivity; the numbers below are
+heat wave onset**, not to calibrate these experiments. Both directories define heat waves on daily maximum T2m
+(CTX90pct of Perkins and Alexander 2013, section 3b) and keep the daily mean as a sensitivity; the numbers below are
 for the daily mean unless stated:
 
 * E3SMv3 represents onset (frequency, duration, warming across the onset; antecedent rain, EF and the ridge as in
@@ -494,9 +532,10 @@ The coupled S2S hindcasts share the EAM v3 / ELM physics with these runs, so the
 `T2m(onset phase) = a ridge / 10 m + b EF(pre-onset) / 0.1`, fitted on fixed calendar windows over 2 sources x 39
 years x 10 members (`../s2s_heatwave_history/METHODS.md` section 3), is used as an external sensitivity. Default:
 the 2012 calendar window, sources pooled, eddy ridge, `within` (member departures; a = 0.62 K / 10 m, b = -0.29 K
-/ 0.1 EF). Same definitions here (EF of EAM, `EF_ATM_pre`; ridge indices of 14). These are the daily-mean (CTM90)
-coefficients, matching the daily-mean T2m scored here (`util/heatwave_bridge.S2S_DEFINITION`); the daily maximum,
-the main definition of `../s2s_heatwave_history`, has a larger land term (0.66 / -0.37 in the 2012 window).
+/ 0.1 EF, the CTM90 values used in the text below). Same definitions here (EF of EAM, `EF_ATM_pre`; ridge indices
+of 14). The notebook reads the coefficients of its own heat wave definition
+(`util/heatwave_bridge.s2s_coefficients(output_root, definition)`): CTX90 (main) a = 0.66, b = -0.37 in the 2012
+window, with a larger land term; section 3b gives its decomposition.
 
 * **Same sensitivity in the 2012 runs.** The same fit on the 400 members here (departures from the configuration-
   and-start mean): a = 0.61 (0.57-0.65), b = -0.35 (-0.54 to -0.16), both inside the coupled-model range; per

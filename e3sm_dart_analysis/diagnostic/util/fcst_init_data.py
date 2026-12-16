@@ -78,6 +78,9 @@ class VarSpec:
 VARIABLES: dict[str, VarSpec] = {
     "PSL": VarSpec("atm", "PSL", "6hourly", "daily_mean", "ERA5", "PSL", "hPa"),
     "TREFHT": VarSpec("atm", "TREFHT", "6hourly", "daily_mean", "ERA5", "TREFHT", "K"),
+    # daily maximum / minimum 2-m temperature (EAM daily h1; ERA5 UTC-day extremes of the hourly mx2t / mn2t)
+    "TREFHTMX": VarSpec("atm", "TREFHTMX", "daily", "daily_mean", "ERA5", "TREFHTMX", "K"),
+    "TREFHTMN": VarSpec("atm", "TREFHTMN", "daily", "daily_mean", "ERA5", "TREFHTMN", "K"),
     "TS": VarSpec("atm", "TS", "6hourly", "daily_mean", "ERA5", "TS", "K"),
     "PRECT": VarSpec("atm", "PRECT", "daily", "daily_mean", "GPCP", "PRECT", "mm day-1"),   # GPCP V3.3 (global)
     "PRECT_IMERG": VarSpec("atm", "PRECT", "daily", "daily_mean", "IMERG", "PRECT", "mm day-1"),   # second reference
@@ -592,7 +595,7 @@ AMIP_CASES = ("v3.LR.amip_0101", "v3.LR.amip_0151")
 _AMIP_CMIP = "{case}/post/atm/180x360_aave/cmip_ts/monthly/{name}_Amon_*.nc"
 _AMIP_LND = "{case}/post/lnd/180x360_aave/ts/monthly/5yr/{name}_*.nc"
 # catalog variable -> CMIP monthly name (single-level) of the E3SMv3 DECK AMIP runs
-_AMIP_ATM = {"TREFHT": "tas", "TS": "ts", "PSL": "psl", "PRECT": "pr", "FLUT": "rlut", "LHFLX": "hfls",
+_AMIP_ATM = {"TREFHT": "tas", "TREFHTMX": "tasmax", "TREFHTMN": "tasmin", "TS": "ts", "PSL": "psl", "PRECT": "pr", "FLUT": "rlut", "LHFLX": "hfls",
              "SHFLX": "hfss", "FLDS": "rlds", "FSDS": "rsds", "TMQ": "prw"}
 _AMIP_PLEV = {"Z": "zg", "T": "ta", "U": "ua", "V": "va"}  # on plev19 (no specific humidity)
 _DENH2O, _DENICE = 1000.0, 917.0

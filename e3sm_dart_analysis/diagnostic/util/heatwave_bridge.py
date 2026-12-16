@@ -35,7 +35,6 @@ from util.fcst_init_plotting import fig_size
 from util.heatwave_history import BRIDGE_TERMS, definition_subdirs, fit_onset_sensitivity
 
 S2S_WORKFLOW = "s2s_heatwave_history"
-S2S_DEFINITION = "CTM90"   # the 2012 study scores daily-mean T2m: use the coupled coefficients of the same definition
 RIDGE_LABELS = {"ridge": "box ridge", "ridge_eddy": "eddy ridge"}
 
 
@@ -43,23 +42,23 @@ def _seed(*keys) -> int:
     return zlib.crc32("|".join(map(str, keys)).encode())
 
 
-def _s2s_data_dir(output_root):
-    return workflow_output_dirs(S2S_WORKFLOW, *definition_subdirs(S2S_DEFINITION), output_root=output_root,
+def _s2s_data_dir(output_root, definition):
+    return workflow_output_dirs(S2S_WORKFLOW, *definition_subdirs(definition), output_root=output_root,
                                 create=False)[0]
 
 
-def s2s_coefficients(output_root) -> pd.DataFrame:
+def s2s_coefficients(output_root, definition: str) -> pd.DataFrame:
     """The coefficient table of ``s2s_heatwave_history`` notebook 05 (``history_bridge_coefficients.csv``) for
-    ``S2S_DEFINITION`` (daily-mean T2m, as the 2012 study)."""
-    data_dir = _s2s_data_dir(output_root)
+    the heat wave ``definition`` of the 2012 study (the same event temperature on both sides)."""
+    data_dir = _s2s_data_dir(output_root, definition)
     f = data_dir / "history_bridge_coefficients.csv"
     if not f.is_file():
         raise FileNotFoundError(f"{f}: run jupyter/s2s_heatwave_history/05 first")
     return pd.read_csv(f)
 
 
-def s2s_dependence(output_root) -> pd.DataFrame | None:
-    data_dir = _s2s_data_dir(output_root)
+def s2s_dependence(output_root, definition: str) -> pd.DataFrame | None:
+    data_dir = _s2s_data_dir(output_root, definition)
     f = data_dir / "history_bridge_ef_dependence.csv"
     return pd.read_csv(f) if f.is_file() else None
 

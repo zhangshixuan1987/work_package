@@ -54,8 +54,9 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   at least 3 days. Sensitivity: CTM90 (daily mean TREFHT, the definition used before; outputs in `CTM90/`) and CTN90
   (daily minimum). Same window, percentile and minimum duration. Everything not computed from the event
   temperature (drift of other variables, the ridge, land and energy series) is the same for all definitions. The
-  2012 F20TR study scores daily-mean T2m, so its bridge (`hind_heatwave_2012` 15) reads the CTM90 coefficients
-  (`util/heatwave_bridge.S2S_DEFINITION`).
+  2012 F20TR study uses the same switch (`HeatwaveSettings.heatwave_definition`, main CTX90 since 2026-12-15), and
+  its bridge (`hind_heatwave_2012` 15) reads the coefficients of its own definition
+  (`util/heatwave_bridge.s2s_coefficients(output_root, definition)`).
 * **Detection and diagnostic references are separate** (`event_metrics`, `event_table`; since 2026-12-15).
   The threshold only selects the event days. Every event diagnostic without suffix (T2m peak, onset-phase and
   pre-onset anomaly, warming across the onset, and all process anomalies) and every composite is against the
@@ -75,6 +76,14 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
 * **Representation** (dates ignored): statistics of ERA5 events against member events; ratio (heat metrics) or
   difference (process anomalies) with the interval from the same resampled years. Onset-aligned composites compare
   ERA5 and model events selected by the same threshold crossing (like with like).
+* **Five heat wave aspects** (Perkins and Alexander 2013; `heatwave_aspects`, `aspect_summary`; since 2026-12-15),
+  per season (one summer of a member, or of ERA5), from the events with onset 1 June-31 July: HWN the number of
+  events, HWF the sum of their days, HWD the longest event, HWM the mean over events of the event-mean T2m anomaly,
+  HWA the peak day of the event with the largest event-mean anomaly. Unlike Perkins and Alexander, HWM and HWA are
+  anomalies against each series' own climatology, not absolute temperatures, so the model's drift is removed.
+  HWN, HWF, HWD are averaged over every season (zero without an event), HWM, HWA over the seasons with an event;
+  ratio to ERA5 with the interval from the same resampled years. Products `history_aspects.csv` (per season),
+  `history_aspect_summary.csv`, figure `history_aspects.png`.
 * **Skill**: daily member fraction above the threshold and inside a heat wave; BSS against the leave-one-year-out
   climatological frequency, ROC area, by half-month window and for June-July; ACC of the window-mean ensemble-mean
   anomaly. Per observed event: matched (an event within +-7 days) minus the chance rate of the member series
@@ -119,6 +128,14 @@ last column gives the daily mean (CTM90, Reanalysis / FOSIRL) where it differs.
 | event-day BSS / ROC area, June-July (model threshold) | | -0.03 / 0.57 | -0.05 / 0.55 | no probabilistic skill beyond climatology; 16-30 Jun ROC 0.69 (0.55-0.82) / 0.59 | -0.09 / 0.54, -0.10 / 0.53 |
 | ACC of the June-July mean anomaly | | 0.35 (0.11-0.56) | 0.37 (0.14-0.56) | some seasonal-mean skill | 0.31 / 0.35 |
 
+* **Five aspects** (model threshold, mean over seasons; ERA5 / Reanalysis / FOSIRL, ratio and 5-95 %): HWN
+  0.87 / 0.85 / 0.86 (0.98-0.99, 0.71-1.48); HWF 4.5 / 4.1 / 3.9 days (0.87-0.90, 0.58-1.41); HWD 2.9 / 2.8 / 2.7
+  days (0.91-0.96, 0.63-1.46); HWM 4.2 / 5.3 / 5.2 K (1.23-1.25, 1.16-1.31); HWA 5.2 / 6.4 / 6.3 K (1.22-1.25,
+  1.13-1.34). The model's error is amplitude, not number, frequency or duration. Against the ERA5 threshold (raw
+  model): HWN 3.5 x, HWF 5.1-5.5 x, HWD 4.3-4.7 x ERA5's, HWM half of it: the drift. 2012: ERA5 4 events, 33 heat
+  wave days, longest 15 days, HWM 4.7 K, HWA 7.4 K; the 2012 members (model threshold) 1.8 / 1.0 events and 9.9 /
+  4.3 days (Reanalysis / FOSIRL). Daily mean (CTM90): HWN, HWF, HWD ratios 1.06-1.12 (intervals including 1), HWM
+  and HWA 16-19 % too strong (1.07-1.27); 2012 ERA5 3 events, 24 days, longest 11.
 * **Implication: the onset is represented (too strongly with the daily maximum), observed events are poorly timed**
   for both sources. With its own threshold the model has ERA5's frequency, duration, rain/EF preconditioning and
   nearly its eddy ridge; the warming across the onset is 14-16 % too strong for the daily maximum (1.07-1.09 with
@@ -175,8 +192,8 @@ departures from their configuration-and-start mean) and `total` (window x source
 5-95 %, start years resampled. Nonlinearity: b within terciles of absolute EF; T2m residual after the ridge binned
 by absolute EF.
 
-**Results (2026-12-15).** Daily maximum (CTX90) and daily mean (CTM90, the coefficients `hind_heatwave_2012` 15
-uses).
+**Results (2026-12-15).** Daily maximum (CTX90, the coefficients `hind_heatwave_2012` 15 uses for its main
+definition) and daily mean (CTM90, those of its sensitivity run).
 
 | | a, eddy ridge (K / 10 m) | a, box ridge | b (K / 0.1 EF), eddy ridge | CTM90: a eddy / b |
 |---|---|---|---|---|

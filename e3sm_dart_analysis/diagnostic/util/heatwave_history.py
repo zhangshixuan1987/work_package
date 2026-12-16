@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from configs.hind_lead_eval_cases import HeatwaveHistorySettings
+from configs.hind_lead_eval_cases import MAIN_HEATWAVE_DEFINITION, HeatwaveHistorySettings
 from configs.output_paths import workflow_output_dirs
 from util.fcst_init_data import _ERA5_DAILY, _convert, _normalize, region_masks
 from util.heatwave_case import _parallel_map, climatologies, onset_metrics, runs, series_events
@@ -59,9 +59,8 @@ def file_variable(cfg, var: str) -> str:
 
 
 def definition_subdirs(definition: str) -> tuple:
-    """Output subfolder of a heat wave definition: none for the main one (the ``HeatwaveHistorySettings`` default)."""
-    main = HeatwaveHistorySettings.__dataclass_fields__["heatwave_definition"].default
-    return () if definition == main else (definition,)
+    """Output subfolder of a heat wave definition: none for the main one (``MAIN_HEATWAVE_DEFINITION``)."""
+    return () if definition == MAIN_HEATWAVE_DEFINITION else (definition,)
 
 
 def definition_saver(save, cfg):
@@ -493,6 +492,69 @@ def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, year
 
 
 # ---------------------------------------------------------------------------
+# The five heat wave aspects (Perkins and Alexander 2013)
+# ---------------------------------------------------------------------------
+ASPECTS = {   # aspect: (label, statistic over seasons)
+    "HWN": ("HWN: number of events per summer", np.mean),
+    "HWF": ("HWF: heat wave days per summer", np.mean),
+    "HWD": ("HWD: longest event (days)", np.mean),
+    "HWM": ("HWM: mean event magnitude (K)", np.mean),
+    "HWA": ("HWA: peak of the hottest event (K)", np.mean)}
+
+
+def heatwave_aspects(cfg, events: pd.DataFrame, series: pd.DataFrame, an: dict) -> pd.DataFrame:
+    """The five aspects of Perkins and Alexander (2013), one row per season (ERA5 year, or source, threshold, year,
+    member), from the events with onset in ``search_window``: HWN the number of events, HWF the sum of their days,
+    HWD the longest, HWM the mean over events of the event-mean T2m anomaly, HWA the peak daily anomaly of the
+    event with the largest event-mean anomaly. Magnitudes are anomalies against the series' own climatology (as
+    every diagnostic of ``event_metrics``: the model's drift removed), not absolute temperatures. A season
+    without an event has HWN = HWF = HWD = 0 and no HWM, HWA."""
+    y0 = int(cfg.years[0])
+    groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
+    rows = []
+    for g, mode in groups:
+        e = events[(events.group == g) & (events.threshold == mode)].groupby(["year", "member"])
+        for r in series[series.group == g].itertuples():
+            a = an["obs"]["TREFHT"][r.year - y0] if g == "ERA5" else an[g]["TREFHT"][r.year - y0, r.member]
+            row = dict(group=g, threshold=mode, year=int(r.year), member=int(r.member),
+                       HWN=0, HWF=0, HWD=0, HWM=np.nan, HWA=np.nan)
+            if (r.year, r.member) in e.groups:
+                ev = e.get_group((r.year, r.member))
+                seg = [a[int(k0):int(k0) + int(d)] for k0, d in zip(ev.onset_index, ev.days)]
+                means = np.array([np.nanmean(x) for x in seg])
+                row.update(HWN=len(ev), HWF=int(ev.days.sum()), HWD=int(ev.days.max()), HWM=float(np.nanmean(means)),
+                           HWA=float(np.nanmax(seg[int(np.nanargmax(means))])))
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def aspect_summary(asp: pd.DataFrame, cfg, years=None) -> pd.DataFrame:
+    """Mean of each aspect for ERA5 and for every source and threshold, with year-cluster 5-95 % intervals, and its
+    ratio to ERA5 on the same resampled years. HWN, HWF, HWD average every season (zero without an event); HWM, HWA
+    the seasons with an event."""
+    if years is not None:
+        asp = asp[asp.year.isin(years)]
+    by = _boot_years(asp.year, cfg.n_boot)
+    rows, obs_boot = [], {}
+    groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
+    for a, (_, stat) in ASPECTS.items():
+        for g, mode in groups:
+            d = asp[(asp.group == g) & (asp.threshold == mode)]
+            est, lo, hi, boot = cluster_stat(d[a].values, d.year.values, stat, n_boot=cfg.n_boot, boot_years=by)
+            row = dict(aspect=a, group=g, threshold=mode, value=est, lo=lo, hi=hi, n=int(np.isfinite(d[a].values).sum()))
+            if g == "ERA5":
+                obs_boot[a] = (est, boot)
+            else:
+                o_est, o_boot = obs_boot[a]
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    cmp = boot / o_boot
+                row.update(vs_era5=est / o_est, vs_lo=float(np.nanquantile(cmp, 0.05)),
+                           vs_hi=float(np.nanquantile(cmp, 0.95)))
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------
 # Onset-aligned composites
 # ---------------------------------------------------------------------------
 COMPOSITE_VARS = ("TREFHT", "PRECT", "SOILWATER_10CM", "EF", "SHFLX", "Z500", "Z500_eddy", "Z500_dom")
@@ -890,6 +952,17 @@ class HeatwaveHistory:
                             lambda: representation_summary(self.events(), self.series(), self.cfg, years), stamp,
                             force=self.force)
 
+    def aspects(self) -> pd.DataFrame:
+        """The five aspects per season (``heatwave_aspects``)."""
+        return cached_table(self.data_dir / "history_aspects.csv",
+                            lambda: heatwave_aspects(self.cfg, self.events(), self.series(), self.anomalies()),
+                            self.event_stamp + "|aspects1", force=self.force)
+
+    def aspect_summary(self) -> pd.DataFrame:
+        return cached_table(self.data_dir / "history_aspect_summary.csv",
+                            lambda: aspect_summary(self.aspects(), self.cfg), self.event_stamp + "|aspects1",
+                            force=self.force)
+
     def composites(self) -> xr.Dataset:
         return cached_dataset(self.data_dir / "history_composites.nc",
                               lambda: composites(self.cfg, self.events(), self.anomalies_eddy()), self.event_stamp,
@@ -1022,6 +1095,45 @@ def plot_representation(cfg, rep: pd.DataFrame, events: pd.DataFrame, info12: di
         starred[0].legend(frameon=False)
     fig.suptitle(title)
     fig.tight_layout(rect=(0, 0, 1, 0.98))
+    return fig
+
+
+def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, title: str):
+    """Top: mean and year-cluster 5-95 % interval of each aspect for ERA5 and each source with the model (filled) and
+    ERA5 (open) threshold; star: ERA5 in the target year. Bottom: each aspect year by year, ERA5 and the
+    member mean of each source (model threshold; HWM, HWA over the members with an event)."""
+    fig, axes = plt.subplots(2, len(ASPECTS), figsize=(5.2 * len(ASPECTS), 10))
+    groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
+    o12 = asp[(asp.group == "ERA5") & (asp.year == cfg.target_year)]
+    for c, (a, (lab, _)) in enumerate(ASPECTS.items()):
+        ax = axes[0, c]
+        for k, (g, mode) in enumerate(groups):
+            r = summ[(summ.aspect == a) & (summ.group == g) & (summ.threshold == mode)]
+            if r.empty:
+                continue
+            r, col = r.iloc[0], COLORS[g]
+            ax.errorbar(k, r.value, yerr=[[r.value - r.lo], [r.hi - r.value]], fmt="o", ms=8, color=col, capsize=4,
+                        mfc=col if mode != "observed" or g == "ERA5" else "white", mew=1.8)
+        if not o12.empty and np.isfinite(o12[a].iloc[0]):
+            ax.plot(0, float(o12[a].iloc[0]), "*", ms=16, color="gold", mec="k", zorder=5, label=f"ERA5 {cfg.target_year}")
+        ax.set_xticks(range(len(groups)))
+        ax.set_xticklabels(["ERA5"] + [f"{labels[g]}\n{'model thr' if m == 'model' else 'ERA5 thr'}"
+                                       for g, m in groups[1:]], fontsize="small")
+        ax.set_title(lab)
+        ax.grid(axis="y", alpha=0.3)
+        ax = axes[1, c]
+        for g, mode in [("ERA5", "observed")] + [(s, "model") for s in cfg.sources]:
+            d = asp[(asp.group == g) & (asp.threshold == mode)].groupby("year")[a].mean()
+            ax.plot(d.index, d.values, "-o" if g == "ERA5" else "-", ms=4, color=COLORS[g], lw=2 if g == "ERA5" else 1.4,
+                    label="ERA5" if g == "ERA5" else f"{labels[g]} (member mean)")
+        ax.axvline(cfg.target_year, color="0.6", ls="--", lw=1)
+        ax.set_xlabel("year")
+        ax.set_title(a)
+        ax.grid(alpha=0.3)
+    axes[0, 0].legend(frameon=False)
+    axes[1, 0].legend(frameon=False, fontsize="small")
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
     return fig
 
 

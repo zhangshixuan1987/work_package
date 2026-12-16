@@ -17,7 +17,9 @@ hindcasts once and caches the regional series), then 02-05 in any order (each re
    thresholds) and onset-aligned composites, with the box, CONUS-mean and eddy ridge. *Message*: frequency,
    duration, the rain/EF preconditioning and the eddy ridge are realistic; onsets are too strong (Tmax warming
    across the onset +14-16 %, onset-phase intensity +22-25 %; daily mean: warming realistic, intensity +15-20 %),
-   with a CONUS-wide height rise rather than a much stronger wave; model soil dries later than ERA5's.
+   with a CONUS-wide height rise rather than a much stronger wave; model soil dries later than ERA5's. The five heat
+   wave aspects of Perkins and Alexander (HWN, HWF, HWD, HWM, HWA): number, heat wave days and longest event
+   realistic, magnitude 22-25 % too strong (daily mean 16-19 %).
 3. `03_compute_and_plot_forecast_skill.ipynb` - BSS, ROC area, ACC and matched - chance per observed event.
    *Message*: no timing information at 1-3-month leads; some skill in the June-July mean.
 4. `04_compute_and_plot_2012_placement.ipynb` - 2012 among the observed events and their forecasts; the implication
@@ -27,8 +29,8 @@ hindcasts once and caches the regional series), then 02-05 in any order (each re
 5. `05_compute_and_plot_onset_sensitivity.ipynb` - the bridge to the 2012 study: T2m(onset) = a ridge + b EF(pre-onset)
    on fixed calendar windows (no event selection), within and across years, against ERA5; its seasonality and
    linearity in EF. *Message*: 0.68 K per 10 m of eddy ridge and -0.40 K per 0.1 EF for Tmax (daily mean 0.65 /
-   -0.30), close to ERA5. `../hind_heatwave_2012` notebook 15 reads the daily-mean (CTM90) coefficients, matching its
-   daily-mean T2m.
+   -0.30), close to ERA5. `../hind_heatwave_2012` notebook 15 reads the coefficients of its own heat wave definition
+   (main CTX90, Tmax; CTM90 as the sensitivity).
 6. `06_compute_and_plot_2012_member_diagnosis.ipynb` - why the 2012 onset signal is weak, member by member on the
    fixed observed onset (Tmax 23 June; daily mean 27 June): timing (+-3/5/7 days, chance rate), circulation, land, three alignments against
    the other years' chance baseline, the onset regression fitted without 2012. *Message*: mostly the wrong

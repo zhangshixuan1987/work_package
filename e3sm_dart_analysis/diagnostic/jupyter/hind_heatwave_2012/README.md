@@ -1,8 +1,11 @@
 # `hind_heatwave_2012`
 
 How atmospheric and land initialization influence the subseasonal prediction of the onset and early intensification of
-the 27 June-7 July 2012 central U.S. heat wave (35-45N, 105-85W land), in the May 2012 F20TR initialization hindcasts
-(00Z 16, 21, 26, 31 May; 20 members per configuration). Question, hypotheses, experiment matrix, definitions, first
+the June-July 2012 central U.S. heat wave (35-45N, 105-85W land), in the May 2012 F20TR initialization hindcasts
+(00Z 16, 21, 26, 31 May; 20 members per configuration). Heat waves are defined on daily maximum T2m (CTX90pct of
+Perkins and Alexander 2013; observed event 23 June-7 July); the daily mean (CTM90; 27 June-7 July) is the
+sensitivity, run with `CASE_OVERRIDES={"heatwave_definition": "CTM90"}` into the `CTM90/` output subfolders
+(`METHODS.md` section 3b). Question, hypotheses, experiment matrix, definitions, first
 results, figure plan and status: [`METHODS.md`](METHODS.md). Experiments, attribution terms (A, L, I) and time
 conventions: [`../hind_lead_eval/METHODS.md`](../hind_lead_eval/METHODS.md) section 1.
 
