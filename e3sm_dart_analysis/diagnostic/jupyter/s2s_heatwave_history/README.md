@@ -36,7 +36,8 @@ hindcasts once and caches the regional series), then 02-08 in any order (each re
    the other years' chance baseline, the onset regression fitted without 2012. *Message*: mostly the wrong
    circulation (no member reaches 75 % of ERA5's ridge with Tmax, 2 of 20 with the daily mean; none sustains it) with no member getting the land drying; timing
    is better than chance and members' T2m follows their own ridge and EF; ERA5 2012 is +3.3 K (daily mean +2.3 K)
-   warmer than its ridge and EF imply.
+   warmer than its ridge and EF imply, but selected events exceed the regression in the model too (08), so this is
+   mostly selection (+0.6 K above its own matched members).
 7. `07_compute_and_plot_2012_circulation_and_land.ipynb` - the circulation fields and the land and energy state
    behind 06 on fixed windows (27 Jun-4 Jul and the week before, independent of the definition): eddy Z500 / T2m / 850 hPa wind anomaly maps and a Hovmoller, member circulation classes (weak,
    mistimed, misplaced), root-zone (0-100 cm) soil water and the surface energy budget, and 06's regression with

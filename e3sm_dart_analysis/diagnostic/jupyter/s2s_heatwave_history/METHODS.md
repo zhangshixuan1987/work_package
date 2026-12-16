@@ -55,7 +55,13 @@ observed events with unconditioned members can inflate an apparent response defi
   the question is about the circulation and land state during the observed intensification (05's 2012 window, 07)
   so that the result does not move with the definition. Each figure and table states which anchor it uses.
 * **Percentiles of 2012.** Always the fraction of the comparison set below the 2012 value (ties count half), with
-  the set and its size stated (e.g. the 34 CTX90 events; the 30 with a positive ERA5 eddy ridge).
+  the set and its size stated (e.g. the 34 CTX90 events; the 30 with a positive ERA5 eddy ridge). Two sets
+  appear and give different numbers for the same quantity. *04* ranks the main 2012 event among the events of the
+  other years (31 = 30 + 1; daily mean 29), so 2012's own secondary events do not compete with it. *08* places it
+  among all 34 events (31 for the daily mean), whose 2012 members include three more dry events (pre-onset EF
+  anomaly -0.11 to -0.16). Example: 2012 pre-onset EF is rank 2 of 31 (percentile 0.03) in 04 and the 9th percentile
+  of 34 in 08. The 88th percentile of 2012's matched - chance in 08 is the share of the 34 events with a smaller
+  value (ties half). For dry-land terms a low percentile is extreme; 04's `rank` counts from the extreme end.
 
 **Intended conclusion, to be tested and not to be overstated.** E3SMv3 generates plausible, somewhat excessive heat
 wave transitions, but aggregate forecast information does not determine observed onset timing; in 2012 the forecasts
@@ -222,7 +228,7 @@ last column gives the daily mean (CTM90, Reanalysis / FOSIRL) where it differs.
   0). Absolute EF is 0.09-0.10 lower than ERA5's in the week before, the onset week and the week after (ERA5's fluxes
   are model products too). In the onset week the model's EF anomaly is -0.08 / -0.06 against ERA5's -0.03 and its
   latent heat anomaly -14 / -12 against +1 W m-2 (difference intervals exclude 0); the week after, the anomalies agree.
-  The model's stronger onset warming comes with a stronger drop in evaporation, not with a weaker land coupling.
+  The model's stronger onset warming comes with a stronger drop in evaporation.
   Daily mean: the same (onset-week EF -0.08 / -0.06 against -0.03).
 * **2012 is not an exceptional forecast failure**: its forecast sits near the median of the other observed events
   (matched - chance percentile 0.47 Reanalysis, 0.30 FOSIRL). What is exceptional is **the observed event**
@@ -347,9 +353,12 @@ cross-validated, applied to ERA5 and the 2012 members.
 * **Diagnosis** (both definitions): the 2012 failure is mainly circulation spread (most members have no late-June
   ridge; none sustains it at ERA5's strength with dry land), with the observed land preconditioning absent in every
   member. Timing among members with an event and the temperature response to a given ridge and EF are not the cause.
-* **Open**: about half of ERA5's 2012 warmth is outside the ridge-EF framework, which the members cannot test
-  because none has the observed predictors; notebook 07 (section 5) finds most of it in root-zone soil water and
-  sunshine. The generalization over all observed events is open.
+* **The residual needs its selection control (section 6).** Selected events exceed the regression in ERA5 and in
+  the model alike (median +1.6 K at ERA5 events, +1.8 K at model members' own events, difference +0.2 K with an
+  interval including 0); unselected members on the observed dates exceed it by +0.4 K. The +3.3 K is to be read
+  against the selected-event level, not against zero: against its own matched members ERA5 2012 is +0.6 K warmer.
+  It is not evidence of missing physics. The held-out root-zone/sunshine extension (07, section 5) reduces ERA5's
+  event residuals from +1.6 to +0.7 K and the model's from +1.8 to +1.4 K.
 * Caveats: one event, 20 members; regional means; 0-10 cm soil water only; statistical associations. The onset date
   and so the 06 windows depend on the definition (23 or 27 June); notebook 07 uses fixed windows instead.
 
