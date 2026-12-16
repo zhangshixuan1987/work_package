@@ -464,9 +464,74 @@ ERA5's eddy ridge: median 6 / 4 / 3, 2012 4 / 0 / 0, events with none 0 / 4 / 4 
 
 * **Reading (H4 supported, H3 not contradicted).** Selected the same way, the model's events exceed its regression
   as much as ERA5's do; the apparent deficit appears only against unselected members. Within ERA5 and within the
-  model, the residual does not grow for dry onsets (it rises slightly toward wet onsets in the model). 2012's
-  circulation miss is an amplitude shortfall of a strong ridge (members reach half of it as often as elsewhere,
-  not three quarters).
+  model, the residual does not grow for dry onsets (it rises slightly toward wet onsets in the model). In the ridge
+  box, 2012's circulation miss is an amplitude shortfall of a strong ridge (members reach half of it as often as
+  elsewhere, not three quarters); the maps of 07 show what lies behind it: for a third of the members a wave of
+  ERA5's strength displaced by 800-1400 km, for half no observed-like wave at all.
 * Caveats: events share years and members; the ridge and land criteria are relative to ERA5 (easier when ERA5's
   anomaly is small, harder for 2012's strong ridge); the regression window starts at each event's onset (8 days),
   06 uses the fixed 27 June window.
+
+## 7. Synthesis: hypotheses, CTM90 robustness and the paper figures (2026-12-16)
+
+**Hypotheses (section 0).**
+
+| | Test | Result (daily maximum) | Status |
+|---|---|---|---|
+| H1 aggregation | 03: weekly hot days, June-July hot days, heat wave days, mean anomaly | June-July hot days ACC 0.32 / 0.24 (detrended 0.28 / 0.18), mean anomaly 0.35 / 0.37; weekly hot days positive in June (peak week of 22 Jun, 0.41 / 0.31), none in July; CRPSS 0.01-0.07; onset timing matched - chance -0.02 | supported: weak seasonal information, no onset timing |
+| H2 conditional representation | 02: events on the model's own threshold, calendar-matched | frequency and duration as ERA5; onset warming 14-17 % stronger, onset-phase and peak T 22-25 % warmer; eddy ridge close; pre-onset EF anomaly as ERA5, onset-week evaporation drop larger; absolute EF 0.1 lower throughout | supported, with excessive warming |
+| H3 state vs response | 05 cross-validation, 07 land and circulation, 08 per event | model slopes predict ERA5 out of sample as well as ERA5's own (RMSE 1.44 / 1.44 K; dry tail 1.49 / 1.54 K) with members covering the dry tail; 2012 members lack the observed ridge (none at 75 %) and the observed root-zone deficit (initial +1.4 SD, evolution +1.3 SD) | supported: missing state; no clear evidence of a deficient response |
+| H4 selection | 08 selection controls | ERA5 events +1.64 K above the regression, model own events +1.84 K (difference +0.20, -0.23 to +0.65), unselected members +0.38 K | supported |
+
+**CTM90 robustness** (daily mean; every product rerun in `CTM90/`).
+
+| Result | CTX90 (main) | CTM90 | Robust? |
+|---|---|---|---|
+| ERA5 events / 2012 onset and duration | 34; 23 Jun, 15 days | 31; 27 Jun, 11 days | onset date differs by 4 days (section 0 anchors) |
+| onset warming ratio, model / ERA5 (02) | 1.15-1.17 (lower bounds 0.97-1.03) | 1.07-1.09 (intervals include 1) | excess smaller for the daily mean |
+| HWM / HWA excess (02) | 22-25 % | 16-19 % | yes |
+| calendar matching changes (02) | <= 0.005 in the warming ratio | <= 0.03 | yes |
+| onset-week EF anomaly, model / ERA5 (02) | -0.08 / -0.06 against -0.03 | -0.08 / -0.06 against -0.03 | yes |
+| June-July hot days ACC (03) | 0.32 / 0.24 | 0.28 / 0.24 | yes |
+| mean anomaly ACC (03) | 0.35 / 0.37 | 0.31 / 0.35 | yes (same target, the definition only sets the threshold days) |
+| heat wave days ACC (03) | 0.33 / 0.14 | 0.32 / 0.15 | yes |
+| weekly hot days, best June week (03) | 22 Jun: 0.41 / 0.31 | 8 Jun 0.33, 15 Jun 0.33 (FOSIRL) | June-only skill robust, its week not |
+| 2012 rank: rain, root-zone anomaly (04) | 1, 1 of 31 | 1, 1 of 29 | yes |
+| 2012 eddy ridge, week before (04) | rank 17 (ordinary) | rank 5 | no: depends on the onset date |
+| b, K per 0.1 EF, within / ERA5 (05) | -0.40 / -0.72 | -0.30 / -0.40 | land term weaker for the daily mean |
+| out-of-sample RMSE, ERA5 slopes / model slopes, all and dry tail (05) | 1.44 / 1.44; 1.54 / 1.49 K | 1.26 / 1.26; 1.43 / 1.39 K | yes |
+| 2012 residual on the fixed window (06) | +3.3 K (2.1 SD) | +2.3 K (1.7 SD) | yes |
+| 2012 members reaching 75 % of the ridge (06) | 0 | 2 | near the rule's edge |
+| circulation, land and energy on fixed windows (07) | | | identical by design |
+| held-out extension, ERA5 / model event residual (07) | +1.63 to +0.73 / +1.84 to +1.37 K | +1.04 to +0.60 / +1.44 to +1.15 K | yes |
+| model own events minus ERA5 events (08) | +0.20 K (-0.23 to +0.65) | +0.42 K (0.10 to 0.66) | small model excess for the daily mean |
+| intensity-matched minus ERA5 events (08) | +0.02 K (-0.39 to +0.46) | +0.29 K (-0.01 to +0.51) | yes, within intervals |
+| residual vs pre-onset EF, ERA5 / model own events (08) | -0.12 / +0.20 | +0.09 / +0.14 | no growth for dry onsets in either |
+
+* The conclusions hold for both definitions. The excess onset warming is smaller with the daily mean. The selection
+  control leaves a small model excess (+0.3-0.4 K) with the daily mean, in the direction of a stronger, not weaker,
+  model response. The pre-onset ridge reading of 2012 follows the onset date, not the event.
+
+**Paper figure order** (main text; supplements in brackets).
+
+1. *2012 among the observed events* (04 `history_2012.png`, ranking table `history_2012_ranking.csv`): an
+   exceptional event in duration, peak and land dryness, ordinary in the ridge before the onset.
+2. *Model heat waves on their own dates* (02 `history_representation.png`, `history_phase_fluxes.png`; [`history_aspects.png`,
+   `history_composites_model.png`]): plausible, somewhat excessive transitions; pre-onset EF anomaly as ERA5, onset
+   evaporation drop larger.
+3. *Forecast information across aggregation levels* (03 `history_activity_skill.png`; [`history_skill.png`]): weak
+   June-July information, no onset timing.
+4. *Conditional relationships with selection controlled* (08 `history_events_conditioning.png`, 05
+   cross-validation table; [`history_events_diagnosis.png`, 05 coefficient figures]): no clear response deficiency.
+5. *What the 2012 members lack* (07 `history_2012_circulation.png`, `history_2012_land_evolution.png`,
+   `history_2012_energy_summary.png`; [06 figures, `history_2012_maps.png`, `history_2012_hovmoller.png`]): the
+   observed ridge (displaced or absent) and the root-zone deficit (half initial, half evolution).
+
+[Supplement: 01 `history_reference.png` (drift, AMIP context); every figure for CTM90.]
+
+**Conclusion, with its limit.** E3SMv3 generates plausible, somewhat excessive heat wave transitions, but aggregate
+forecast information does not reliably determine observed onset timing. In 2012 the forecasts lacked the observed
+circulation development and the exceptionally dry land state. After controlling for event selection there is no
+clear evidence that an insufficient conditional temperature response to dryness is the principal failure. This is
+a statistical statement about conditional relationships, not a demonstration that the model's land-atmosphere
+coupling is correct; that would need land-perturbation experiments (the 2012 F20TR factorial of `hind_heatwave_2012`).

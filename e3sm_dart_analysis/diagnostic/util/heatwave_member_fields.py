@@ -257,6 +257,29 @@ def read_land_series(cfg, source: str | None, observation_root=None, land_suppor
                       coords=dict(year=years, member=np.arange(cfg.members), day=np.arange(1, cfg.n_days + 1)))
 
 
+def absolute_climatology(cfg, model: dict, obs: xr.Dataset, land: dict, days=("05-01", "05-15", "06-01", "06-15",
+                         "06-27", "07-15", "07-31"), half: int = 3) -> pd.DataFrame:
+    """Absolute context for the anomalies: on each of ``days`` (+-``half`` days), the 1980-2018 mean and the
+    SD across years (model: across all member-years, i.e. one realization's variability, comparable with ERA5's) of EF, LH, SH (ERA5 and each source) and
+    of root-zone soil water (ERA5-Land and ELM, 0-``rootzone_depth_cm``). Model soils differ from ERA5-Land's
+    (texture, porosity), so root-zone values are compared in their own units and through the SD, not as an error."""
+    rows = []
+    for d in days:
+        k = _mmdd_index(cfg, d)
+        sl = slice(max(k - half, 0), k + half + 1)
+        for g in ["ERA5", *cfg.sources]:
+            for v in ("EF", "LHFLX", "SHFLX", "ROOTSM"):
+                src = (land[g] if v == "ROOTSM" else (obs if g == "ERA5" else model[g]))
+                if v not in src:
+                    continue
+                x = src[v].values
+                yv = _nanmean(x[..., sl], -1)              # (year) or (year, member)
+                rows.append(dict(date=d, group=g, variable=v, mean=float(np.nanmean(yv)),
+                                 interannual_sd=float(np.nanstd(yv)),
+                                 n=int(np.isfinite(yv).sum())))
+    return pd.DataFrame(rows)
+
+
 def land_anomalies(cfg, land: dict) -> dict:
     """``land`` ({"ERA5": (year, day), source: (year, member, day)}) minus each one's leave-one-year-out
     climatology: {group: {variable: array}}."""
