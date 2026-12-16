@@ -216,15 +216,30 @@ last column gives the daily mean (CTM90, Reanalysis / FOSIRL) where it differs.
   (the +2.4 to +3.0 K warm drift of daily maximum T2m by 27 June, below). Coupled skill is therefore not an upper or
   lower bound for the F20TR runs, and ocean-atmosphere feedbacks present here are absent from the F20TR runs.
 * **2012 is not an exceptional forecast failure**: its forecast sits near the median of the other observed events
-  (matched - chance percentile 0.47 Reanalysis, 0.30 FOSIRL). What is exceptional is **the observed event**: with the
-  daily maximum it starts on 23 June and lasts to 7 July (15 days); among the 34 ERA5 events of 1980-2018 it is the
-  longest but one (97th percentile), has the highest peak (+7.4 K) and the largest accumulated exceedance (100th),
-  the driest antecedent rain (0th), soil water (3rd) and EF (3rd) and the largest pre-onset sensible heat but one
-  (97th). The ridge is ordinary in the week before the onset (eddy +3.6 m, 47th; box 33rd) and strong in the onset
-  phase (eddy +52 m, 93rd; box 53rd) under low CONUS-wide heights (13th): the wave built with the onset, over land
-  preconditioned to an extreme. With the daily mean the event starts on 27 June (11 days), when the eddy ridge is
-  already in place (+28.5 m, 86th percentile, in 20-26 June): the definitions differ by four days of onset, and the
-  ridge reading of "an early wave" belongs to the daily-mean onset date, not to the event.
+  (matched - chance percentile 0.47 Reanalysis, 0.30 FOSIRL). What is exceptional is **the observed event**
+  (`history_2012_ranking.csv`). One population: the 31 ERA5 events with onset in June-July, i.e. the 30 events of
+  the other 18 event years plus the main 2012 event (34 in all; 2012 has four). Rank 1 = most extreme in the heat
+  wave direction. With the daily maximum it starts on 23 June and lasts to 7 July (15 days, rank 2 of 31). It has
+  the highest peak (+7.4 K, rank 1) and the largest accumulated exceedance (rank 1), but only ordinary onset
+  warming (rank 23).
+
+  | 2012 among 31 events [daily mean: 29] | value | rank | percentile (share of other events below) |
+  |---|---|---|---|
+  | antecedent rain anomaly | -1.49 mm/day | 1 [1] | 0.00 |
+  | root-zone soil water anomaly, week before | -58 kg/m2 | 1 [1] | 0.00 |
+  | root-zone soil water, absolute | 242 kg/m2 (median 280) | 4 [3] | 0.10; driest of 39 years for that calendar week |
+  | soil water 0-10 cm anomaly | -6.7 kg/m2 | 2 [2] | 0.03 |
+  | EF anomaly / absolute, week before | -0.116 / 0.655 (median 0.730) | 2 [2] | 0.03 |
+  | sensible heat anomaly, week before | +19.6 W/m2 | 2 [1] | 0.97 |
+  | eddy ridge, week before / onset phase | +3.6 / +52 m | 17 / 3 [5 / 15] | 0.47 / 0.93 |
+  | ridge box Z500, week before / onset phase | +5 / +44 m | 21 / 15 | 0.33 / 0.53 |
+  | CONUS map-box mean Z500, onset phase | -8.8 m | 27 | 0.13 |
+
+  The ridge is ordinary in the week before the onset and strong in the onset phase under low CONUS-wide heights:
+  the wave built with the onset, over land preconditioned to an extreme. With the daily mean the event starts on
+  27 June (11 days), when the eddy ridge is already in place (+28.5 m, rank 5 of 29, in 20-26 June): the
+  definitions differ by four days of onset, and the ridge reading of "an early wave" belongs to the daily-mean
+  onset date, not to the event.
 * **Transfer of the reference: no.** The May-1 coupled hindcasts drift warm faster than the AMIP bias that `hind_heatwave_2012`
   notebooks 04-14 remove: daily mean TREFHT +2.8 K (Reanalysis) / +2.3 K (FOSIRL) on 27 June against +1.0 K for AMIP
   (daily maximum +3.0 / +2.4 K; no AMIP daily maximum); ridge-box Z500 +39 / +33 m against +28 m. The May-1 reference

@@ -907,6 +907,76 @@ def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[
     return _event_info(ev), pd.DataFrame(rows)
 
 
+# statistic: (label, unit, the extreme direction for 2012's heat wave: +1 high, -1 low)
+RANKING_STATS = {
+    "peak_anomaly": ("peak T anomaly", "K", 1), "onset_warming": ("onset warming (phase minus week before)", "K", 1),
+    "days": ("duration", "days", 1), "accumulated_exceedance": ("accumulated exceedance", "K day", 1),
+    "ridge_eddy_pre": ("eddy ridge, week before", "m", 1), "ridge_eddy_phase": ("eddy ridge, onset phase", "m", 1),
+    "ridge_pre": ("ridge box Z500, week before", "m", 1), "ridge_phase": ("ridge box Z500, onset phase", "m", 1),
+    "zdom_phase": ("CONUS map-box mean Z500, onset phase", "m", 1),
+    "precip_antecedent": ("antecedent rain (30 days) anomaly", "mm/day", -1),
+    "sm_pre": ("soil water 0-10 cm anomaly (3 days before)", "kg/m2", -1),
+    "sm_pre_raw": ("soil water 0-10 cm, absolute", "kg/m2", -1),
+    "rootsm_pre": ("root-zone soil water anomaly (week before)", "kg/m2", -1),
+    "rootsm_pre_raw": ("root-zone soil water, absolute (week before)", "kg/m2", -1),
+    "ef_pre": ("EF anomaly (week before)", "1", -1), "ef_pre_raw": ("EF, absolute (week before)", "1", -1),
+    "shflx_pre": ("sensible heat anomaly (week before)", "W/m2", 1),
+}
+
+
+def ranking_2012(cfg, events: pd.DataFrame, land_obs: xr.Dataset | None = None) -> pd.DataFrame:
+    """The observed 2012 event ranked among the ERA5 events of 1980-2018 (one population: every ERA5 event with
+    onset in ``search_window``, observed threshold; 2012 counted once, its largest event).
+
+    ``rank``: 1 = the most extreme in the heat wave direction of ``RANKING_STATS`` (high temperature and ridge,
+    low rain, soil water and EF) among ``n_events`` (2012 included); ``percentile``: share of the other years'
+    events below the 2012 value (the convention of ``placement_2012``; for the dry-land terms a low percentile is
+    extreme). With ``land_obs`` (ERA5-Land root-zone soil water, ``history_land_obs.nc``) the root-zone terms are
+    read over each event's own pre-onset week, and ``calendar_percentile`` places the 2012 value among the same
+    calendar week of the other 38 years (all years, not only event years; ``n_calendar``)."""
+    ty, pre = cfg.target_year, cfg.pre_onset_days
+    obs = events[events.group == "ERA5"].copy()
+    if land_obs is not None and "ROOTSM" in land_obs:
+        x = land_obs["ROOTSM"]
+        yrs = [int(y) for y in x.year.values]
+        raw = x.values
+        anom = raw - loyo_mean(raw, cfg.half_window)
+
+        def wmean(a, yi, k0):
+            seg = a[yi, max(k0 - pre, 0):max(k0, 0)]
+            return float(np.nanmean(seg)) if np.isfinite(seg).any() else np.nan
+        obs["rootsm_pre"] = [wmean(anom, yrs.index(int(r.year)), int(r.onset_index)) if int(r.year) in yrs else np.nan
+                             for r in obs.itertuples()]
+        obs["rootsm_pre_raw"] = [wmean(raw, yrs.index(int(r.year)), int(r.onset_index)) if int(r.year) in yrs else np.nan
+                                 for r in obs.itertuples()]
+    e12 = obs[obs.year == ty].sort_values("accumulated_exceedance", ascending=False)
+    if e12.empty:
+        return pd.DataFrame()
+    ev = e12.iloc[0]
+    pop = pd.concat([obs[obs.year != ty], e12.iloc[[0]]])
+    rows = []
+    for m, (label, unit, sign) in RANKING_STATS.items():
+        if m not in pop:
+            continue
+        v = pop[m].to_numpy(float)
+        v = v[np.isfinite(v)]
+        x = float(ev[m])
+        other = obs[obs.year != ty][m]
+        row = dict(statistic=m, label=label, unit=unit, extreme="high" if sign > 0 else "low", value_2012=x,
+                   median_other=float(other.median()), n_events=int(v.size),
+                   rank=int((sign * v > sign * x).sum() + 1) if np.isfinite(x) else np.nan,
+                   percentile=_rank(other, x), calendar_percentile=np.nan, n_calendar=np.nan)
+        if m in ("rootsm_pre", "rootsm_pre_raw") and np.isfinite(x):
+            a = anom if m == "rootsm_pre" else raw
+            k0 = int(ev.onset_index)
+            cal = np.array([wmean(a, i, k0) for i, y in enumerate(yrs) if y != ty])
+            row.update(calendar_percentile=_rank(cal, x), n_calendar=int(np.isfinite(cal).sum()))
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    out.attrs["onset"] = ev.onset
+    return out
+
+
 def implication(cfg, rep: pd.DataFrame, ess: pd.DataFrame, place: pd.DataFrame, *, weak_ratio: float = 0.8,
                 low_percentile: float = 0.1) -> pd.DataFrame:
     """The reading of ``s2s_heatwave_history/METHODS.md`` for each source (evidence, then the implied focus):
