@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import xarray as xr
 import yaml
 
@@ -432,3 +433,14 @@ def ic_ocean_state(path, lonlat, depths):
     qc["n_cells"] = int(qc["n_cells"].split(":")[1])
     qc["shallow_cells"] = ";".join(x.replace("box@", "") for x in qc["shallow_cells"].split(";"))
     return out["box"], qc
+
+
+def md(df):
+    """Markdown table of a DataFrame or Series (no tabulate dependency); a non-default index becomes columns."""
+    if isinstance(df, pd.Series):
+        df = df.to_frame()
+    df = df.reset_index() if not isinstance(df.index, pd.RangeIndex) else df
+    cols = [" ".join(map(str, c)).strip() if isinstance(c, tuple) else str(c) for c in df.columns]
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
+    return "\n".join(lines)

@@ -15,6 +15,8 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Region weights and checks | `build_region_masks.py` |
 | CV membership tables | `make_cv_folds.py` |
 | Observation coverage/metadata audit | `audit_observations.py` |
+| Forecast inventory, timestamps, case provenance, namelists (framework step 1-2) | `audit_inventory.py` |
+| Restart comparison of the two IC sets (not run; sampled dates suffice) | `audit_restarts.py`, `run_audit_restarts.sbatch` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
 | Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology) for Niño-3.4 and DJF precipitation, fair CRPS, block bootstrap, detrended and split-climatology sensitivity | `cv_skill.py` |
 | Hindcast Niño-3.4 error: trend or 1999 shift; initial-state shifts | `error_shift.py` |
@@ -23,8 +25,8 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Wind stress drift, Bjerknes coupling, skill | `stress_analysis.py` |
 | Free-running LE indices (Nino3.4, stress, DJF regional precip) | `extract_le.py` |
 | LE vs observations vs hindcasts (ENSO statistics, coupling, teleconnections) | `le_comparison.py` |
-| Observed teleconnection across precipitation products | `obs_teleconnection_check.py` |
-| Precipitation skill split: ENSO forecast vs teleconnection | `precip_error_decomposition.py` |
+| Observed teleconnection across precipitation products | `precip/obs_teleconnection_check.py` (outside the framework) |
+| Precipitation skill split: ENSO forecast vs teleconnection | `precip/precip_error_decomposition.py` (outside the framework) |
 | LE heat-flux damping and thermocline feedbacks vs observations | `le_feedbacks.py` |
 | LE XRO box means (1850–2049) | `xro/extract_xro_le.py` (kept for later, outside the framework) |
 | XRO trained on the LE (L_hist) vs observations (L_obs) | `xro/xro_le.py` (kept for later, outside the framework) |

@@ -234,10 +234,17 @@ Settled:
   numeric variable at the same three dates (72 variables; the files differ only in headers), and the
   investigator confirmed that the sea-ice restarts do not differ. **The systems differ only in the
   MPAS-O restart.** The full 156-date check is part of step 2.
-- **Ocean variables for the hindcasts**: the remapped 1° monthly series include 3-D
-  `timeMonthly_avg_activeTracers_temperature`, `dThreshMLD`, `ssh`, OHC700 and full-depth OHC, so D20,
-  equatorial temperature sections and heat content can be computed for every forecast month. The
-  restarts hold native 3-D temperature for the instantaneous initial state.
+- **Ocean variables for the hindcasts**: the remapped 1° monthly series hold OHC700, full-depth OHC,
+  `dThreshMLD`, `ssh` and the top level of `activeTracers_temperature` only (corrected 2026-12-16; earlier text
+  said 3-D). Full 3-D temperature, currents and regional layer temperature budgets are in the native monthly
+  MPAS-O history (`timeSeriesStatsMonthly`), complete for all 1,880 runs (~37 TiB), so D20 and equatorial sections
+  need an extraction from it. The restarts hold native 3-D temperature for the instantaneous initial state.
+- **Configuration**: investigator (2026-12-16): only the ocean initial conditions differ; model and configuration
+  identical; history output differs somewhat; SSP2-4.5 after 2014 as in the LE. First-month ocean time step varied
+  in the test phase and is ignored. Details: decisions.md "Inventory and comparability".
+- **Real-time sets**: the three configurations also exist for the four 2015 starts, beside the BruteForce 2015
+  starts (a verified-event check of configuration sensitivity). Their atmospheric members are a DART 20-member
+  subset applied to ERA5, not the hindcasts' T perturbations.
 - **Heat-content predictor**: the H₀ already used (EN4.2.2 OHC700 / (ρ₀c_p·700 m) over 5°S–5°N,
   120°E–80°W, month before the start) is the framework's candidate definition.
 
@@ -283,6 +290,9 @@ later in `jupyter/enso_xro/` and `scripts/xro/` (outside this framework).
 | `40_memory_evolution` | Results 4; H2–H3 | `ic_preconditioning`, `stress_analysis`, `error_shift` (notebooks 03, 04) | equatorial longitude–time sections (SST, T, D20, τx), early adjustment vs drift, success/failure composites |
 | `50_realtime_2026` | Results 5; §11 | RTENSO2026 caches (`util/rtenso_case.py`) | per-start analysed state, configuration and pooled distributions, matching hindcast evidence, correction sensitivity |
 
-Precipitation over the U.S. (regions, DJF precipitation skill, teleconnections; decisions.md §1,
-`obs_teleconnection_check.py`, `precip_error_decomposition.py`, notebook 02 §2–3, 7) is not part of this
-framework; whether it moves out like XRO or stays as a supplement is pending the investigator's decision.
+U.S. precipitation (regions, DJF precipitation skill, teleconnections) is not part of this framework and was moved
+out on 2026-12-16 (investigator): notebook `jupyter/enso_precip/01_us_precipitation.ipynb`, drivers
+`scripts/precip/`. Shared drivers (`cv_skill.py`, `extract_raw.py`, `le_comparison.py`, `build_region_masks.py`)
+still write the precipitation outputs.
+
+Status: `00_inventory_comparability` done (2026-12-16).

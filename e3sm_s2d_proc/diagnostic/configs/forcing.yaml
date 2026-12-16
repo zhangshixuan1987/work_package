@@ -19,6 +19,18 @@ free_running:
 
 hindcasts:
   compset: WCYCL20TR
+  provenance:
+    source: >-
+      investigator statement (S. Zhang), 2026-12-16: BruteForce (Reanalysis) and FOSIR differ only in the ocean
+      initial conditions; model and configuration exactly the same; history-output setups differ to some extent;
+      forcing after 2014 is SSP2-4.5, as in the v3 large ensemble. This resolves the "unresolved" items below for
+      the study; they are kept as the record of what the surviving namelists show.
+    first_month_ocean_dt: >-
+      varied in the test phase (15 min for the first month in sampled BruteForce runs, 30 min throughout in FOSIR
+      1987-05 and several hindcasts); ignored (investigator, 2026-12-16).
+    code_versions: >-
+      maint-3.0 builds 95e5ccdac1 (FOSIR), 5c3b3e3f0c, c99acecb2b, 34bd782d18, bc1af56a9b (BruteForce; case
+      directories and history attributes); differences are build/link, machine files, output diagnostics.
   driver_rule: >-
     hindcast_run/{BruteForce,JRA55_FOSIRL}/run_e3sm_ens_bundle.sh append ssp245_user_nl_eam.txt and
     ssp245_user_nl_elm.txt (SSP245 GHG, emissions, ozone/linoz, oxidants) when the start year > 2014;

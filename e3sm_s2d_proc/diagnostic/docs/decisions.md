@@ -619,6 +619,31 @@ Results (annual mean; L_obs growth −1.12, period 5.1; L_hist −0.70, 3.7):
     about ±0.15). The emulation test is inconclusive; the parameter comparison is the robust result.
 - **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc`; notebook `jupyter/enso_study/08_xro_hc.ipynb`.
 
+## Inventory and comparability (2026-12-16, `audit_inventory.py`; notebook `00_inventory_comparability`)
+
+Framework steps 1–2 (`framework.md` §12). Outputs: `data/inventory/` (`hindcast_files.csv`, `realtime_files.csv`,
+`ocean_history.csv`, `case_provenance.csv`, `namelist_varying.csv`, `start_summary.csv`, `inventory_report.md`).
+
+- **Hindcasts complete.** 188 starts (FOSIR May/Nov 1980–2018; Reanalysis May/Nov 1980–2018 and Feb/Aug in the 16
+  selected years) × 10 members × 7 fields (TS, TAUX, TAUY, OHC700, MPAS top-level SST, MLD, SSH): 13,160 files, all
+  24 records, months from file metadata running from the start month, noleap. Native monthly MPAS-O history
+  (3-D temperature, currents, regional layer budgets) complete for all 1,880 member runs (24 files each, ~0.84 GiB
+  per file, ~37 TiB in all). The remapped `activeTracers_temperature` file is the top level only.
+- **Real time complete.** CLIM, OBS, NSIDC × 2015 and 2026 × Feb/May/Aug/Nov × 10 members: 24 months, 36 for
+  Nov 2026.
+- **Initial states.** Non-ocean restarts identical at the compared dates (1985-05, 1997-11, 2015-05), sea ice
+  included; shared by construction (investigator). Members EN01–EN09 differ from EN00 only in T (1997-11 EN03: RMS
+  0.10 K, max 0.51 K). The full 156-date comparison (`audit_restarts.py`, `run_audit_restarts.sbatch`) was started
+  and cancelled as unnecessary (investigator, 2026-12-16); no output.
+- **Configuration (investigator, 2026-12-16).** The two systems differ only in the ocean initial conditions; model
+  and configuration are exactly the same; history-output setups differ somewhat; forcing after 2014 is SSP2-4.5 as in
+  the LE. Case directories survive for 750/1,100 Reanalysis and 10/780 FOSIR member runs; their resolved namelists
+  differ only in history output, PE layout, restart bookkeeping, post-2014 forcing files and the first-month ocean
+  time step. That time step varied in the test phase and is ignored. Code: maint-3.0 builds differing in build/link
+  and diagnostic changes only (`configs/forcing.yaml`).
+- **Real-time ensemble construction differs from the hindcasts**: DART 20-member subset applied to the ERA5 state
+  (`ensemble_init/RTENSO2026/README.md`), CFSR ocean shared by the three configurations, SSP2-4.5 forcing.
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
@@ -633,7 +658,8 @@ All products cover the 486 required months, except ERA5 monthly as described abo
 ## Open items before production
 
 1. ~~Confirm the NOAA region state lists~~: confirmed 2026-12-08.
-2. Hindcast forcing of undocumented starts; the 2014 SSP245 inconsistency (§5).
+2. ~~Hindcast forcing of undocumented starts~~: resolved by the investigator's statement (2026-12-16, "Inventory and
+   comparability"). The 2014 starts' SSP245 files remain as recorded in §5.
 3. The absolute value of model lead-0 OHC700 is offset from the restart-derived IC by an amount
    equivalent to about 5 K; the strategy difference is consistent. Likely a °C/K reference in the
    OHC700 post-processing. To be checked before OHC700 is used in absolute terms.

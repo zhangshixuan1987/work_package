@@ -89,3 +89,34 @@ free_running:
   layout_atm: "v3.LR.historical_{member}/post/atm/180x360_aave/cmip_ts/monthly/{var}_Amon_E3SM-1-0_piControl_r1i1p1f1_gr_{y0}01-{y1}12.nc"
   layout_ocn: "v3.LR.historical_{member}/post/ocn/180x360_aave/ts/monthly/5yr/{var}_{y0}01_{y1}12.nc"
   note: "cmip_ts file names and attributes carry wrong defaults (E3SM-1-0, piControl); identify members by folder"
+
+# Feb/Aug starts: Reanalysis (BruteForce) only, 16 selected years, 10 members, 24 months. In scope from
+# 2026-12-16 (docs/framework.md, Experiments C and D). Kept apart from `strategies`, whose drivers assume
+# the same start months for both systems.
+extra_starts:
+  Reanalysis:
+    init_months: [2, 8]
+    years: [1980, 1982, 1985, 1987, 1988, 1990, 1991, 1995, 1997, 1998, 2000, 2005, 2007, 2009, 2010, 2015]
+
+# Native MPAS-O monthly history (full 3-D temperature, currents, regional layer budgets), relative to
+# --raw-root of each strategy (raw_roots are arguments: BruteForce and FOSIRL live in different trees).
+raw_ocean_history_layout: "{case}_{yyyymm}0100/EN{member:02d}/archive/ocn/hist/{case}_{yyyymm}0100.EN{member:02d}.mpaso.hist.am.timeSeriesStatsMonthly.*.nc"
+
+# Case directories (CIME case_scripts), relative to --case-root.
+case_layout: "{case}_{yyyymm}0100/EN{member:02d}/case_scripts"
+
+# Real-time forecasts (RTENSO2026): three IC configurations, the 2026 starts and the same dates in 2015.
+# They share the CFSR ocean and ERA5 atmosphere; land, river and sea ice come from a selected BruteForce
+# year (CLIM, OBS) and NSIDC sea ice (NSIDC). Members: DART 20-member subset applied to the ERA5 state
+# (ensemble_init/RTENSO2026/README.md), not the hindcasts' perturbations. Relative to --realtime-root.
+realtime:
+  configurations:
+    CLIM: RTENSO2026_clim
+    OBS: RTENSO2026_obs
+    NSIDC: RTENSO2026_obs_ice_nsidc
+  years: [2015, 2026]
+  init_months: [2, 5, 8, 11]
+  members: 10
+  nlead: 24
+  nlead_extended: {"2026-11": 36}
+  layout: "{case}_{yyyymm}0100/EN{member:02d}/post/{realm}/180x360_aave/ts/monthly/{length}/{var}_{yyyymm}_*.nc"

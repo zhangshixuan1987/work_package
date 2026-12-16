@@ -1,0 +1,28 @@
+# Step 1-2 audit (docs/framework.md §12): fields whose post-processed files are inventoried, and the
+# restart components compared between the two IC sets.
+
+# name: realm and file variable of the remapped monthly series. SST_MPAS is the MPAS-O top level (the
+# remapped activeTracers_temperature file holds the top level only; 3-D temperature is in the native
+# history, raw_ocean_history_layout).
+fields:
+  TS: {realm: atm, var: TS}
+  TAUX: {realm: atm, var: TAUX}
+  TAUY: {realm: atm, var: TAUY}
+  OHC700: {realm: ocn, var: timeMonthly_avg_oceanHeatContentSfcTo700m}
+  SST_MPAS: {realm: ocn, var: timeMonthly_avg_activeTracers_temperature}
+  MLD: {realm: ocn, var: timeMonthly_avg_dThreshMLD}
+  SSH: {realm: ocn, var: timeMonthly_avg_ssh}
+
+# Restart files per date folder (<ic_set>/<YYYY-MM-DD>-00000/). {date}: YYYY-MM-DD.
+restarts:
+  ocean: "20251024_s2d_spinup.mpaso.rst.{date}_00000.nc"
+  shared:
+    seaice: "20251024_s2d_spinup.mpassi.rst.{date}_00000.nc"
+    land: "20251024_s2d_spinup.elm.r.{date}-00000.nc"
+    river: "20251024_s2d_spinup.mosart.r.{date}-00000.nc"
+    coupler: "20251024_s2d_spinup.cpl.r.{date}-00000.nc"
+  atmosphere: "v3.LR.amip_0101.HICCUP.atm_era5.EN{member:02d}.eam.i.{date}-00000.nc"
+  rpointers: [rpointer.drv, rpointer.ice, rpointer.lnd, rpointer.ocn, rpointer.rof]
+# Ocean diagnostics of the FOSIR - Reanalysis restart difference (EqPac_h box of regions.yaml).
+ocean_diag_box: EqPac_h
+ocean_diag_depths: [0.0, 300.0]
