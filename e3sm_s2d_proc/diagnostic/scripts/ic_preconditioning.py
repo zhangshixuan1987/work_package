@@ -134,9 +134,9 @@ def main(argv=None):
            f"Raw archive `{raw}`; CV anomalies `{args.skill_dir}` (primary folds). EN4 0-700 m mean T from OHC700 with "
            "rho0 cp = 1026 x 3996 (model constants). Descriptive anomalies: 1981-2010 baseline. "
            f"Intervals: 5-95%, {nboot} resamples of start years. Correlations over 39 start years per start month.", "",
-           "The two strategies differ only in the ocean and sea-ice restarts: the atmosphere (eam.i, all members), land, "
-           "river and coupler initial files are identical (data compared for 1985-05, 1997-11, 2015-05 starts; only "
-           "NCO history attributes differ). The FOSIR-Reanalysis differences are therefore caused by the ocean/sea-ice "
+           "The two strategies differ only in the ocean restart: the atmosphere (eam.i, all members), land, "
+           "river, sea-ice and coupler initial files are identical (data compared for 1985-05, 1997-11, 2015-05 starts; only "
+           "NCO history attributes differ). The FOSIR-Reanalysis differences are therefore caused by the ocean "
            "initial state. The forecast-error vs IC-error correlation (preconditioning.csv) equals the drift vs own-IC-"
            "bias correlation of section 3 up to the climatology, so it is not repeated here.", "",
            "## 1. Initial-state bias vs EN4 (0-700 m mean T, degC)", "",

@@ -368,11 +368,13 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
 
 ## Initial ocean state and Niño-3.4 drift (2026-12-08, `scripts/ic_preconditioning.py`)
 
-- **What differs between the strategies**: only the ocean and sea-ice restarts.
+- **What differs between the strategies**: only the ocean (MPAS-O) restart. The MPAS-SI restarts are identical in
+  every numeric variable (1985-05, 1997-11, 2015-05; headers differ), confirmed by the investigator on
+  2026-12-16 (framework.md §13). Earlier text here said "ocean and sea-ice".
   - The atmosphere `eam.i` files (all 130 variables), land, river and coupler restarts are
     bit-identical in their data. Checked for the 1985-05, 1997-11 and 2015-05 starts; only the NCO
     history attributes differ.
-  - So every FOSIR − Reanalysis difference is caused by the ocean/sea-ice initial state.
+  - So every FOSIR − Reanalysis difference is caused by the ocean initial state.
 - **Reference**: EN4.2.2 OHC700 of the month before the start, converted to a 0–700 m mean
   temperature with the model ρ₀c_p (1026 × 3996). The constants add an uncertainty of about 0.1 °C.
 - **Measures**:

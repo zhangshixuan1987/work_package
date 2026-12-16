@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # diagnostic/
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # diagnostic/
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from util import xro_case as xc  # noqa: E402
 from xro_le import SETUP, VARS, md, pooled_fit  # noqa: E402

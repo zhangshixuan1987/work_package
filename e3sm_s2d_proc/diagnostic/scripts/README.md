@@ -1,4 +1,6 @@
-# ENSO preconditioning and U.S. seasonal precipitation study
+# ENSO study: ocean memory, initialization and ENSO prediction skill
+
+Design: `../docs/framework.md`. The sections below predate the 2026-12-16 redesign.
 
 Study layer on top of the existing diagnostics. Scope: the FOSIR (`JRA55_FOSIRL`) and Reanalysis
 (`BruteForce`) hindcasts, May and November starts 1980-2018, 10 members, 24 months; the v3 large
@@ -24,12 +26,12 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Observed teleconnection across precipitation products | `obs_teleconnection_check.py` |
 | Precipitation skill split: ENSO forecast vs teleconnection | `precip_error_decomposition.py` |
 | LE heat-flux damping and thermocline feedbacks vs observations | `le_feedbacks.py` |
-| LE XRO box means (1850–2049) | `extract_xro_le.py` |
-| XRO trained on the LE (L_hist) vs observations (L_obs) | `xro_le.py` |
-| Hindcast XRO box means (all strategies, starts, members, leads) | `extract_xro_hc.py` |
-| XRO trained on the hindcasts (L_hc) vs L_obs and L_hist | `xro_hc.py` |
+| LE XRO box means (1850–2049) | `xro/extract_xro_le.py` (kept for later, outside the framework) |
+| XRO trained on the LE (L_hist) vs observations (L_obs) | `xro/xro_le.py` (kept for later, outside the framework) |
+| Hindcast XRO box means (all strategies, starts, members, leads) | `xro/extract_xro_hc.py` (kept for later, outside the framework) |
+| XRO trained on the hindcasts (L_hc) vs L_obs and L_hist | `xro/xro_hc.py` (kept for later, outside the framework) |
 | Single-year pilot driver | `run_pilot.py` |
-| Diagnostics and figures notebooks | `../../jupyter/enso_study/` (01 pilot diagnostics, 02 CV skill, 03 IC preconditioning, 04 wind stress, 05 large ensemble) |
+| Diagnostics and figures notebooks | `../jupyter/enso_study/` (being reorganized per `../docs/framework.md` §14); XRO in `../jupyter/enso_xro/` |
 | Unit tests (synthetic data) | `../tests/` |
 
 Data roots are arguments, never stored in code or configuration:
