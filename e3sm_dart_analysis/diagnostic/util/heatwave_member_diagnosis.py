@@ -61,9 +61,11 @@ def reference_event(cfg, events: pd.DataFrame, an: dict) -> dict:
     o, n = int(ev.onset_index), int(ev.days)
     t = an["obs"]["TREFHT"][ty - int(cfg.years[0])]
     p = o + int(np.nanargmax(t[o:o + n]))
+    w1 = k + cfg.bridge_onset_days - 1
     return dict(o=o, p=p, e=o + n - 1, onset=days[o].strftime("%m-%d"), peak=days[p].strftime("%m-%d"),
                 end=days[o + n - 1].strftime("%m-%d"), days=n, onset_warming=float(ev.onset_warming),
-                year=ty)
+                year=ty, w0=k, w1=w1,
+                window=f"{days[k].day} {days[k]:%b}-{days[w1].day} {days[w1]:%b}")
 
 
 def _series(cfg, model: dict, obs, an: dict, year: int):
