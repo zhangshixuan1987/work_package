@@ -680,6 +680,123 @@ def probability_skill(cfg, model: dict, obs: xr.Dataset, an: dict) -> pd.DataFra
     return pd.DataFrame(rows)
 
 
+def _crps_ens(ens: np.ndarray, y: float) -> float:
+    """CRPS of an ensemble (1-d, NaN dropped) for the outcome ``y``."""
+    e = ens[np.isfinite(ens)]
+    if not e.size or not np.isfinite(y):
+        return np.nan
+    return float(np.mean(np.abs(e - y)) - 0.5 * np.mean(np.abs(e[:, None] - e[None, :])))
+
+
+def _detrend(x: np.ndarray, t: np.ndarray) -> np.ndarray:
+    ok = np.isfinite(x)
+    if ok.sum() < 3:
+        return x
+    b = np.polyfit(t[ok], x[ok], 1)
+    return x - np.polyval(b, t)
+
+
+def activity_targets(cfg) -> dict:
+    """Name -> (kind, first day index, last day index): the weekly hot-day counts (weeks from the first day of
+    ``search_window``, whole weeks only), the June-July hot-day total and heat wave days, the June-July mean anomaly."""
+    a, b = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
+    out = {}
+    for k in range((b - a + 1) // 7):
+        d0 = calendar_days(cfg)[a + 7 * k]
+        out[f"hot days, week of {d0:%d %b}"] = ("hot days", a + 7 * k, a + 7 * k + 6)
+    out["hot days, Jun-Jul"] = ("hot days", a, b)
+    out["heat wave days, Jun-Jul"] = ("heat wave days", a, b)
+    out["mean anomaly, Jun-Jul"] = ("mean anomaly", a, b)
+    return out
+
+
+def activity_skill(cfg, model: dict, an: dict) -> pd.DataFrame:
+    """Skill across aggregation levels from one hot-day catalogue (``activity_targets``): a hot day is above the
+    calendar-day percentile (model threshold: each source's own LOYO climatology and percentile, drift removed;
+    observed threshold: raw model above ERA5's, secondary); heat wave days add the ``min_event_days`` persistence
+    filter. Per source and target: ACC of the member-mean count (or anomaly) against ERA5 over years, the same with
+    the linear 1980-2018 trend removed from both, MSSS against the LOYO climatological mean of ERA5, and CRPSS of
+    the member distribution against the climatological distribution (ERA5 values of the other years). Year-cluster
+    5-95 % intervals; leads are days since the start (1 May = lead 1)."""
+    targets = activity_targets(cfg)
+    o_t, o_thr = an["obs"]["TREFHT"], an["thr_obs"]
+    obs_q = {"hot days": (o_t > o_thr).astype("float64"),
+             "heat wave days": _event_days(o_t, o_thr, cfg.min_event_days).astype("float64"), "mean anomaly": o_t}
+    years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
+    by = _boot_years(years, cfg.n_boot)
+    yidx = {y: i for i, y in enumerate(years)}
+    rows = []
+    for s in model:
+        valid = np.isfinite(model[s]["TREFHT"].values)
+        for mode, a_t, thr in (("model", an[s]["TREFHT"], an[(s, "thr_model")]),
+                               ("observed", an[(s, "obsclim")], an[(s, "thr_obs")])):
+            mq = {"hot days": np.where(valid, (a_t > thr[:, None, :]).astype("float64"), np.nan),
+                  "heat wave days": np.where(valid, _event_days(a_t, thr[:, None, :], cfg.min_event_days), np.nan),
+                  "mean anomaly": np.where(valid, a_t, np.nan)}
+            for name, (kind, d0, d1) in targets.items():
+                if kind == "mean anomaly" and mode == "observed":
+                    continue
+                agg = np.nanmean if kind == "mean anomaly" else np.nansum
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    o = agg(obs_q[kind][:, d0:d1 + 1], -1)                                    # (year,)
+                    m = agg(mq[kind][..., d0:d1 + 1], -1)                                     # (year, member)
+                    m = np.where(valid[..., d0:d1 + 1].any(-1), m, np.nan)
+                    f = np.nanmean(m, 1)
+                clim = np.array([np.mean(np.delete(o, i)) for i in range(o.size)])
+                fs, cs = np.array([_crps_ens(m[i], o[i]) for i in range(o.size)]), \
+                    np.array([_crps_ens(np.delete(o, i), o[i]) for i in range(o.size)])
+                f_dt, o_dt = _detrend(f, years.astype(float)), _detrend(o, years.astype(float))
+
+                def scores(ii):
+                    with np.errstate(invalid="ignore", divide="ignore"):
+                        return _scores(ii)
+
+                def _scores(ii):
+                    ok = np.isfinite(f[ii]) & np.isfinite(o[ii])
+                    jj = np.asarray(ii)[ok]
+                    acc = float(np.corrcoef(f[jj], o[jj])[0, 1]) if ok.sum() > 2 else np.nan
+                    acc_dt = float(np.corrcoef(f_dt[jj], o_dt[jj])[0, 1]) if ok.sum() > 2 else np.nan
+                    msss = 1 - np.nanmean((f[jj] - o[jj]) ** 2) / np.nanmean((clim[jj] - o[jj]) ** 2)
+                    crpss = 1 - np.nanmean(fs[jj]) / np.nanmean(cs[jj])
+                    return dict(ACC=acc, **{"ACC detrended": acc_dt}, MSSS=msss, CRPSS=crpss)
+
+                est = scores(list(range(years.size)))
+                boot = [scores([yidx[y] for y in ys]) for ys in by]
+                for sc, v in est.items():
+                    bv = np.array([b[sc] for b in boot], dtype=float)
+                    rows.append(dict(source=s, threshold=mode, target=name, kind=kind, lead_first=d0 + 1, lead_last=d1 + 1,
+                                     score=sc, value=v, lo=np.nanquantile(bv, 0.05), hi=np.nanquantile(bv, 0.95),
+                                     obs_mean=float(np.nanmean(o)), model_mean=float(np.nanmean(f))))
+    return pd.DataFrame(rows)
+
+
+def plot_activity_skill(cfg, act: pd.DataFrame, labels: dict, *, title: str):
+    """Scores (ACC, detrended ACC, MSSS, CRPSS) by aggregation level, model threshold: weekly hot-day counts by
+    lead, then the June-July hot days, heat wave days and mean anomaly; 5-95 % year-resampled intervals."""
+    a = act[act.threshold == "model"]
+    names = list(dict.fromkeys(a.target))
+    fig, axes = plt.subplots(1, 4, figsize=(24, 6.5), sharey=False)
+    for ax, sc in zip(axes, ("ACC", "ACC detrended", "MSSS", "CRPSS")):
+        for k, s in enumerate(cfg.sources):
+            d = a[(a.source == s) & (a.score == sc)].set_index("target").reindex(names)
+            x = np.arange(len(names)) + (k - 0.5) * 0.25
+            ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt="o", color=COLORS[s], capsize=3,
+                        label=labels.get(s, s))
+        ax.axhline(0, color="k", lw=0.8)
+        nweek = sum(n.startswith("hot days, week") for n in names)
+        ax.axvline(nweek - 0.5, color="0.6", ls="--", lw=0.8)
+        ax.set_xticks(range(len(names)))
+        ax.set_xticklabels([n.replace("hot days, week of ", "wk ").replace(", Jun-Jul", "\nJun-Jul") for n in names],
+                           rotation=60, fontsize="small")
+        ax.set_title(sc)
+        ax.grid(axis="y", alpha=0.3)
+    axes[0].legend(frameon=False)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    return fig
+
+
 def event_skill(cfg, model: dict, events: pd.DataFrame, an: dict) -> pd.DataFrame:
     """Every member against every observed (ERA5) event of its year with onset in ``search_window``: matched
     (an event overlapping the observed one +- ``onset_tolerance_days``), the chance rate of that member series
@@ -972,6 +1089,12 @@ class HeatwaveHistory:
         return cached_table(self.data_dir / "history_probability_skill.csv",
                             lambda: probability_skill(self.cfg, self.model(), self.obs(), self.anomalies()),
                             self.stamp, force=self.force)
+
+    def activity_skill(self) -> pd.DataFrame:
+        """Skill across aggregation levels (``activity_skill``)."""
+        return cached_table(self.data_dir / "history_activity_skill.csv",
+                            lambda: activity_skill(self.cfg, self.model(), self.anomalies()), self.stamp + "|activity1",
+                            force=self.force)
 
     def event_skill(self) -> pd.DataFrame:
         return cached_table(self.data_dir / "history_event_skill.csv",
