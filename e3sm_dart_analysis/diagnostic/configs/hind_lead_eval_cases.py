@@ -238,6 +238,9 @@ class HeatwaveHistorySettings(_Settings):
     map_box: dict = field(default_factory=lambda: dict(lat=(24.5, 50.5), lon=(234.5, 294.5)))   # CONUS, as HeatwaveSettings
     bridge_onsets: tuple = ("06-01", "07-21", 5)  # fixed onset days: first, last, step (no event selection)
     bridge_target: str = "06-27"                # the 2012 calendar onset (observed event)
+    # the detected 2012 onset of each heat wave definition (frozen, METHODS 0): an extra fitted window, the one
+    # hind_heatwave_2012 15 uses, because its windows follow the observed event of its definition
+    bridge_event_onset: dict = field(default_factory=lambda: {"CTX90": "06-23", "CTM90": "06-27"})
     bridge_onset_days: int = 8                  # onset phase: the onset day and the 7 after (27 Jun-4 Jul in 2012)
     # member-by-member diagnosis of the target-year onset (s2s_heatwave_history 06)
     diag_event: str = "06-27"                   # the observed event diagnosed: the ERA5 event covering this day (CTM90 onset)

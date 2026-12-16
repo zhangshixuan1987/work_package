@@ -63,16 +63,20 @@ def s2s_dependence(output_root, definition: str) -> pd.DataFrame | None:
     return pd.read_csv(f) if f.is_file() else None
 
 
-def pick(coefs: pd.DataFrame, *, group="pooled", spec="within", windows="2012 window", ridge="ridge_eddy") -> pd.Series:
+S2S_WINDOW = "2012 onset window"   # the s2s window at the detected 2012 onset of the definition (as the windows here)
+
+
+def pick(coefs: pd.DataFrame, *, group="pooled", spec="within", windows=S2S_WINDOW, ridge="ridge_eddy") -> pd.Series:
     r = coefs[(coefs.group == group) & (coefs.spec == spec) & (coefs.windows == windows) & (coefs.ridge_index == ridge)]
     if r.empty:
         raise KeyError((group, spec, windows, ridge))
     return r.iloc[0]
 
 
-def f20tr_fits(tab: pd.DataFrame, configs, n_boot: int = 1000) -> pd.DataFrame:
+def f20tr_fits(tab: pd.DataFrame, configs, n_boot: int = 1000, window: str = "2012 observed event") -> pd.DataFrame:
     """The same fit on the 2012 members (notebook 14's ``circulation_members``): member departures from their
-    configuration-and-start mean, per configuration and pooled, members resampled."""
+    configuration-and-start mean, per configuration and pooled, members resampled. ``window``: label of the
+    windows used (they follow the observed event of the heat wave definition)."""
     m = tab[tab.config != "ERA5"].copy()
     m["uid"] = np.arange(len(m))
     rows = []
@@ -81,7 +85,7 @@ def f20tr_fits(tab: pd.DataFrame, configs, n_boot: int = 1000) -> pd.DataFrame:
             r = fit_onset_sensitivity(g, spec="within", ridge=ridge, by_group=["config", "init"], cluster="uid",
                                       y="onset_phase_anomaly", ef="EF_ATM_pre", n_boot=n_boot,
                                       seed=_seed("f20tr", name, ridge))
-            rows.append(dict(group=name, spec="within", windows="2012 (27 Jun-4 Jul)", ridge_index=ridge, **r))
+            rows.append(dict(group=name, spec="within", windows=window, ridge_index=ridge, **r))
     return pd.DataFrame(rows)
 
 
@@ -156,12 +160,12 @@ def error_decomposition(tab: pd.DataFrame, obs_ef: float, coef: pd.Series, *, ri
 # ---------------------------------------------------------------------------
 def plot_coefficients(s2s: pd.DataFrame, f20: pd.DataFrame, configs, styles: dict, *, title: str,
                       ridge: str = "ridge_eddy"):
-    """a (ridge) and b (EF): the coupled S2S estimates (within: all windows and the 2012 window; ERA5 total) and
+    """a (ridge) and b (EF): the coupled S2S estimates (within: all windows and the 2012 onset window; ERA5 total) and
     the 2012 F20TR estimates per configuration and pooled (within configuration and start)."""
     items = [("coupled S2S, all windows", pick(s2s, windows="all", ridge=ridge), "#1f6fbf", "o"),
-             ("coupled S2S, 2012 window", pick(s2s, ridge=ridge), "#1f6fbf", "D"),
+             ("coupled S2S, 2012 onset window", pick(s2s, ridge=ridge), "#1f6fbf", "D"),
              ("ERA5 (total), all windows", pick(s2s, group="ERA5", spec="total", windows="all", ridge=ridge), "k", "o"),
-             ("ERA5 (total), 2012 window", pick(s2s, group="ERA5", spec="total", ridge=ridge), "k", "D")]
+             ("ERA5 (total), 2012 onset window", pick(s2s, group="ERA5", spec="total", ridge=ridge), "k", "D")]
     f = f20[f20.ridge_index == ridge].set_index("group")
     items += [(f"F20TR 2012, {config_label(c)}", f.loc[c], styles.get(c, {}).get("color", "0.4"), "s")
               for c in configs if c in f.index]

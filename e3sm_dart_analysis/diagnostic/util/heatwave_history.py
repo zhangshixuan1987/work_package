@@ -1631,7 +1631,8 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
 # between the onset temperature, the ridge and the pre-onset evaporative fraction is estimated here from many
 # member-years on fixed calendar windows (no event selection, as the fixed-date design of the 2012 study) and
 # applied to the 2012 factorial there. Skill and drift are not transferred.
-_BRIDGE_KEYS = ("map_box", "bridge_onsets", "bridge_target", "bridge_onset_days")
+_BRIDGE_KEYS = ("map_box", "bridge_onsets", "bridge_target", "bridge_onset_days", "bridge_event_onset",
+                "heatwave_definition")
 BRIDGE_TERMS = {"ridge": "K per 10 m of ridge anomaly", "EF": "K per 0.1 of pre-onset evaporative fraction"}
 RIDGE_INDEX_NAMES = {"ridge_eddy": "eddy ridge (ridge box - CONUS mean)", "ridge": "ridge-box Z500 (CONUS mean kept)"}
 
@@ -1676,10 +1677,28 @@ def read_domain_z500(cfg: HeatwaveHistorySettings, source: str | None, observati
                         coords=dict(year=years, member=members, day=np.arange(1, cfg.n_days + 1)), name="Z500_dom")
 
 
+def bridge_event_onset(cfg) -> str | None:
+    """The detected 2012 onset of the active heat wave definition (``bridge_event_onset``), or None."""
+    return dict(cfg.bridge_event_onset).get(cfg.heatwave_definition)
+
+
+def bridge_extra(cfg) -> set:
+    """The extra 2012 windows (the fixed calendar onset and the definition's detected onset): fitted alone, kept out
+    of the regular set because they overlap their neighbours."""
+    return {cfg.bridge_target} | ({bridge_event_onset(cfg)} if bridge_event_onset(cfg) else set())
+
+
+def bridge_regular(cfg, tab: pd.DataFrame) -> pd.DataFrame:
+    """Rows of ``bridge_table`` on the regular windows only."""
+    first, last, step = cfg.bridge_onsets
+    days = set(pd.date_range(f"{_REF_YEAR}-{first}", f"{_REF_YEAR}-{last}", freq=f"{step}D").strftime("%m-%d"))
+    return tab[tab.onset.isin(days)]
+
+
 def bridge_onsets(cfg) -> list[str]:
     first, last, step = cfg.bridge_onsets
     days = pd.date_range(f"{_REF_YEAR}-{first}", f"{_REF_YEAR}-{last}", freq=f"{step}D")
-    return sorted(set(days.strftime("%m-%d")) | {cfg.bridge_target})
+    return sorted(set(days.strftime("%m-%d")) | bridge_extra(cfg))
 
 
 def bridge_table(cfg, model: dict, obs: xr.Dataset, an: dict, dom: dict) -> pd.DataFrame:
@@ -1762,20 +1781,23 @@ def bridge_fits(cfg, tab: pd.DataFrame) -> pd.DataFrame:
     """Onset sensitivity per group (each source, the sources pooled, ERA5), specification (``within``: member
     departures from the year-and-window ensemble mean, the analogue of the within-configuration-and-start member
     departures of the 2012 study; ``total``: window fixed effects only, comparable with ERA5), window set (all
-    fixed windows, the 2012 calendar window alone, each window) and ridge index (box, eddy)."""
+    fixed windows, the 2012 calendar window alone, the 2012 onset window of the definition (`bridge_event_onset`)
+    alone, each window) and ridge index (box, eddy)."""
     rows = []
     groups = [(s, tab[tab.group == s]) for s in cfg.sources] + [("pooled", tab[tab.group.isin(cfg.sources)]),
                                                                 ("ERA5", tab[tab.group == "ERA5"])]
-    sets = [("all", None), ("2012 window", cfg.bridge_target)] + [(f"onset {d}", d) for d in bridge_onsets(cfg)
-                                                                   if d != cfg.bridge_target]
+    eo = bridge_event_onset(cfg)
+    sets = [("all", None), ("2012 window", cfg.bridge_target)] + (
+        [("2012 onset window", eo)] if eo else []) + [(f"onset {d}", d) for d in bridge_onsets(cfg)
+                                                       if d not in bridge_extra(cfg)]
     for name, g in groups:
         for spec in ("within", "total"):
             if name == "ERA5" and spec == "within":
                 continue
             by = ["group", "year", "onset"] if spec == "within" else ["group", "onset"]
             for wname, w in sets:
-                # all: the regular windows (the 2012 window is extra, it overlaps its neighbours)
-                sub = g[g.onset != cfg.bridge_target] if w is None else g[g.onset == w]
+                # all: the regular windows (the 2012 windows are extra, they overlap their neighbours)
+                sub = bridge_regular(cfg, g) if w is None else g[g.onset == w]
                 for ridge in ("ridge", "ridge_eddy"):
                     if len(sub) < 20:
                         continue
@@ -1803,7 +1825,7 @@ def crossvalidated_relations(cfg, tab: pd.DataFrame, ridge: str = "ridge_eddy_on
     differs. Returns (per-row held-out predictions, summary): RMSE and mean residual of ERA5 overall, in ERA5's dry
     tail (pre-onset EF anomaly <= its ``dry_q`` quantile) and in the target year, with year-resampled intervals of
     the difference from ERA5's own slopes; and the model's support of that tail (fraction of member rows in it)."""
-    t = tab[(tab.onset != cfg.bridge_target)].dropna(subset=["T_onset", ridge, "EF_pre"])
+    t = bridge_regular(cfg, tab).dropna(subset=["T_onset", ridge, "EF_pre"])
     era = t[t.group == "ERA5"]
     dry = float(era.EF_pre.quantile(dry_q))
     rows = []
@@ -1864,7 +1886,7 @@ def ef_dependence(cfg, tab: pd.DataFrame, fits: pd.DataFrame, n_bins: int = 6) -
     pooled, all windows, eddy ridge). (2) The T2m residual after the ridge term (``total`` fit) binned by absolute
     pre-onset EF, models and ERA5: does warming depend on how dry the land is, and where the 2012 values fall."""
     rows = []
-    reg = tab[tab.onset != cfg.bridge_target]
+    reg = bridge_regular(cfg, tab)
     m = reg[reg.group.isin(cfg.sources)]
     q = m.EF_pre_abs.quantile([0, 1 / 3, 2 / 3, 1]).values
     for k, (lo, hi) in enumerate(zip(q[:-1], q[1:])):

@@ -39,7 +39,8 @@ hindcasts once and caches the regional series), then 02-08 in any order (each re
    linearity in EF. *Message*: 0.68 K per 10 m of eddy ridge and -0.40 K per 0.1 EF for Tmax (daily mean 0.65 /
    -0.30), close to ERA5; out of sample the model's slopes predict ERA5 as well as ERA5's own, in the dry tail too
    (RMSE 1.49 against 1.54 K), which members populate (19 % of windows). `../hind_heatwave_2012` notebook 15 reads the coefficients of its own heat wave definition
-   (main CTX90, Tmax; CTM90 as the sensitivity).
+   (main CTX90, Tmax; CTM90 as the sensitivity) on the window at the definition's detected 2012 onset ("2012 onset
+   window": 23 June, a = 0.65, b = -0.49 for Tmax; 27 June, 0.62 / -0.29 for the daily mean).
 6. `06_compute_and_plot_2012_member_diagnosis.ipynb` - why the 2012 onset signal is weak, member by member on the
    fixed observed onset (Tmax 23 June; daily mean 27 June): timing (+-3/5/7 days, chance rate), circulation, land, three alignments against
    the other years' chance baseline, the onset regression fitted without 2012. *Message*: mostly the wrong

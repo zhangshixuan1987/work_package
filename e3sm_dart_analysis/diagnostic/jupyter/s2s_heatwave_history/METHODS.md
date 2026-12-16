@@ -53,7 +53,9 @@ observed events with unconditioned members can inflate an apparent response defi
   member diagnosis; 08: each event on its own onset). *Fixed circulation / intensification window* (27 Jun-4 Jul
   and the week before, `bridge_target`, `diag_event`): the same calendar window for every definition, used where
   the question is about the circulation and land state during the observed intensification (05's 2012 window, 07)
-  so that the result does not move with the definition. Each figure and table states which anchor it uses.
+  so that the result does not move with the definition. 05 also fits a window at the detected onset
+  (`bridge_event_onset`, "2012 onset window"), whose coefficients `hind_heatwave_2012` 15 applies, because every
+  hind window follows the observed event of the definition. Each figure and table states which anchor it uses.
 * **Percentiles of 2012.** Always the fraction of the comparison set below the 2012 value (ties count half), with
   the set and its size stated (e.g. the 34 CTX90 events; the 30 with a positive ERA5 eddy ridge). Two sets
   appear and give different numbers for the same quantity. *04* ranks the main 2012 event among the events of the
@@ -270,7 +272,9 @@ here from many member-years; applied to the 2012 factorial in `../hind_heatwave_
 section 5b there).
 
 **Design.** Fixed calendar windows, no event selection (as the fixed-date design of the 2012 study): onset days
-every 5 days from 1 June to 21 July, plus 27 June (the 2012 onset); onset phase = the onset day and 7 after, pre-onset
+every 5 days from 1 June to 21 July, plus 27 June (the fixed 2012 window) and the detected 2012 onset of the
+definition (`bridge_event_onset`: 23 June for CTX90, 27 June for CTM90; "2012 onset window", the coefficients
+`hind_heatwave_2012` 15 uses); the "all windows" fits and the cross-validation use the regular grid only; onset phase = the onset day and 7 after, pre-onset
 week = the 7 days before. Per member-year and window, anomalies against the leave-one-year-out climatology:
 onset-phase T2m; ridge-box Z500 and the eddy ridge (minus the CONUS map-box mean, read for every member,
 `history_z500dom_*.nc`); pre-onset EF = LH / (LH + SH) of the regional means (anomaly and absolute), sensible heat,
@@ -286,10 +290,14 @@ definition) and daily mean (CTM90, those of its sensitivity run).
 | | a, eddy ridge (K / 10 m) | a, box ridge | b (K / 0.1 EF), eddy ridge | CTM90: a eddy / b |
 |---|---|---|---|---|
 | coupled S2S, within, all windows (sources pooled) | 0.68 (0.67-0.69) | 0.46 | -0.40 (-0.47 to -0.34) | 0.65 / -0.30 (-0.35 to -0.24) |
-| coupled S2S, within, 2012 window | 0.66 (0.61-0.70) | | -0.37 (-0.51 to -0.21) | 0.62 / -0.29 (-0.42 to -0.17) |
+| coupled S2S, within, 2012 window (27 Jun) | 0.66 (0.61-0.70) | | -0.37 (-0.51 to -0.21) | 0.62 / -0.29 (-0.42 to -0.17) |
+| coupled S2S, within, 2012 onset window (23 Jun; CTM90 27 Jun) | 0.65 (0.61-0.69) | 0.43 | -0.49 (-0.63 to -0.32) | 0.62 / -0.29 (-0.43 to -0.17) |
 | coupled S2S, total, all windows | 0.68 | 0.46 | -0.47 (-0.54 to -0.41) | 0.65 / -0.35 |
 | ERA5, total, all windows (39 years) | 0.57 (0.49-0.65) | 0.44 | -0.72 (-1.07 to -0.29) | 0.55 / -0.40 (-0.71 to -0.03) |
 
+* At the CTX90 2012 onset (23 June) b is larger (-0.49) than on 27 June (-0.37), within the seasonal range below;
+  the sources differ more there (Reanalysis / FOSIRL -0.36 / -0.62, intervals overlapping). ERA5 on that window:
+  a = 0.53, b = -0.96 (-1.79 to +0.08), 39 years.
 * The sensitivity is stable: the two sources agree (Reanalysis / FOSIRL b -0.42 / -0.38), `within` and `total`
   agree, and the model's a is close to ERA5's. The land term is about a third larger for the daily maximum than for
   the daily mean (b -0.40 against -0.30): the land state acts more on the daytime maximum. ERA5's b is larger still
