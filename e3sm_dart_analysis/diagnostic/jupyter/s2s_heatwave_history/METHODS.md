@@ -271,6 +271,27 @@ definition) and daily mean (CTM90, those of its sensitivity run).
 * ERA5 2012: pre-onset EF 0.644 (anomaly -0.124, the driest part of the model's range), ridge +40 m (eddy +36 m),
   27 Jun-4 Jul T2m +6.2 K (daily mean +5.0 K).
 
+**Out-of-sample prediction (section 5b, 2026-12-16).** The coefficients alone do not say whether the model's
+weaker land term matters for prediction. Each year is left out in turn on the fixed windows (the extra 27 June
+window excluded). The slopes are fitted to the other years: ERA5's own, each source's, and the two sources pooled
+with source x window intercepts. ERA5's held-out rows are then predicted with ERA5's own training intercepts and
+each set of slopes. Scores: RMSE and mean residual, overall, in ERA5's dry tail (pre-onset EF anomaly below its
+10th percentile) and for 2012; differences from ERA5's own slopes, start years resampled
+(`history_bridge_crossvalidation*.csv`). Support is the fraction of member windows inside ERA5's dry tail
+(`history_bridge_dry_tail_support.csv`).
+
+| | RMSE, all (ERA5 / model slopes) | RMSE, dry tail | mean residual, dry tail: model minus ERA5 slopes | 2012 residual (ERA5 / model slopes) |
+|---|---|---|---|---|
+| daily maximum (CTX90) | 1.44 / 1.44 K | 1.54 / 1.49 K | +0.06 K (-0.05 to +0.20) | +1.63 / +1.42 K |
+| daily mean (CTM90) | 1.26 / 1.26 K | 1.43 / 1.39 K | -0.11 K (-0.20 to +0.09) | +1.33 / +0.95 K |
+
+* Model slopes predict ERA5 as well as ERA5's own, also in the dry tail. The larger ERA5 land term (b -0.72
+  against -0.47 in-sample) does not improve prediction of ERA5 out of sample. Members reach ERA5's dry tail often
+  (19 % of member windows against ERA5's 10 %), so the model's response there is supported by data, not
+  extrapolated.
+* ERA5 2012 is warmer than either set predicts (+1.4 to +1.6 K, daily mean +1.0 to +1.3 K). This is a residual of
+  the linear relation, not evidence of a model-specific response deficit.
+
 ## 4. Why the 2012 onset signal is weak: member-by-member diagnosis (notebook 06)
 
 **Question.** Wrong circulation, wrong land state, wrong timing, or a wrong temperature response given those?
