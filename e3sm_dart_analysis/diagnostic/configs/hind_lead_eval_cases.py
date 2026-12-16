@@ -205,9 +205,9 @@ class HeatwaveHistorySettings(_Settings):
     soil_depth_cm: float = 10.0                 # ERA5-Land soil water summed over 0 to this depth (model SOILWATER_10CM)
     # heat wave definition (Perkins and Alexander 2013): the daily temperature the events, thresholds and T metrics
     # use; CTM90 daily mean (TREFHT), CTX90 daily maximum (TREFHTMX), CTN90 daily minimum (TREFHTMN). Everything
-    # else (percentile, +-half_window days, >= min_event_days) is shared. Outputs other than CTM90 go to
-    # data|figure/s2s_heatwave_history/<definition>/.
-    heatwave_definition: str = "CTM90"
+    # else (percentile, +-half_window days, >= min_event_days) is shared. Main definition CTX90 (the paper's
+    # CTX90pct); the others are sensitivity tests in data|figure/s2s_heatwave_history/<definition>/.
+    heatwave_definition: str = "CTX90"
     percentile: float = 0.9
     half_window: int = 7                        # days on either side: calendar-day climatology and percentile
     min_event_days: int = 3

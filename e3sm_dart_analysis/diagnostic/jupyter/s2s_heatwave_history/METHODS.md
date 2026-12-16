@@ -49,9 +49,13 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   (can the model reach the observed magnitude?); *model*: T_m - mu_m > Q90_m - mu_m, the hindcasts' own percentile
   and climatology, drift removed (an unusual event for the model's own climate). Both kept.
 * **Heat wave definition** (`heatwave_definition`): the temperature behind the detection and every T2m metric.
-  Default CTM90 (daily mean TREFHT; the results below). CTX90 (daily maximum: model TREFHTMX, ERA5 the UTC-day maximum
-  of the hourly mx2t) is the CTX90pct of Perkins and Alexander (2013); CTN90 uses the daily minimum. Same window,
-  percentile and minimum duration; outputs in the subfolder `<definition>/`.
+  **Main: CTX90** (since 2026-12-15), the CTX90pct of Perkins and Alexander (2013): daily maximum T2m (model
+  TREFHTMX; ERA5 the UTC-day maximum of the hourly mx2t, `ERA5/1x1/daily`) above its calendar-day 90th percentile on
+  at least 3 days. Sensitivity: CTM90 (daily mean TREFHT, the definition used before; outputs in `CTM90/`) and CTN90
+  (daily minimum). Same window, percentile and minimum duration. Everything not computed from the event
+  temperature (drift of other variables, the ridge, land and energy series) is the same for all definitions. The
+  2012 F20TR study scores daily-mean T2m, so its bridge (`hind_heatwave_2012` 15) reads the CTM90 coefficients
+  (`util/heatwave_bridge.S2S_DEFINITION`).
 * **Detection and diagnostic references are separate** (`event_metrics`, `event_table`; since 2026-12-15).
   The threshold only selects the event days. Every event diagnostic without suffix (T2m peak, onset-phase and
   pre-onset anomaly, warming across the onset, and all process anomalies) and every composite is against the
@@ -93,34 +97,39 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
 
 ## 2. Results
 
-**First results (2026-12-15, 1980-2018, both sources; 5-95 % year-resampled intervals).**
+**Results (2026-12-15, 1980-2018, both sources; 5-95 % year-resampled intervals).** Daily maximum (CTX90); the
+last column gives the daily mean (CTM90, Reanalysis / FOSIRL) where it differs.
 
-| Aspect | ERA5 | Reanalysis | FOSIRL | Reading |
-|---|---|---|---|---|
-| events per summer, model threshold (ERA5 threshold) | 0.80 | 0.85 (3.09) | 0.85 (3.04) | model threshold: realistic frequency; raw model: about 4 x too many (drift) |
-| duration (days), model threshold | 4.8 | 5.0 | 4.8 | realistic |
-| ERA5-threshold events: onset-phase T2m, own climatology (detection reference) (K, median) | 3.84 | 1.86 (4.87) | 2.07 (4.84) | against the model's own climate these "events" are half of ERA5's: drift, not heat waves |
-| warming across the onset (K, median) | 2.83 | 3.02 (ratio 1.07, 0.91-1.21) | 3.09 (1.09, 0.92-1.23) | **realistic** |
-| onset-phase / peak anomaly (K, median) | 3.84 / 4.46 | 4.59 / 5.14 | 4.58 / 5.20 | 15-20 % too strong |
-| antecedent rain / pre-onset EF anomaly | -0.48 mm/day / -0.027 | -0.40 / -0.024 | -0.50 / -0.029 | same preconditioning as ERA5 |
-| pre-onset soil water anomaly (kg m-2, 0-10 cm) | -2.7 | -1.3 | -1.5 | half of ERA5's drying |
-| ridge-box Z500 anomaly pre-onset / onset phase (m) | +22 / +42 | +25 / +59 | +23 / +58 | onset-phase box +17 / +15 m (significant) |
-| eddy ridge pre-onset / onset phase (m) | +11 / +34 | +14 / +39 | +13 / +37 | **wave as in ERA5** (onset phase +5 / +4 m, -4 to +10) |
-| CONUS-mean Z500 pre-onset / onset phase (m) | +9 / +9 | +14 / +17 | +12 / +17 | **domain-wide rise +8 m** (2 to 14): most of the box excess |
-| composites (days -20 to +10) | | | | soil drying starts later (ERA5 -1.3 kg m-2 at day -20, model -0.4); model EF keeps falling through the event |
-| pre-onset EF (raw) | 0.74 | 0.63 | 0.63 | the coupled model is drier in absolute terms |
-| matched - chance, 31 observed events | | -0.05 (-0.08 to -0.02) | +0.02 (-0.01 to +0.05) | **no timing information** |
-| member warming at the observed onsets (K) | 2.8 | about 0 | about 0 | observed onsets not forecast |
-| event-day BSS / ROC area, June-July (model threshold) | | -0.09 / 0.54 | -0.10 / 0.53 | no probabilistic skill beyond climatology |
-| ACC of the June-July mean anomaly | | 0.31 (0.07-0.53) | 0.35 (0.09-0.56) | some seasonal-mean skill |
+| Aspect | ERA5 | Reanalysis | FOSIRL | Reading | CTM90 |
+|---|---|---|---|---|---|
+| events per summer, model threshold (ERA5 threshold) | 0.87 | 0.85 (3.18) | 0.86 (3.07) | model threshold: realistic frequency; raw model: about 3.5 x too many (drift) | ERA5 0.80; 0.85 (3.09) / 0.85 (3.04) |
+| duration (days), model threshold | 5.2 | 4.8 (ratio 0.92, 0.78-1.11) | 4.6 (0.88, 0.74-1.06) | realistic | ERA5 4.8; 5.0 / 4.8 |
+| ERA5-threshold events: onset-phase T2m, own climatology (detection reference) (K, median) | 4.27 | 2.32 (5.47) | 2.48 (5.44) | against the model's own climate these "events" are about half of ERA5's: drift, not heat waves | 3.84; 1.86 (4.87) / 2.07 (4.84) |
+| warming across the onset (K, median) | 3.14 | 3.63 (ratio 1.16, 1.04-1.33) | 3.58 (1.14, 1.02-1.33) | **14-16 % too strong** | 2.83; 3.02 (1.07, 0.91-1.21) / 3.09 (1.09, 0.92-1.23): realistic |
+| onset-phase / peak anomaly (K, median) | 4.27 / 4.83 | 5.29 / 6.03 | 5.30 / 5.91 | 22-25 % too strong | 3.84 / 4.46; 15-20 % too strong |
+| antecedent rain / pre-onset EF anomaly | -0.55 mm/day / -0.04 | -0.41 / -0.03 | -0.51 / -0.03 | same preconditioning as ERA5 | |
+| pre-onset soil water anomaly (kg m-2, 0-10 cm) | -2.4 | -1.2 | -1.5 | about half of ERA5's drying | -2.7; -1.3 / -1.5 |
+| ridge-box Z500 anomaly pre-onset / onset phase (m) | +17 / +38 | +24 / +53 | +22 / +52 | onset-phase box +15 / +14 m (significant) | +22 / +42; +25 / +59, +23 / +58 |
+| eddy ridge pre-onset / onset phase (m) | +5 / +30 | +13 / +35 | +13 / +36 | wave close to ERA5 (onset phase +5 / +6 m, 1 to 12) | +11 / +34; +14 / +39, +13 / +37 (-4 to +10) |
+| CONUS-mean Z500 pre-onset / onset phase (m) | +9 / +9 | +12 / +16 | +12 / +14 | **domain-wide rise +6-7 m**: about half of the box excess | +9 / +9; +14 / +17, +12 / +17 |
+| composites (days -20 to +10) | | | | soil drying starts later (ERA5 -1.5 kg m-2 at day -20, model -0.3); model EF keeps falling through the event | ERA5 -1.3, model -0.4 |
+| pre-onset EF (raw) | 0.72 | 0.63 | 0.63 | the coupled model is drier in absolute terms | 0.74; 0.63 / 0.63 |
+| matched - chance, 34 observed events | | -0.04 (-0.07 to -0.01) | +0.01 (-0.01 to +0.05) | **no timing information** | 31 events; -0.05 / +0.02 |
+| member warming at the observed onsets (K, median over events) | 3.1 | about 0 | +0.3 | observed onsets not forecast | about 0 / +0.2 |
+| event-day BSS / ROC area, June-July (model threshold) | | -0.03 / 0.57 | -0.05 / 0.55 | no probabilistic skill beyond climatology; 16-30 Jun ROC 0.69 (0.55-0.82) / 0.59 | -0.09 / 0.54, -0.10 / 0.53 |
+| ACC of the June-July mean anomaly | | 0.35 (0.11-0.56) | 0.37 (0.14-0.56) | some seasonal-mean skill | 0.31 / 0.35 |
 
-* **Implication: realistic warming, observed events poorly timed** for both sources. The model represents
-  heat wave onset (frequency, duration, warming, rain/EF preconditioning and the ridge all as in ERA5, the onset-phase
-  intensity even 15-20 % too strong). The eddy ridge (the wave) is as in ERA5; the onset-phase excess of the box
-  index (+15-17 m) is mostly a CONUS-wide height rise (+8 m) that grows through the event, consistent with a
-  warmer, thicker column over a wider area rather than a stronger wave. Before onset the model soil dries later
-  than ERA5's (most of it in the final week): model onsets lean on the atmosphere more than on weeks of land drying. It does not place the observed events at 1-3-month leads: matched - chance is
-  zero, BSS below zero, members do not warm at the observed onsets.
+* **Implication: the onset is represented (too strongly with the daily maximum), observed events are poorly timed**
+  for both sources. With its own threshold the model has ERA5's frequency, duration, rain/EF preconditioning and
+  nearly its eddy ridge; the warming across the onset is 14-16 % too strong for the daily maximum (1.07-1.09 with
+  intervals including 1 for the daily mean) and the onset-phase intensity 22-25 % (15-20 %) too strong. The
+  onset-phase excess of the box index (+14-15 m) is half a CONUS-wide height rise (+6-7 m) that grows through the
+  event, consistent with a warmer, thicker column over a wider area; the eddy ridge is only +5 m stronger. Before
+  onset the model soil dries later than ERA5's (most of it in the final week): model onsets lean on the atmosphere
+  more than on weeks of land drying. It does not place the observed events at 1-3-month leads: matched - chance is
+  zero, BSS below zero, members do not warm at the observed onsets. The implication rule of section 1 classifies both
+  definitions as "realistic warming, observed events poorly timed" (its only intensity test is for warming that is too
+  weak).
 * **Role: supporting, not calibrating.** The May-1 hindcasts are a different system (fully coupled with interactive
   ocean and sea ice where the F20TR runs prescribe SST and sea ice; one start on
   1 May, BruteForce / FOSIRL initial states, 10 members, a different drift) from the F20TR 2012 hindcasts of
@@ -129,21 +138,24 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   skill for the 2012 experiments, and they do not show why the 2012 hindcasts miss the onset (`hind_heatwave_2012/METHODS.md` sections 4b and 5).
   The boundary conditions also differ in information: the F20TR runs are given the observed SST and sea ice of the
   forecast period (information about the target dates), while the coupled runs must predict them and can drift
-  (the +2.3 to +2.8 K warm drift by 27 June, below). Coupled skill is therefore not an upper or lower bound for the
-  F20TR runs, and ocean-atmosphere feedbacks present here are absent from the F20TR runs.
-* **2012 is not an exceptional forecast failure**: its forecast sits at the median of the other observed events
-  (matched - chance percentile 0.50 Reanalysis, 0.46 FOSIRL). What is exceptional is **the observed event**: with the
-  1980-2018 threshold it also starts on 27 June (to 7 July, 11 days); among the 31 ERA5 events of 1980-2018 it is
-  the longest but one (96th percentile), has the largest accumulated exceedance (100th), the driest antecedent rain
-  (0th), soil water (4th) and EF (4th) and the largest pre-onset sensible heat (100th). The ridge depends on the
-  index: the box index is ordinary before the onset (54th) and weak in the onset phase (36th), but the CONUS mean is
-  low (onset phase 32nd), and the **eddy ridge is strong before the onset (+28.5 m, 86th percentile, 5th of 31)** and
-  median in the onset phase (50th). The 2012 onset was land-preconditioned to an extreme with the wave already in
-  place a week earlier, not under an ordinary circulation: both the land and an early ridge set it up.
+  (the +2.4 to +3.0 K warm drift of daily maximum T2m by 27 June, below). Coupled skill is therefore not an upper or
+  lower bound for the F20TR runs, and ocean-atmosphere feedbacks present here are absent from the F20TR runs.
+* **2012 is not an exceptional forecast failure**: its forecast sits near the median of the other observed events
+  (matched - chance percentile 0.47 Reanalysis, 0.30 FOSIRL). What is exceptional is **the observed event**: with the
+  daily maximum it starts on 23 June and lasts to 7 July (15 days); among the 34 ERA5 events of 1980-2018 it is the
+  longest but one (97th percentile), has the highest peak (+7.4 K) and the largest accumulated exceedance (100th),
+  the driest antecedent rain (0th), soil water (3rd) and EF (3rd) and the largest pre-onset sensible heat but one
+  (97th). The ridge is ordinary in the week before the onset (eddy +3.6 m, 47th; box 33rd) and strong in the onset
+  phase (eddy +52 m, 93rd; box 53rd) under low CONUS-wide heights (13th): the wave built with the onset, over land
+  preconditioned to an extreme. With the daily mean the event starts on 27 June (11 days), when the eddy ridge is
+  already in place (+28.5 m, 86th percentile, in 20-26 June): the definitions differ by four days of onset, and the
+  ridge reading of "an early wave" belongs to the daily-mean onset date, not to the event.
 * **Transfer of the reference: no.** The May-1 coupled hindcasts drift warm faster than the AMIP bias that `hind_heatwave_2012`
-  notebooks 04-14 remove: TREFHT +2.8 K (Reanalysis) / +2.3 K (FOSIRL) on 27 June against +1.0 K for AMIP; ridge-box Z500
-  +39 / +33 m against +28 m. The May-1 reference is used only within this directory.
-* **Caveats**: 31 observed events in 39 years; FOSIRL soil water missing in 9 years; no detrending.
+  notebooks 04-14 remove: daily mean TREFHT +2.8 K (Reanalysis) / +2.3 K (FOSIRL) on 27 June against +1.0 K for AMIP
+  (daily maximum +3.0 / +2.4 K; no AMIP daily maximum); ridge-box Z500 +39 / +33 m against +28 m. The May-1 reference
+  is used only within this directory.
+* **Caveats**: 34 observed events (31 with the daily mean) in 39 years; FOSIRL soil water missing in 9 years; no
+  detrending.
 
 ## 3. The onset sensitivity: a bridge to the 2012 study (notebook 05)
 
@@ -163,95 +175,107 @@ departures from their configuration-and-start mean) and `total` (window x source
 5-95 %, start years resampled. Nonlinearity: b within terciles of absolute EF; T2m residual after the ridge binned
 by absolute EF.
 
-**Results (2026-12-15).**
+**Results (2026-12-15).** Daily maximum (CTX90) and daily mean (CTM90, the coefficients `hind_heatwave_2012` 15
+uses).
 
-| | a, eddy ridge (K / 10 m) | a, box ridge | b (K / 0.1 EF), eddy ridge |
-|---|---|---|---|
-| coupled S2S, within, all windows (sources pooled) | 0.65 (0.64-0.66) | 0.43 | -0.30 (-0.35 to -0.24) |
-| coupled S2S, within, 2012 window | 0.62 (0.59-0.66) | 0.41 | -0.29 (-0.42 to -0.17) |
-| coupled S2S, total, all windows | 0.65 | 0.44 | -0.35 (-0.41 to -0.30) |
-| ERA5, total, all windows (39 years) | 0.55 (0.48-0.63) | 0.43 | -0.40 (-0.71 to -0.03) |
+| | a, eddy ridge (K / 10 m) | a, box ridge | b (K / 0.1 EF), eddy ridge | CTM90: a eddy / b |
+|---|---|---|---|---|
+| coupled S2S, within, all windows (sources pooled) | 0.68 (0.67-0.69) | 0.46 | -0.40 (-0.47 to -0.34) | 0.65 / -0.30 (-0.35 to -0.24) |
+| coupled S2S, within, 2012 window | 0.66 (0.61-0.70) | | -0.37 (-0.51 to -0.21) | 0.62 / -0.29 (-0.42 to -0.17) |
+| coupled S2S, total, all windows | 0.68 | 0.46 | -0.47 (-0.54 to -0.41) | 0.65 / -0.35 |
+| ERA5, total, all windows (39 years) | 0.57 (0.49-0.65) | 0.44 | -0.72 (-1.07 to -0.29) | 0.55 / -0.40 (-0.71 to -0.03) |
 
-* The sensitivity is stable: the two sources agree (Reanalysis / FOSIRL b -0.31 / -0.28), `within` and `total`
-  agree, and the model's a and b are within the ERA5 intervals. The ridge alone explains most of the spread
-  (standardized 0.76 against -0.10 for EF; ridge and EF nearly uncorrelated, r = -0.04; fit r = 0.77).
-* b is negative from 6 June on and strengthens into July (-0.17 on 6 June, -0.30 late June, -0.48 on 11 July); the
-  1 June window is positive (+0.32), before the evaporative regime sets in.
-* Close to linear in absolute EF over 0.54-0.75 (binned residual +0.40 K to -0.31 K); tercile slopes -0.30, -0.14
-  (interval includes 0), -0.25 (wettest, EF 0.69-0.85).
+* The sensitivity is stable: the two sources agree (Reanalysis / FOSIRL b -0.42 / -0.38), `within` and `total`
+  agree, and the model's a is close to ERA5's. The land term is about a third larger for the daily maximum than for
+  the daily mean (b -0.40 against -0.30): the land state acts more on the daytime maximum. ERA5's b is larger still
+  (-0.72) but uncertain. The ridge explains most of the spread (fit r = 0.72; daily mean 0.77).
+* b is negative from 6 June on (-0.33 to -0.54 for the daily maximum; daily mean -0.17 on 6 June to -0.48 on
+  11 July); the 1 June window is positive (+0.18; daily mean +0.32), before the evaporative regime sets in.
+* Close to linear in absolute EF over 0.54-0.75 (binned residual +0.51 K to -0.44 K); tercile slopes -0.38, -0.20
+  (interval includes 0), -0.38 (wettest, EF 0.69-0.84).
 * ERA5 2012: pre-onset EF 0.644 (anomaly -0.124, the driest part of the model's range), ridge +40 m (eddy +36 m),
-  onset-phase T2m +5.0 K.
+  27 Jun-4 Jul T2m +6.2 K (daily mean +5.0 K).
 
 ## 4. Why the 2012 onset signal is weak: member-by-member diagnosis (notebook 06)
 
 **Question.** Wrong circulation, wrong land state, wrong timing, or a wrong temperature response given those?
 **Design (fixed before the analysis; `diag_*` settings, `util/heatwave_member_diagnosis.py`).** Reference: the
-ERA5 event of 27 June-7 July 2012 (1980-2018 threshold; peak 4 July). Pre-onset week 20-26 June; onset phase
-27 June-4 July; soil water the 3 days before. Anomalies against the leave-2012-out, lead-dependent climatology,
-absolute values alongside. Timing: each member's nearest onset in 1 June-31 July; matched within +-5 days (primary;
-+-3 and +-7 as sensitivity); chance rate = fraction of reference days the member's onsets would match. Alignments:
-the same trajectories on the observed onset, on each member's nearest onset, and on matched members only; chance
-baseline = the same selection and shift for every other year's members on the 2012 dates. Regression: notebook 05's
-`T2m = alpha + a eddy ridge/10 m + b EF/0.1` on the 27 June window, fitted without 2012 (per source, pooled with one
-intercept per source, ERA5), leave-one-year-out cross-validated, applied to ERA5 and the 2012 members.
+ERA5 event of 2012 that covers 27 June (`diag_event`; 1980-2018 threshold). Daily maximum: 23 June-7 July (15 days,
+peak 28 June); daily mean: 27 June-7 July (11 days, peak 4 July). Pre-onset week: the 7 days before the onset; onset
+phase: onset to peak; soil water the 3 days before. Anomalies against the leave-2012-out, lead-dependent
+climatology, absolute values alongside. Timing: each member's nearest onset in 1 June-31 July; matched within +-5
+days (primary; +-3 and +-7 as sensitivity); chance rate = fraction of reference days the member's onsets would
+match. Alignments: the same trajectories on the observed onset, on each member's nearest onset, and on matched
+members only; chance baseline = the same selection and shift for every other year's members on the 2012 dates.
+Regression: notebook 05's `T2m = alpha + a eddy ridge/10 m + b EF/0.1` on the fixed 27 June window (27 Jun-4 Jul,
+EF over 20-26 Jun), fitted without 2012 (per source, pooled with one intercept per source, ERA5), leave-one-year-out
+cross-validated, applied to ERA5 and the 2012 members.
 
-**Results (2026-12-15).**
+**Results (2026-12-15).** Daily maximum; daily mean in the last column.
 
-| Aspect | ERA5 2012 | 20 members (Reanalysis + FOSIRL) | Reading |
-|---|---|---|---|
-| matched within +-5 days | | 7 (5 + 2); 8 outside, 5 none | above all 38 other years (median 0.15 of members) |
-| warming at own onset, matched (K) | 2.6 | 2.4 | amplitude right when an event occurs |
-| event days within 27 Jun-7 Jul, matched | 11 | 4.9 (other years 5.3) | **too short** |
-| onset-phase eddy ridge (m) | +36 | -33 to +46, mean +0.5; 2 members >= 75 % | **circulation absent in most members** |
-| pre-onset EF anomaly / soil water anomaly (kg m-2) | -0.12 / -8.3 | 8 members <= -0.06 / none <= -4.2 | **no member has the land drying** |
-| members with both ridge and dry EF | | 0 (r = -0.11) | ridge and land never together |
-| regression fitted vs actual T2m (members) | | r = 0.87, mean residual +0.4 SD, none > 2 SD | response consistent with the predictors |
-| ERA5 with the model coefficients (K) | fitted 2.7 (ridge 2.3, EF 0.4), actual 5.0 | | **residual +2.3 K (1.7 SD)** |
+| Aspect | ERA5 2012 | 20 members (Reanalysis + FOSIRL) | Reading | CTM90 |
+|---|---|---|---|---|
+| matched within +-5 days | | 7 (4 + 3); 7 outside, 6 none | above all 38 other years (median 0.10, at most 0.30 of members) | 7 (5 + 2); median 0.15 |
+| warming at own onset, matched (K) | 2.5 | 2.9 | amplitude right when an event occurs | 2.6 / 2.4 |
+| event days within the observed event, matched | 15 | 4.3 (other years 5.3) | **too short** | 11 / 4.9 |
+| onset-phase eddy ridge (m) | +52 (23-28 Jun) | -23 to +34, mean +4.6; none >= 75 % | **circulation absent in most members** | +36 (27 Jun-4 Jul); 2 members >= 75 % |
+| pre-onset EF anomaly / soil water anomaly (kg m-2) | -0.12 / -6.7 | 5 members <= -0.06 / one <= -3.4 | **no member has the land drying** | -0.12 / -8.3; 8 / none |
+| ridge and land across members | | r = -0.15 (soil water), -0.26 (EF) | ridge and land never together | r = -0.11 |
+| regression fitted vs actual T2m (members) | | r = 0.86, mean residual +0.5 SD, none > 2 SD | response consistent with the predictors | r = 0.87, +0.4 SD |
+| ERA5 with the model coefficients (K) | fitted 2.9 (ridge 2.5, EF 0.5), actual 6.2 | | **residual +3.3 K (2.1 SD)** | 2.7 of 5.0; +2.3 K (1.7 SD) |
 
-* **Diagnosis**: the 2012 failure is mainly circulation spread (most members have no late-June ridge, the few
-  that do neither sustain it nor have dry land), with the observed land preconditioning absent in every member.
-  Timing among members with an event and the temperature response to a given ridge and EF are not the cause.
-* **Open**: about half of ERA5's 2012 warmth is outside the ridge-EF framework (persistence, deeper soil,
-  advection, radiation), which the members cannot test because none has the observed predictors.
-* **Next (targeted)**: done in notebook 07 (section 5). The generalization over all observed events is open.
-* Caveats: one event, 20 members; regional means; 0-10 cm soil water only; statistical associations.
+* **Diagnosis** (both definitions): the 2012 failure is mainly circulation spread (most members have no late-June
+  ridge; none sustains it at ERA5's strength with dry land), with the observed land preconditioning absent in every
+  member. Timing among members with an event and the temperature response to a given ridge and EF are not the cause.
+* **Open**: about half of ERA5's 2012 warmth is outside the ridge-EF framework, which the members cannot test
+  because none has the observed predictors; notebook 07 (section 5) finds most of it in root-zone soil water and
+  sunshine. The generalization over all observed events is open.
+* Caveats: one event, 20 members; regional means; 0-10 cm soil water only; statistical associations. The onset date
+  and so the 06 windows depend on the definition (23 or 27 June); notebook 07 uses fixed windows instead.
 
 ## 5. The 2012 circulation and land state (notebook 07)
 
 **Question.** Is the members' ridge too weak, misplaced, short-lived or mistimed; how dry is the root zone and how
 is the surface energy partitioned; does a deeper soil or radiation term account for ERA5's residual?
 **Design (fixed before the analysis; `field_box`, `rootzone_depth_cm`, `circ_*`, `diag_ridge_fraction`;
-`util/heatwave_member_fields.py`).** Notebook 06's reference and windows. Daily anomalies of Z500, T2m and 850 hPa
+`util/heatwave_member_fields.py`).** Fixed calendar windows, the same for every heat wave definition: the
+diagnosis window 27 June-4 July 2012 (notebook 05's 2012 window and the regression window), the week before
+(20-26 June) and the rest of the observed event (5-7 July); the observed event itself (definition dependent) only
+enters the event-mean pattern correlation. Daily anomalies of Z500, T2m and 850 hPa
 wind over 20-60N, 170-50W for ERA5 and every 2012 member against each one's leave-2012-out daily climatology
 (+-7 days); eddy Z500 = Z500 anomaly minus its CONUS mean each day (the field of the eddy ridge index). Per member,
-over CONUS in the onset phase: pattern correlation with ERA5 (cos-lat, centred), amplitude (projection on ERA5's
+over CONUS in the diagnosis window: pattern correlation with ERA5 (cos-lat, centred), amplitude (projection on ERA5's
 pattern), the ridge maximum after a 5-point running mean and its distance from ERA5's, the best-matching 8-day
 window within +-10 days. Classes in order: ERA5-like (r >= 0.5, amplitude >= 0.75), weak (r >= 0.5), mistimed
 (r >= 0.5 at |lag| >= 3), misplaced (maximum >= 0.75 of ERA5's, > 1000 km away), other. Land: 0-100 cm soil water
 from ELM `H2OSOI` and from ERA5-Land on the same ELM layers and depth weights; FSDS, FSNS, FLNS, RN = FSNS - FLNS,
 LH, SH; regional means for every year and member, leave-one-year-out anomalies, 2012 percentiles among the other
 years (model: all members). Residual: 06's pooled regression with root-zone soil water (3 days before, standardized
-by each source's SD), onset-phase FSDS, RN, and soil water + FSDS.
+by each source's SD), window FSDS, RN, and soil water + FSDS. Map rows: ERA5, the members whose
+eddy ridge in the window reaches 75 % of ERA5's (Reanalysis 02, FOSIRL 00), the matched members, ensemble means.
 
-**Results (2026-12-15).**
+**Results (2026-12-15).** Circulation, land and energy do not depend on the definition (fixed windows); the
+residual rows are for the daily maximum with the daily mean in brackets.
 
 | Aspect | ERA5 2012 | 20 members | Reading |
 |---|---|---|---|
-| circulation classes (onset phase) | | 0 ERA5-like, 2 weak, 5 mistimed (+-3-10 d), 12 misplaced (7 on the CONUS edge), 1 other | ridges exist but are not anchored over the central US |
+| circulation classes (27 Jun-4 Jul) | | 0 ERA5-like, 2 weak, 5 mistimed (+-3-10 d), 12 misplaced (7 on the CONUS edge), 1 other | ridges exist but are not anchored over the central US |
 | ensemble pattern correlation / amplitude | 1 / 1 | 0.00 / 0.00 | no shared 2012 circulation signal |
 | root-zone soil water, 1 May (percentile) | 8th (-23 kg m-2) | 45th, one state for all members (spread 0.02 kg m-2) | **the land initial state missed the spring deficit** |
-| root-zone, 3 days before onset | 0th (-60 kg m-2, -3.0 SD) | 5 of 20 below the 10th; deficits at most 17 kg m-2 | |
+| root-zone, 3 days before the window | 0th (-60 kg m-2, -3.0 SD) | 5 of 20 below the 10th; deficits at most 17 kg m-2 | |
 | model vs ERA5-Land 1 May root zone, 1980-2018 | | r = 0.71 (Reanalysis), 0.74 (FOSIRL) | the initial state usually follows the observed anomaly |
-| onset-phase FSDS / RN / SH / LH (W m-2) | +38 (100th) / +13 / +15 / -7.5 | +5 / 0 / +4 / -3 | sunniest late June of 39 years |
-| ERA5 residual: ridge + EF | +2.3 K (1.7 SD), CV R2 0.56 | | |
-| + root-zone soil water / + FSDS / + RN | +1.6 / +1.2 / +2.1 K | | |
-| + root-zone soil water + FSDS | **+0.5 K (0.4 SD)**, CV R2 0.68 | | ERA5 2012 fits the model's statistics |
+| window FSDS / RN / SH / LH (W m-2) | +38 (100th) / +13 / +15 / -7.5 | +5 / 0 / +4 / -3 | sunniest late June of 39 years |
+| ERA5 27 Jun-4 Jul T2m anomaly | +6.2 K (+5.0 K), 100th percentile | mean +0.9 K (+0.6 K) | |
+| ERA5 residual: ridge + EF | +3.3 K (2.1 SD), CV R2 0.50 [+2.3 K (1.7 SD), 0.56] | | |
+| + root-zone soil water / + FSDS / + RN | +2.4 / +1.6 / +2.9 K [+1.6 / +1.2 / +2.1 K] | | |
+| + root-zone soil water + FSDS | **+0.8 K (0.6 SD)**, CV R2 0.67 [+0.5 K (0.4 SD), 0.68] | | ERA5 2012 fits the model's statistics |
+| coefficients: soil water (K per SD) / FSDS (K per 10 W m-2) | -0.60 / +0.55 [-0.50 / +0.36] | | land and radiation act more on Tmax |
 
 * **Diagnosis**: two failures that never meet in a member: ridges that are misplaced or mistimed and do not
-  persist over the central US for the observed 11 days, and a land initial state without the observed root-zone
+  persist over the central US through the observed event (to 7 July), and a land initial state without the observed root-zone
   deficit. With the observed deep-soil dryness and sunshine the observed onset is within the model's statistics.
-* Caveats: onset-phase FSDS is partly a response to the ridge (the 0.5 K residual is an upper bound on the
-  agreement); ELM and ERA5-Land soil water are compared by percentile or own-SD standardization; FOSIRL `H2OSOI` is
+* Caveats: window FSDS is partly a response to the ridge (the 0.8 K residual, 0.5 K for the daily mean, is an
+  upper bound on the agreement); ELM and ERA5-Land soil water are compared by percentile or own-SD standardization; FOSIRL `H2OSOI` is
   missing for 1980, 1982, 1983 and 2004-2009 (not post-processed; root-zone fits use 670 of 760 rows); edge maxima
   only bound the ridge position; one event, 20 members.
 

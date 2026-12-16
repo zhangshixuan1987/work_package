@@ -58,6 +58,12 @@ def file_variable(cfg, var: str) -> str:
     return cfg.temperature_variable if var == "TREFHT" else var
 
 
+def definition_subdirs(definition: str) -> tuple:
+    """Output subfolder of a heat wave definition: none for the main one (the ``HeatwaveHistorySettings`` default)."""
+    main = HeatwaveHistorySettings.__dataclass_fields__["heatwave_definition"].default
+    return () if definition == main else (definition,)
+
+
 def definition_saver(save, cfg):
     """``save`` that first writes the heat wave definition in the bottom-right corner of the figure."""
     def wrapped(fig, name):
@@ -807,7 +813,7 @@ class HeatwaveHistory:
     def __init__(self, settings: HeatwaveHistorySettings, *, force_compute: bool = False, force_inputs: bool = False):
         self.cfg = settings
         p = settings.paths
-        sub = () if settings.heatwave_definition == "CTM90" else (settings.heatwave_definition,)
+        sub = definition_subdirs(settings.heatwave_definition)
         self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, *sub,
                                                               output_root=p.diagnostic_output_root)
         print(f"[DEFINITION] {DEFINITION_LABELS[settings.heatwave_definition]}")

@@ -409,17 +409,21 @@ Moved to its own directory ([`../s2s_heatwave_history/METHODS.md`](../s2s_heatwa
 members). A different system from the F20TR hindcasts here (prescribed SST and sea ice), with the same atmosphere and
 land components (EAM v3 and ELM with identical physics and tuning namelists, the same grid, topography and
 land-use timeseries; the configuration check is in that METHODS), used as **background for how E3SMv3 represents
-heat wave onset**, not to calibrate these experiments:
+heat wave onset**, not to calibrate these experiments. That directory defines heat waves on daily maximum T2m
+(CTX90pct of Perkins and Alexander 2013) and keeps the daily mean used here as a sensitivity; the numbers below are
+for the daily mean unless stated:
 
-* E3SMv3 represents onset realistically (frequency, duration, warming across the onset; antecedent rain, EF and the
-  ridge as in ERA5; onset-phase intensity 15-20 % too strong, with the excess box-ridge height mostly a CONUS-wide
-  rise rather than a stronger eddy ridge), so a weak 2012 onset is not a general inability of
-  the atmosphere-land model to produce onsets;
+* E3SMv3 represents onset (frequency, duration, warming across the onset; antecedent rain, EF and the ridge as in
+  ERA5; onset-phase intensity 15-20 % too strong, with the excess box-ridge height mostly a CONUS-wide rise rather
+  than a stronger eddy ridge; with the daily maximum the warming across the onset is also 14-16 % too strong), so a
+  weak 2012 onset is not a general inability of the atmosphere-land model to produce onsets;
 * it does not place the observed events at 1-3-month leads (matched - chance about 0, BSS below 0); the 2012
   forecast is typical of the other events;
 * the observed 2012 event is extreme in land preconditioning (driest antecedent rain, 4th percentile soil water and
   EF, largest pre-onset sensible heat); its ridge-box Z500 is ordinary (54th percentile before onset) but its eddy
-  ridge is strong a week before onset (86th) under low CONUS-wide heights;
+  ridge is strong a week before onset (86th) under low CONUS-wide heights; with the daily maximum the event starts
+  four days earlier (23 June, 15 days, the highest peak of 1980-2018) and the eddy ridge builds with it (93rd
+  percentile in the onset phase);
 * skill and drift do not transfer: the coupled May-1 runs drift +2.3 to +2.8 K by 27 June against the +1.0 K AMIP
   bias removed here, and they predict the SST and sea ice the F20TR runs are given.
 
@@ -490,7 +494,9 @@ The coupled S2S hindcasts share the EAM v3 / ELM physics with these runs, so the
 `T2m(onset phase) = a ridge / 10 m + b EF(pre-onset) / 0.1`, fitted on fixed calendar windows over 2 sources x 39
 years x 10 members (`../s2s_heatwave_history/METHODS.md` section 3), is used as an external sensitivity. Default:
 the 2012 calendar window, sources pooled, eddy ridge, `within` (member departures; a = 0.62 K / 10 m, b = -0.29 K
-/ 0.1 EF). Same definitions here (EF of EAM, `EF_ATM_pre`; ridge indices of 14).
+/ 0.1 EF). Same definitions here (EF of EAM, `EF_ATM_pre`; ridge indices of 14). These are the daily-mean (CTM90)
+coefficients, matching the daily-mean T2m scored here (`util/heatwave_bridge.S2S_DEFINITION`); the daily maximum,
+the main definition of `../s2s_heatwave_history`, has a larger land term (0.66 / -0.37 in the 2012 window).
 
 * **Same sensitivity in the 2012 runs.** The same fit on the 400 members here (departures from the configuration-
   and-start mean): a = 0.61 (0.57-0.65), b = -0.35 (-0.54 to -0.16), both inside the coupled-model range; per

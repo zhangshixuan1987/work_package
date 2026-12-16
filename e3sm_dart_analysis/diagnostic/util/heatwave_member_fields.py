@@ -3,13 +3,16 @@ fields and the land and energy state behind notebook 06's two failures.
 
 Notebook 06 found that 2012 members miss the observed onset mainly through the circulation (2 of 20 reach 75 % of
 ERA5's eddy ridge) and that none has the observed land drying, while ERA5's ridge and EF explain only about half of
-its onset-phase T2m with the model's coefficients. This module asks, on the same fixed reference windows:
+its onset-phase T2m with the model's coefficients. This module asks, on **fixed calendar windows** of the
+target year that do not depend on the heat wave definition: the diagnosis window ``w0``-``w1`` of the reference
+event (``diag_event`` and the ``bridge_onset_days`` - 1 days after it: 27 Jun-4 Jul 2012, the window of notebook
+05's bridge and of the regression below) and the ``pre_onset_days`` before it:
 
 * **Circulation**: is the members' ridge too weak, misplaced, short-lived or mistimed? Daily anomaly maps
   (``field_box``) of the eddy Z500 (Z500 minus its ``map_box`` mean, as the eddy ridge index), T2m and 850 hPa
   wind for ERA5 and every member of the target year, against leave-target-year-out climatologies (each source its
   own; +- ``half_window`` days). Per member: pattern correlation (cos-lat weighted, centred) with ERA5's eddy
-  Z500 over ``map_box`` in the onset phase, amplitude (projection on ERA5's pattern / ERA5's), position of the
+  Z500 over ``map_box`` in the diagnosis window, amplitude (projection on ERA5's pattern / ERA5's), position of the
   ridge maximum and its distance from ERA5's, and the lag (+-``circ_lag_search`` days) of the best-matching
   pattern. Each member is classed by rules fixed in ``HeatwaveHistorySettings.circ_*``.
 * **Land and energy**: root-zone (0-``rootzone_depth_cm``) soil water of ELM (``H2OSOI``) and ERA5-Land (the
@@ -311,24 +314,25 @@ def _gc_km(lat0, lon0, lat1, lon1):
 
 
 def circulation_metrics(cfg, fields: xr.Dataset, ref: dict) -> pd.DataFrame:
-    """Per series of ``fields``: on ``map_box`` and the onset phase (``o``-``p`` of ``ref``) the eddy Z500 pattern
+    """Per series of ``fields``: on ``map_box`` and the diagnosis window (``w0``-``w1`` of ``ref``) the eddy Z500 pattern
     correlation with ERA5 and amplitude (projection on ERA5's pattern); the smoothed ridge maximum (position,
-    value, distance from ERA5's); the same correlation and amplitude in the pre-onset week and over the observed
-    event; the lag in +-``circ_lag_search`` days at which a window of the onset-phase length best matches ERA5's
-    onset-phase pattern; and the class (``CIRC_CLASSES``, rules ``circ_*``, applied in this order):
+    value, distance from ERA5's); the same correlation and amplitude in the week before the window and over the
+    observed event (``o``-``e``); the lag in +-``circ_lag_search`` days at which a window of the same length best
+    matches ERA5's window pattern; and the class (``CIRC_CLASSES``, rules ``circ_*``, applied in this order):
     ERA5-like (r >= ``circ_pattern_r`` and amplitude >= ``circ_amplitude``), weak (r >= ``circ_pattern_r``),
     mistimed (best lag |lag| >= ``circ_min_lag`` with r >= ``circ_pattern_r``), misplaced (ridge maximum
     >= ``circ_amplitude`` of ERA5's, more than ``circ_misplaced_km`` away), other pattern. ``peak_on_edge``: the
     maximum lies on the ``map_box`` boundary (the ridge is centred outside CONUS, or the CONUS-mean removal puts
     the maximum there): its position is then a bound, not a location."""
-    o, p, e, P = ref["o"], ref["p"], ref["e"], cfg.pre_onset_days
+    o, p, e, P = ref["w0"], ref["w1"], ref["e"], cfg.pre_onset_days
+    ev0 = ref["o"]
     lat, lon = fields.lat.values, fields.lon.values
     mask = _box_mask(lat, lon, cfg.map_box)
     w = np.cos(np.deg2rad(lat))[:, None] * mask
     z = fields["Z500_eddy"].values
     win = lambda x, i0, i1: _nanmean(x[i0:i1], 0)
     era = z[0]
-    E_on, E_pre, E_ev = win(era, o, p + 1), win(era, o - P, o), win(era, o, e + 1)
+    E_on, E_pre, E_ev = win(era, o, p + 1), win(era, o - P, o), win(era, ev0, e + 1)
     k = cfg.circ_smooth_points
     e_lat, e_lon, e_max = _peak(E_on, lat, lon, mask, k)
     L = p - o + 1
@@ -344,7 +348,7 @@ def circulation_metrics(cfg, fields: xr.Dataset, ref: dict) -> pd.DataFrame:
         r = dict(group=str(fields.group.values[s]), member=int(fields.member.values[s]),
                  r_onset=_pattern_corr(on, E_on, w), amp_onset=_projection(on, E_on, w),
                  r_pre=_pattern_corr(win(x, o - P, o), E_pre, w), amp_pre=_projection(win(x, o - P, o), E_pre, w),
-                 r_event=_pattern_corr(win(x, o, e + 1), E_ev, w), amp_event=_projection(win(x, o, e + 1), E_ev, w),
+                 r_event=_pattern_corr(win(x, ev0, e + 1), E_ev, w), amp_event=_projection(win(x, ev0, e + 1), E_ev, w),
                  peak_lat=m_lat, peak_lon=m_lon, peak_value=m_max, peak_ratio=m_max / e_max,
                  peak_distance_km=_gc_km(e_lat, e_lon, m_lat, m_lon),
                  peak_on_edge=bool(m_lat in (lat[mask.any(1)].min(), lat[mask.any(1)].max())
@@ -383,10 +387,11 @@ def _pct(v, pool):
 
 def land_table(cfg, ref: dict, an: dict, land_an: dict, land: dict) -> pd.DataFrame:
     """Per series of the target year (ERA5 and every member with output): root-zone soil water (3 days before the
-    onset, 1-3 June and 1 May, the initial day; anomaly, absolute and percentile among the other years of the same source), and the
-    pre-onset week and onset-phase anomalies of EF, latent and sensible heat, FSDS, FSNS, FLNS and RN; percentile
-    of each against the other years (model: all their members)."""
-    o, p, P = ref["o"], ref["p"], cfg.pre_onset_days
+    diagnosis window, 1-3 June and 1 May, the initial day; anomaly, absolute and percentile among the other years of
+    the same source), and the anomalies of EF, latent and sensible heat, FSDS, FSNS, FLNS, RN and T2m in the week
+    before the window (``pre``) and in the window ``w0``-``w1`` (``phase``); percentile of each against the other
+    years (model: all their members)."""
+    o, p, P = ref["w0"], ref["w1"], cfg.pre_onset_days
     ty, i = cfg.target_year, cfg.target_year - int(cfg.years[0])
     d1 = _mmdd_index(cfg, "06-01")
     wins = {"pre": (o - P, o), "phase": (o, p + 1)}
@@ -498,17 +503,27 @@ def extended_fit(cfg, bt: pd.DataFrame, wt: pd.DataFrame, ridge: str = "ridge_ed
 # ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------
-def map_groups(cfg, tab: pd.DataFrame, fields: xr.Dataset, labels: dict) -> list[tuple[str, np.ndarray]]:
-    """Rows of the map figure: ERA5; every ridge member (onset-phase eddy ridge >= ``diag_ridge_fraction`` of
-    ERA5's, notebook 06) on its own; the matched members (primary tolerance); each source's ensemble mean."""
+def window_eddy_ridge(cfg, fields: xr.Dataset, ref: dict) -> np.ndarray:
+    """Eddy ridge of every series of ``fields`` in the diagnosis window: the cos-lat weighted ``ridge_box`` mean of
+    the eddy Z500 over ``w0``-``w1``."""
+    lat, lon = fields.lat.values, fields.lon.values
+    w = np.cos(np.deg2rad(lat))[:, None] * _box_mask(lat, lon, cfg.ridge_box)
+    z = _nanmean(fields["Z500_eddy"].values[:, ref["w0"]:ref["w1"] + 1], 1)
+    return np.nansum(z * w, (-2, -1)) / w.sum()
+
+
+def map_groups(cfg, tab: pd.DataFrame, fields: xr.Dataset, labels: dict, ref: dict) -> list[tuple[str, np.ndarray]]:
+    """Rows of the map figure: ERA5; every ridge member (eddy ridge in the diagnosis window >=
+    ``diag_ridge_fraction`` of ERA5's, from these fields, so independent of the heat wave definition) on its own;
+    the matched members (primary tolerance, notebook 06); each source's ensemble mean."""
     g, m = fields.group.values, fields.member.values
     idx = lambda rows: np.array([k for k in range(g.size) if (g[k], m[k]) in rows], int)
-    e = tab[tab.group == "ERA5"].iloc[0]
     mem = tab[tab.group != "ERA5"]
     out = [("ERA5", np.array([0]))]
-    ridge = mem[mem.eddy_phase >= cfg.diag_ridge_fraction * e.eddy_phase]
-    for r in ridge.itertuples():
-        out.append((f"{labels[r.group]} {r.member:02d} (ridge member)", idx({(r.group, r.member)})))
+    er = window_eddy_ridge(cfg, fields, ref)
+    for k in np.nonzero(er >= cfg.diag_ridge_fraction * er[0])[0]:
+        if k:
+            out.append((f"{labels[str(g[k])]} {int(m[k]):02d} (ridge member)", np.array([k])))
     matched = mem[mem[f"status_{cfg.diag_tolerance}"] == "matched"]
     out.append((f"matched members (n={len(matched)})", idx(set(zip(matched.group, matched.member)))))
     for s in cfg.sources:
@@ -518,14 +533,15 @@ def map_groups(cfg, tab: pd.DataFrame, fields: xr.Dataset, labels: dict) -> list
 
 def plot_maps(cfg, fields: xr.Dataset, groups, ref: dict, *, title: str, tmax: float = 6.0, zstep: float = 20.0,
               quiver_every: int = 4, wind_scale: float = 60.0):
-    """Rows: ``groups``; columns: pre-onset week, onset phase, late event (``p``+1 to ``e``). Shading: T2m anomaly;
+    """Rows: ``groups``; columns: the week before the diagnosis window, the window (``w0``-``w1``), the rest of the
+    observed event (``w1``+1 to ``e``). Shading: T2m anomaly;
     contours: eddy Z500 anomaly (every ``zstep`` m, negative dashed); arrows: 850 hPa wind anomaly; box: ridge box;
     dashed box: CONUS (``map_box``, whose mean the eddy Z500 removes)."""
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
-    o, p, e, P = ref["o"], ref["p"], ref["e"], cfg.pre_onset_days
+    o, p, e, P = ref["w0"], ref["w1"], ref["e"], cfg.pre_onset_days
     days = calendar_days(cfg)
-    cols = [("pre-onset", o - P, o), ("onset phase", o, p + 1), ("late event", p + 1, e + 1)]
+    cols = [("week before", o - P, o), ("diagnosis window", o, p + 1), ("rest of event", p + 1, e + 1)]
     proj = ccrs.LambertConformal(central_longitude=-100, standard_parallels=(33, 45))
     pc = ccrs.PlateCarree()
     fig = plt.figure(figsize=(6.0 * len(cols) + 1, 3.6 * len(groups) + 0.8))
@@ -585,6 +601,7 @@ def plot_hovmoller(cfg, fields: xr.Dataset, groups, ref: dict, *, title: str, vm
         im = ax.pcolormesh(lon - 360, dd, h, cmap="PuOr_r", vmin=-vmax, vmax=vmax, shading="auto")
         for k in (ref["o"], ref["e"]):
             ax.axhline(k, color="k", ls="--", lw=1.2)
+        ax.axhspan(ref["w0"] - 0.5, ref["w1"] + 0.5, color="0.5", alpha=0.15, lw=0)
         ax.axvspan(cfg.ridge_box["lon"][0] - 360, cfg.ridge_box["lon"][1] - 360, color="m", alpha=0.08, lw=0)
         ax.set_title(name, fontsize="small")
         ax.set_xlabel("longitude")
@@ -611,17 +628,17 @@ def _draw_circ_scatter(ax, circ, labels, cfg, x="r_onset", y="amp_onset"):
     ax.axhline(cfg.circ_amplitude, color="0.5", ls=":")
     ax.axhline(0, color="0.7", lw=0.8)
     ax.scatter([1], [1], color="k", marker="*", s=250, label="ERA5")
-    ax.set_xlabel("pattern correlation with ERA5 (eddy Z500, onset phase)")
+    ax.set_xlabel("pattern correlation with ERA5 (eddy Z500, diagnosis window)")
     ax.set_ylabel("amplitude along ERA5's pattern")
     ax.legend(frameon=False, fontsize="x-small", loc="upper left", ncol=2)
 
 
 def plot_circulation_metrics(cfg, circ: pd.DataFrame, labels: dict, *, title: str):
-    """(a) pattern correlation against amplitude, onset phase; (b) pre-onset against onset-phase correlation
+    """(a) pattern correlation against amplitude in the diagnosis window; (b) week-before against window correlation
     (persistence of the right pattern); (c) best lag and its correlation; (d) ridge maximum position."""
     fig, axes = plt.subplots(1, 4, figsize=(26, 6))
     _draw_circ_scatter(axes[0], circ, labels, cfg)
-    axes[0].set_title("onset phase: pattern and amplitude", fontsize="medium")
+    axes[0].set_title("diagnosis window: pattern and amplitude", fontsize="medium")
     m = circ[circ.group != "ERA5"]
     for g in GROUP_ORDER[1:]:
         d = m[m.group == g]
@@ -636,9 +653,9 @@ def plot_circulation_metrics(cfg, circ: pd.DataFrame, labels: dict, *, title: st
     axes[3].add_patch(plt.Rectangle((b["lon"][0] - 360, b["lat"][0]), np.diff(b["lon"])[0], np.diff(b["lat"])[0],
                                     fill=False, color="m"))
     axes[1].plot([-1, 1], [-1, 1], color="0.6", lw=0.8)
-    axes[1].set(xlabel="pattern correlation, pre-onset week", ylabel="pattern correlation, onset phase",
+    axes[1].set(xlabel="pattern correlation, week before", ylabel="pattern correlation, diagnosis window",
                 xlim=(-1, 1), ylim=(-1, 1))
-    axes[1].set_title("does the pre-onset pattern persist?", fontsize="medium")
+    axes[1].set_title("does the week-before pattern persist?", fontsize="medium")
     axes[2].axhline(cfg.circ_pattern_r, color="0.5", ls=":")
     axes[2].axvspan(-cfg.circ_min_lag + 0.5, cfg.circ_min_lag - 0.5, color="0.92", lw=0)
     axes[2].set(xlabel="lag of the best-matching window (days; >0: later than observed)",
@@ -656,9 +673,9 @@ def plot_circulation_metrics(cfg, circ: pd.DataFrame, labels: dict, *, title: st
 
 
 LAND_PANELS = (("ROOTSM_jun1", "root-zone SW, 1-3 Jun\n(kg/m2)"), ("ROOTSM_pre", "root-zone SW,\n3 days before (kg/m2)"),
-               ("EF_pre", "EF,\npre-onset"), ("SHFLX_pre", "SH, pre-onset\n(W/m2)"),
-               ("FSDS_phase", "FSDS, onset\nphase (W/m2)"), ("RN_phase", "RN, onset\nphase (W/m2)"),
-               ("LHFLX_phase", "LH, onset\nphase (W/m2)"), ("SHFLX_phase", "SH, onset\nphase (W/m2)"),
+               ("EF_pre", "EF,\nweek before"), ("SHFLX_pre", "SH, week before\n(W/m2)"),
+               ("FSDS_phase", "FSDS, window (W/m2)"), ("RN_phase", "RN, window (W/m2)"),
+               ("LHFLX_phase", "LH, window (W/m2)"), ("SHFLX_phase", "SH, window (W/m2)"),
                ("TREFHT_phase", "T2m, onset\nphase (K)"))
 
 
@@ -709,6 +726,7 @@ def plot_land_series(cfg, land_an: dict, ref: dict, labels: dict, *, title: str,
         ax.plot(days, land_an["ERA5"][v][i], color="k", lw=2.4, label="ERA5" + (" (ERA5-Land)" if v == "ROOTSM" else ""))
         for k in (ref["o"], ref["e"]):
             ax.axvline(k, color="k", ls="--", lw=1)
+        ax.axvspan(ref["w0"] - 0.5, ref["w1"] + 0.5, color="0.5", alpha=0.15, lw=0)
         ax.axhline(0, color="0.6", lw=0.8)
         ticks = [_mmdd_index(cfg, d) for d in ("05-01", "06-01", "07-01", "07-31")]
         ax.set_xticks(ticks, [calendar_days(cfg)[t].strftime("%d %b") for t in ticks])
