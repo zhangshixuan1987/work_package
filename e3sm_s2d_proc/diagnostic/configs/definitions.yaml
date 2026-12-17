@@ -62,6 +62,8 @@ predictors:
   D20_sensitivity:
     box: EqPac_W            # 120E-155W, 5S-5N
     isotherm_degC: 20.0
+    column: first downward crossing, linear between layer centres; a surfaced isotherm counts as 0 m
+            (added 2026-12-17, decisions.md); box value = area-weighted mean of the column depths
     observed: EN4.2.2 analysis (3-D temperature)
     model: native MPAS-O monthly history (3-D temperature)
   models:

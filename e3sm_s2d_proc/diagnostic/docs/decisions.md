@@ -738,6 +738,27 @@ refitted in each fold, including the anomalies of their training starts, so they
   categories +0.15 [+0.05, +0.25]). P5 unchanged. Conclusion: the apparent overall FOSIR advantage is largely the
   Reanalysis mean-state change around 1999; report P1–P3 under both climatologies.
 
+## Subsurface information, P5 and the D20 sensitivity (2026-12-17, `extract_d20.py`, `skill_tasks.py`; notebook `30_subsurface_information`)
+
+Framework step 7. D20 from EN4.2.2 analyses (every month 1979-01 to 2026-09) and from the MPAS-O restart of every
+start (188), `data/d20/`: box means and the 2°S–2°N longitude profile. Column D20 by linear interpolation at the
+first downward crossing of 20 °C; **a surfaced isotherm counts as 0 m** (definition detail added 2026-12-17: leaving
+those columns out made the eastern boxes too deep when the cold tongue reaches the surface; up to 120 EN4 columns a
+month in 5°S–5°N, 120°E–80°W; EqPac_W, the predictor box, is not affected). Shallow coastal restart columns that
+never cool below 20 °C (113–160 per start) are left out. The restart is read directly, so the native history is not
+needed for the initial-state predictor. `skill_tasks.py` adds M_SD (S₀ + EN4 D20) and M_SDsys_<system> (S₀ + restart
+D20) and comparison `P5-D20`.
+
+- **P5 (H₀).** May: ΔCRPS +0.06 to +0.10 °C at every target (DJF1 +0.09 [+0.01, +0.19]); unchanged with the split-1999
+  climatology and without 1982, 1997 or 2015. Nov: nil through leads 1–9, ≤ +0.05 at 10–12 (range includes 0).
+- **System-specific H₀** is as informative as EN4's (May DJF1: Reanalysis +0.10, FOSIR +0.14 [+0.04, +0.27]).
+- **D20** gives the same result (May +0.06 to +0.11; Nov nil).
+- **Initial D20 vs EN4.** Correlation 0.89–0.97 for both. FOSIR western D20 20–27 m too shallow, sd 9.0 vs 12.7 m (May);
+  Reanalysis within 2–7 m, observed variability; Reanalysis bias 4–7 m larger before 1999.
+- **Dynamical vs S₀ + H₀ regression (split climatology).** Both hindcasts better for May DJF1 (+0.15, +0.18) and DJF2;
+  from Nov, Reanalysis better in the first season (+0.05 [+0.03, +0.09]) and FOSIR in the second year (10–12 +0.09,
+  DJF2 +0.13); neither at Nov 7–9.
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.

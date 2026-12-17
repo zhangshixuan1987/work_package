@@ -20,6 +20,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Sampling sensitivity: 16 selected years vs random 16-year subsets of 1980-2018, observed state/outcome and May/Nov skill (framework step 4) | `sampling.py` |
 | Raw Nino3.4, restart state and observed predictors for the four-season sample (Reanalysis Feb/May/Aug/Nov, 16 years) | `extract_fourseason.py` |
 | Benchmark-relative skill for the frozen targets and primary comparisons P1-P5 (framework step 6; `--sample may_nov` or `four_season`) | `skill_tasks.py` |
+| 20 degC isotherm depth: EN4 by month and every start's restart (box means, equatorial profile) | `extract_d20.py` |
 | Restart comparison of the two IC sets (not run; sampled dates suffice) | `audit_restarts.py`, `run_audit_restarts.sbatch` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
 | Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology) for Niño-3.4 and DJF precipitation, fair CRPS, block bootstrap, detrended and split-climatology sensitivity | `cv_skill.py` |

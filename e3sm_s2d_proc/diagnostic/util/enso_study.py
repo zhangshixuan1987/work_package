@@ -444,3 +444,32 @@ def md(df):
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     lines += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
     return "\n".join(lines)
+
+
+def isotherm_depth(temp, zmid, n_valid, iso=20.0, outcrop_value=np.nan):
+    """Depth (m) of the ``iso`` isotherm in each column: linear interpolation in depth between the layer centres
+    that bracket the first downward crossing (T >= iso above, T < iso below).
+
+    temp, zmid: (column, level) in degC and m (positive down); n_valid: number of valid levels per column. Columns
+    that never cool below ``iso`` within their valid levels are NaN. Columns whose top level is already below
+    ``iso`` (the isotherm has surfaced) get ``outcrop_value`` (default NaN; 0 counts a surfaced thermocline).
+    Returns (depth (column,), n_outcrop, n_no_crossing).
+    """
+    t = np.asarray(temp, float)
+    z = np.asarray(zmid, float)
+    nlev = t.shape[1]
+    valid = np.arange(nlev)[None, :] < np.asarray(n_valid)[:, None]
+    t = np.where(valid & np.isfinite(t), t, np.nan)
+    above = t >= iso
+    below = (t < iso) & ~np.isnan(t)
+    cross = above[:, :-1] & below[:, 1:]
+    has = cross.any(axis=1)
+    k = np.argmax(cross, axis=1)
+    rows = np.arange(t.shape[0])
+    t0, t1, z0, z1 = t[rows, k], t[rows, k + 1], z[rows, k], z[rows, k + 1]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        d = z0 + (t0 - iso) / (t0 - t1) * (z1 - z0)
+    outcrop = below[:, 0]
+    d = np.where(has & ~outcrop, d, np.nan)
+    d = np.where(outcrop, outcrop_value, d)
+    return d, int(outcrop.sum()), int((~has & ~outcrop).sum())

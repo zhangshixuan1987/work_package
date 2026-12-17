@@ -15,7 +15,8 @@ starts too, so the benchmarks never see the evaluated year.
 
 Forecasters: the hindcasts (10-member ensembles); climatology (training observed anomalies as an ensemble);
 persistence (S0 unscaled) and the regressions M_S (S0), M_SH (S0 + observed H0) and M_SHsys_<system>
-(S0 + that system's restart H0), Gaussian (enso_cv.cv_regression); transition climatology (categories only).
+(S0 + that system's restart H0), and with D20 in place of H0 when OUT/../d20 (extract_d20.py) exists: M_SD
+(S0 + EN4 D20 the month before) and M_SDsys_<system> (S0 + restart D20), Gaussian (enso_cv.cv_regression); transition climatology (categories only).
 Categories +-0.5 on CV anomalies. Scores (util/enso_skill.py): ACC (uncentred), RMSE, bias, amplitude ratio,
 spread ratio, fair CRPS, RPS and El Nino / La Nina Brier (fair for the hindcasts), and their skill scores against
 climatology and the transition climatology. Termination (established starts): per-member sustained-termination
@@ -248,6 +249,19 @@ def main():
     for s in strategies:
         preds[f"M_SHsys_{s}"] = xr.concat([s0, ic.sel(strategy=s, drop=True).sel(init_month=months, init_year=years)],
                                           "predictor").assign_coords(predictor=["S0", "H0sys"])
+    # D20 sensitivity (definitions.yaml predictors.D20_sensitivity): EN4 D20 the month before, each restart's D20
+    d20dir = data / "d20"
+    box = defs["predictors"]["D20_sensitivity"]["box"]
+    if (d20dir / "d20_obs_monthly.nc").exists() and (d20dir / "d20_ic.nc").exists():
+        do = xr.open_dataset(d20dir / "d20_obs_monthly.nc").d20.sel(box=box, drop=True).load()
+        key = {(int(y), int(mo)): float(v) for y, mo, v in zip(do.year.values, do.month.values, do.values)}
+        prev = [[key.get((y, m - 1) if m > 1 else (y - 1, 12), np.nan) for y in years] for m in months]
+        d20o = xr.DataArray(prev, dims=("init_month", "init_year"), coords={"init_month": months, "init_year": years})
+        preds["M_SD"] = xr.concat([s0, d20o], "predictor").assign_coords(predictor=["S0", "D20"])
+        di = xr.open_dataset(d20dir / "d20_ic.nc").d20.sel(box=box, drop=True).load()
+        for s in strategies:
+            preds[f"M_SDsys_{s}"] = xr.concat([s0, di.sel(strategy=s, drop=True).sel(init_month=months, init_year=years)],
+                                              "predictor").assign_coords(predictor=["S0", "D20sys"])
     preds = {k: v.transpose("init_month", "init_year", "predictor") for k, v in preds.items()}
     reg = {k: cv.cv_regression(v, obs_t, table, s_ref, split=args.split) for k, v in preds.items()}
     d = float(np.nanmax(abs(reg["M_S"].obs_anom - oa.transpose(*reg["M_S"].obs_anom.dims))))
@@ -397,6 +411,10 @@ def main():
                 add("P5", "M_S", "M_SH", "crps", [m], t)
                 for s in strategies:
                     add("P5", "M_S", f"M_SHsys_{s}", "crps", [m], t)
+                if "M_SD" in reg:
+                    add("P5-D20", "M_S", "M_SD", "crps", [m], t)
+                    for s in strategies:
+                        add("P5-D20", "M_S", f"M_SDsys_{s}", "crps", [m], t)
             for t in eq:
                 for s in strategies:
                     for b in ("climatology", "M_S", "M_SH"):
