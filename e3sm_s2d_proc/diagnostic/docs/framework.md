@@ -270,7 +270,7 @@ Gaps:
 - **Free-running D20**: the LE has regional layer temperature (`ocn/rgn`, Niño boxes and Equatorial ×
   64 levels) but no 1° 3-D temperature on disk; box-mean D20 is possible, a longitude section is not.
 - **Reanalysis 1999 shift**: the BruteForce error jump at 1999–2000 (decisions.md) falls inside the
-  16-year sample (11 years before, 5 from 2000), so Experiments C and D inherit it.
+  16-year sample (10 years before, 6 from 2000), so Experiments C and D inherit it.
 
 ## 14. Implementation map
 
@@ -298,5 +298,5 @@ still write the precipitation outputs.
 Status (2026-12-16): all ten notebooks exist in `jupyter/enso_study/`. `00` is complete. `10`, `20`, `30` and `40` hold
 the earlier results, reorganized from the old notebooks 02–06, each followed by a "Planned" section for its new work.
 `01` is complete (2026-12-17; `scripts/enso_catalogue.py`, definitions in `configs/catalogue.yaml` and
-decisions.md). `02`, `03`, `21` and `50` are stubs with their plans. Figures go to `figure/<notebook>/`; the old figure folders
+decisions.md). `02` is complete (2026-12-17; `scripts/sampling.py`). `03`, `21` and `50` are stubs with their plans. Figures go to `figure/<notebook>/`; the old figure folders
 (`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) were deleted on 2026-12-17.

@@ -666,6 +666,25 @@ Framework step 3 (§6). Definitions fixed before any forecast is scored. Outputs
   2016/17, 2024/25, 2025/26 and El Niño 1953, 1979/80, 1993, and drops El Niño 2004/05, 2006/07, 2018/19 and
   La Niña 1964/65. In the 16-year sample, phase at issuance is roughly balanced (May 5 El Niño / 3 La Niña, Nov 6/6).
 
+## Sampling: 16 selected years vs 39 (2026-12-17, `scripts/sampling.py`; notebook `02_sampling`)
+
+Framework step 4 (Experiment D). Each statistic of the 16 Feb/Aug years is ranked among 5,000 random 16-year subsets
+of 1980–2018 (`util/enso_sampling.py`). Outputs: `data/sampling/`. The catalogue gained set `observed` (Feb/May/Aug/Nov
+of every year 1980–2018) as the reference.
+
+- **Selection rationale not recorded.** The list is exactly a 5-year grid (1980, …, 2015) plus eight event years
+  (1982, 1987, 1988, 1991, 1997, 1998, 2007, 2009): inferred, to be confirmed. 10 years before 2000, 6 from 2000.
+- **State.** Strong ENSO over-sampled at Aug/Nov issuance (Nov S₀ sd 1.19 vs 0.85 °C, rank 1.00; Aug 0.76 vs 0.58;
+  Nov established 10/16 vs 36 %); Feb favours decaying El Niño (9/16 vs 33 %). May and H₀ representative (May H₀ sd
+  rank 0.96). Observed outcomes (DJF categories, reversals, termination lead) inside the random range. 17 of 20
+  events in the window sampled (misses: El Niño 2004/05, 2018/19, La Niña 2020/21), all five multi-year events.
+- **Skill.** Leads 1–12: 16-year ACC/CRPS of both systems inside the random range; Reanalysis − FOSIR matches the
+  39 years (May ΔACC −0.07 vs −0.05, Nov −0.08 vs −0.08; also with split-1999 anomalies). Nov leads 20–22: ΔACC
+  −0.54 to −0.66 on the 16 years vs −0.06 to −0.17, at or beyond the random 5 % bound (El Niño → La Niña years
+  1982, 1987, 1997, 2009).
+- **Consequence.** Experiment C results are conditional on an event-rich sample; the first-year system contrast
+  transfers, the second-year Nov contrast does not.
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.

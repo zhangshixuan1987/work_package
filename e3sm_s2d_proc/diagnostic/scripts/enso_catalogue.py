@@ -10,7 +10,8 @@ Definitions: configs/catalogue.yaml, util/enso_catalogue.py, docs/decisions.md "
 `fixed` (primary: HadISST 1.1 Nino3.4 anomaly from the fixed 1981-2010 monthly climatology) and `relative`
 (sensitivity: minus the 20S-20N tropical-mean anomaly, rescaled to the Nino3.4 standard deviation of 1981-2010).
 
-For every study start (hindcasts, incl. Feb/Aug, and the real-time 2015/2026 starts) and index: the phase at issuance
+For every study start (hindcasts, incl. Feb/Aug, the real-time 2015/2026 starts, and set `observed`: Feb/May/Aug/Nov of every hindcast
+year, the reference for the sampling comparison) and index: the phase at issuance
 and whether it is established; the observed seasons at leads 1-22 and, for established starts, the lead of the
 observed sustained termination inside that window (censored if none fits) and in the full record; the observed
 category of DJF Y/Y+1 and DJF Y+1/Y+2 (descriptive anomalies; the skill notebooks use cross-validated anomalies).
@@ -41,6 +42,9 @@ def study_starts(exp):
     rows = [{"set": f"hindcast {s}", "init_year": y, "init_month": m} for s, y, m, _ in hindcast_starts(exp)]
     rt = exp["realtime"]
     rows += [{"set": "realtime", "init_year": y, "init_month": m} for y in rt["years"] for m in rt["init_months"]]
+    # every start month in every hindcast year: the observed reference for the sampling comparison (step 4)
+    y0, y1 = exp["strategies"]["Reanalysis"]["years"]
+    rows += [{"set": "observed", "init_year": y, "init_month": m} for y in range(y0, y1 + 1) for m in (2, 5, 8, 11)]
     return pd.DataFrame(rows).drop_duplicates(["set", "init_year", "init_month"]).reset_index(drop=True)
 
 
