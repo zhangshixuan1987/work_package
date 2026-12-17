@@ -34,3 +34,12 @@ detrend: false
 
 # Descriptive (not cross-validated) anomalies: fixed 1981-2010 baseline (decision 4).
 descriptive_baseline: [1981, 2010]
+
+# Four-season sample (Experiment C, framework step 5, 2026-12-17): Reanalysis (BruteForce) starts in
+# Feb/May/Aug/Nov of the 16 selected years (experiments.yaml extra_starts). Same rules as `primary`
+# (radius 1, target-overlap purge over leads 0-23); folds and training pools use these 64 cases only, so
+# every start month has the same training years. The 39-year May/Nov tables above stay unchanged.
+four_season:
+  strategy: Reanalysis
+  init_months: [2, 5, 8, 11]
+  scheme: primary
