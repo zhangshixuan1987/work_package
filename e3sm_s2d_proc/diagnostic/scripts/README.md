@@ -9,11 +9,11 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Piece | Path |
 | --- | --- |
 | Decision log (definitions, provenance, open items) | `../../docs/decisions.md` |
-| Configuration (experiments, variables, regions, cv, forcing, raw, pilot) | `../../configs/` |
+| Configuration (experiments, variables, regions, cv, forcing, raw, pilot, catalogue, definitions) | `../../configs/` |
 | Library (readers, lead/valid-month bookkeeping, area means, U.S. region weights, IC heat content) | `../../util/enso_study.py` |
 | Cross-validation folds, climatologies, terciles | `../../util/enso_cv.py` |
 | Region weights and checks | `build_region_masks.py` |
-| CV membership tables | `make_cv_folds.py` |
+| CV membership tables (39-year May/Nov; four-season 16-year sample) | `make_cv_folds.py` |
 | Observation coverage/metadata audit | `audit_observations.py` |
 | Forecast inventory, timestamps, case provenance, namelists (framework step 1-2) | `audit_inventory.py` |
 | Observed event catalogue: Niño-3.4 phases, episodes, multi-year events, phase at issuance, sustained termination (framework step 3) | `enso_catalogue.py` |

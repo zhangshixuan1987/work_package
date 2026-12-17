@@ -685,6 +685,31 @@ of every year 1980–2018) as the reference.
 - **Consequence.** Experiment C results are conditional on an event-rich sample; the first-year system contrast
   transfers, the second-year Nov contrast does not.
 
+## Frozen definitions and four-season folds (2026-12-17, `configs/definitions.yaml`, `make_cv_folds.py`; notebook `03_definitions_folds`)
+
+Framework step 5, approved by the investigator before the new skill analyses (notebooks 20, 21, 30).
+
+- **Folds.** `cv_fourseason_membership.csv`: Reanalysis Feb/May/Aug/Nov in the 16 selected years (64 cases), the
+  `primary` rules (radius 1, target-overlap purge over leads 0–23), 13–15 training starts per fold and start month;
+  sha256 `d67d9b9f…`. Training pools hold only these 64 cases, so all four start months share training years; May/Nov
+  with the 39-year climatology is a sensitivity. The 39-year `primary`/`loyo` tables are unchanged.
+- **Targets.** Monthly Niño-3.4 leads 0–23; equal-lead 3-month means (1–3 … 19–21); common targets DJF1 (Feb 10–12,
+  May 7–9, Aug 4–6, Nov 1–3) and DJF2 (May 19–21, Aug 16–18, Nov 13–15; none for Feb). Categories ±0.5 °C on CV
+  anomalies, member fractions (quantile-matched thresholds: sensitivity). Termination: catalogue rule per member,
+  primary lead 12, observed recomputed on CV anomalies. Phase at issuance for stratification: observed CV anomaly.
+- **Predictors.** S₀ (HadISST Niño-3.4, month before); H₀ (EN4 OHC700 EqPac_h / ρc_p700, month before, training
+  anomaly), identical to the predictor in `cv_skill.py` (checked: max difference 0); H0_system from the restart; D20
+  (EqPac_W, EN4 3-D and native model history) as sensitivity. M_S, M_SH Gaussian.
+- **Benchmarks and scores.** Climatology, persistence, M_S (damped persistence), M_SH, transition climatology (add-one
+  smoothing). ACC, RMSE, bias, amplitude ratio, spread ratio, fair CRPS, fair RPS, Brier; reliability exploratory.
+  Paired 3-year block bootstrap (2,000); removal of 1982, 1997, 2015 starts; independent-event counts.
+- **Primary comparisons.** P1 Reanalysis − FOSIR fair CRPS (1–3, 4–6, 7–9, 10–12, DJF1); P2 category RPSS against
+  the transition climatology (DJF1, DJF2); P3 termination Brier by lead 12 (established starts); P4 four-season
+  Reanalysis CRPS/RPSS (DJF1, 1–3, 4–6, 7–9); P5 ΔCRPS(M_S − M_SH) with observed H₀ and each system's H0_system.
+  Everything else is exploratory.
+- **Readiness.** P1–P3 and P5 from data on disk; P4 needs Feb/Aug Niño-3.4 extraction (notebook 21); D20 needs
+  extraction (notebook 30).
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
