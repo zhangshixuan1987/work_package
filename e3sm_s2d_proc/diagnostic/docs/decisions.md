@@ -302,7 +302,7 @@ Results (primary folds; seasonal targets; 5–95% iid, block in brackets):
   gives tercile probabilities against the fold's observed tercile bounds (as anomalies), so their RPSS uses
   the same categories and reference as the hindcasts. The hindcast RPSS reproduces `skill_precip_*` to 1e-16.
 - Outputs: `skill_precip_full_<scheme>[_detrended].csv` (+ rps, rpss), `skill_precip_diff_*`,
-  `cv_benchmarks_precip_*.nc`; notebook 02 §7, figure `27_precip_benchmarks`.
+  `cv_benchmarks_precip_*.nc`; notebook `jupyter/enso_precip/01_us_precipitation.ipynb` §4 (formerly 02 §7), figure `27_precip_benchmarks`.
 - Results (primary; block intervals):
   - **H₀ does not improve the precipitation regressions.** ΔCRPS = CRPS(M_S) − CRPS(M_SH) is < 0 (H₀
     hurts) with the interval excluding 0 in 4 of 10 regions for May starts and 8 of 10 for Nov starts;
@@ -388,7 +388,7 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
   - Intervals come from 1000 resamples of the start years.
 - These are diagnostics and are not used to correct forecasts.
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/ic_preconditioning`. The notebook
-  is `jupyter/enso_study/03_ic_preconditioning.ipynb`.
+  is `jupyter/enso_study/40_memory_evolution.ipynb` §1–2 and `30_subsurface_information.ipynb` §2 (formerly 03).
 
 ## Hindcast wind stress vs ERA5 (2026-12-08, `extract_stress.py`, `stress_analysis.py`)
 
@@ -413,7 +413,7 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
     members are pooled; the observed slope is ERA5 against HadISST;
   - ACC of Niño-4 TAUX.
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/{stress,stress_analysis}`. The
-  notebook is `jupyter/enso_study/04_wind_stress.ipynb`.
+  notebook is `jupyter/enso_study/40_memory_evolution.ipynb` §3–5 (formerly 04).
 
 ## Free-running large ensemble comparison (2026-12-08, `extract_le.py`, `le_comparison.py`)
 
@@ -438,7 +438,7 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
 - **Caveat (resolved)**: the near-zero observed Northwest signal is confirmed by GPCP v3.3, CMAP
   and ERA5 (`obs_teleconnection_check.py`).
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/{le,le_comparison}`. The notebook
-  is `jupyter/enso_study/05_large_ensemble.ipynb`.
+  is `jupyter/enso_study/10_enso_dynamics.ipynb` §1–3 (formerly 05; the teleconnection section is in `jupyter/enso_precip/`).
 
 ## Observed teleconnection across products (2026-12-08, `obs_teleconnection_check.py`)
 
@@ -511,7 +511,7 @@ observed one?
   - Across members, stronger damping goes with *larger* amplitude (r = −0.50). Spread between members is
     therefore not evidence of cause; only the gap between the LE and the obs is.
 - **Outputs**: `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/le_feedbacks`; notebook
-  `jupyter/enso_study/06_le_feedbacks.ipynb`.
+  `jupyter/enso_study/10_enso_dynamics.ipynb` §4 (formerly 06).
 
 ## XRO trained on the large ensemble (2026-12-11, `extract_xro_le.py`, `xro_le.py`)
 
@@ -568,7 +568,7 @@ Results (annual-mean recharge-oscillator parameters, per year):
   - L_hist is out-of-sample for the observations, since no observation enters its fit. Its targets are
     anomalies with the 1981–2025 trend removed, while the rolling forecasts carry their training trend and
     are verified on raw anomalies, so the two comparisons differ slightly in target.
-- **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le`; notebook `jupyter/enso_study/07_xro_le.ipynb`.
+- **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_le`; notebook `jupyter/enso_xro/01_xro_le.ipynb` (formerly enso_study/07).
 - **Next:** L_hc, XRO trained on the hindcasts (next section).
 
 ## XRO trained on the hindcasts (2026-12-11, `extract_xro_hc.py`, `xro_hc.py`)
@@ -617,7 +617,7 @@ Results (annual mean; L_obs growth −1.12, period 5.1; L_hist −0.70, 3.7):
     only recovers part of this (lead 12: 0.27, against L_hist 0.27; lead 9: 0.09, against 0.35).
   - Members of a start share their start state, so the effective sample is about 39 years (uncertainty
     about ±0.15). The emulation test is inconclusive; the parameter comparison is the robust result.
-- **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc`; notebook `jupyter/enso_study/08_xro_hc.ipynb`.
+- **Outputs:** `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc_raw`, `/global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/xro_hc`; notebook `jupyter/enso_xro/02_xro_hc.ipynb` (formerly enso_study/08).
 
 ## Inventory and comparability (2026-12-16, `audit_inventory.py`; notebook `00_inventory_comparability`)
 

@@ -283,11 +283,11 @@ later in `jupyter/enso_xro/` and `scripts/xro/` (outside this framework).
 | `01_event_catalogue` | step 3; §6 | HadISST Niño-3.4 (raw archive) | observed phases, episodes, sustained termination, transitions (definitions frozen first) |
 | `02_sampling` | step 4; Exp D | IC state, obs predictors | 39-yr vs 16-yr: initial phase, amplitude, H₀, episodes, outcomes |
 | `03_definitions_folds` | step 5; §7–9 | folds (`cv/`), predictor definitions | four-season fold table; frozen targets, scores, primary comparisons |
-| `10_enso_dynamics` | Results 1; Exp A | `le_comparison`, `le_feedbacks` (notebooks 05, 06) | spectrum, asymmetry, duration and transition frequencies vs observations, recharge–discharge |
-| `20_skill_method` | Results 2; Exp B | `cv_skill` Niño-3.4 (notebook 02 §1, 4–6), split/detrended sensitivity | amplitude ratio, category Brier/RPS, reliability, termination and transition skill, transition-climatology benchmark |
+| `10_enso_dynamics` | Results 1; Exp A | `le_comparison`, `le_feedbacks` (old 05, 06) | spectrum, asymmetry, duration and transition frequencies vs observations, recharge–discharge |
+| `20_skill_method` | Results 2; Exp B | `cv_skill` Niño-3.4 (old 02 §1, 4–6), split/detrended sensitivity | amplitude ratio, category Brier/RPS, reliability, termination and transition skill, transition-climatology benchmark |
 | `21_skill_season` | Results 2; Exp C | — | four-season BruteForce, equal-lead and common-target comparisons |
-| `30_subsurface_information` | Results 3; Exp E; H1 | M_S / M_SH (notebook 02 §4–5) | system-specific IC predictors (restarts), D20 sensitivity, episode-removal sensitivity |
-| `40_memory_evolution` | Results 4; H2–H3 | `ic_preconditioning`, `stress_analysis`, `error_shift` (notebooks 03, 04) | equatorial longitude–time sections (SST, T, D20, τx), early adjustment vs drift, success/failure composites |
+| `30_subsurface_information` | Results 3; Exp E; H1 | M_S / M_SH ΔCRPS (old 02 §5), IC preconditioning (old 03 §3) | system-specific IC predictors (restarts), D20 sensitivity, episode-removal sensitivity |
+| `40_memory_evolution` | Results 4; H2–H3 | `ic_preconditioning`, `stress_analysis`, `error_shift` (old 03 §1–2, 04) | equatorial longitude–time sections (SST, T, D20, τx), early adjustment vs drift, success/failure composites |
 | `50_realtime_2026` | Results 5; §11 | RTENSO2026 caches (`util/rtenso_case.py`) | per-start analysed state, configuration and pooled distributions, matching hindcast evidence, correction sensitivity |
 
 U.S. precipitation (regions, DJF precipitation skill, teleconnections) is not part of this framework and was moved
@@ -295,4 +295,7 @@ out on 2026-12-16 (investigator): notebook `jupyter/enso_precip/01_us_precipitat
 `scripts/precip/`. Shared drivers (`cv_skill.py`, `extract_raw.py`, `le_comparison.py`, `build_region_masks.py`)
 still write the precipitation outputs.
 
-Status: `00_inventory_comparability` done (2026-12-16).
+Status (2026-12-16): all ten notebooks exist in `jupyter/enso_study/`. `00` is complete. `10`, `20`, `30` and `40` hold
+the earlier results, reorganized from the old notebooks 02–06, each followed by a "Planned" section for its new work.
+`01`, `02`, `03`, `21` and `50` are stubs with their plans. Figures go to `figure/<notebook>/`; the old figure folders
+(`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) are superseded.
