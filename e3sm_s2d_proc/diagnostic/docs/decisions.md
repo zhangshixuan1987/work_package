@@ -790,6 +790,36 @@ compared between the systems.
   the observed mean-state change. Reanalysis has an additional initial-state part (lead-0 D20 W −5.3/−7.2 m vs FOSIR
   −3.6/−1.2 m; Nov SST leads 1–3 +0.51 vs +0.19 °C).
 
+## Real-time 2026 forecasts (2026-12-17, `extract_realtime.py`, `realtime_tasks.py`; notebook `50_realtime_2026`)
+
+Framework step 9 (Results 5, §11). Built on the study's frozen definitions instead of `util/rtenso_case.py` (ESP-Lab
+caches; its Feb/Aug drift used six years, not cross-validated: §13). Raw Niño-3.4 of all 240 real-time members
+(CLIM, OBS, NSIDC × Feb/May/Aug/Nov × 2015/2026), the restart ocean state of each date, HadISST (to Sep 2026),
+ERSSTv5 (to Oct 2026; added to `experiments.yaml` as a supplementary SST for months HadISST does not cover) and EN4
+(to Sep 2026). `data/realtime_raw/`, `data/realtime/`.
+
+- **Steps kept separate.**
+  - Drift correction: Reanalysis model climatology of the start month and lead.
+    - Variants: `all` (primary), `post1999`, `1981-2010`, `esplab6`.
+    - Leads ≥ 24 reuse lead − 12 (exploratory).
+    - 2015 uses reference years without 2014–2016.
+  - Trend adjustment: the observed linear trend of the target window.
+  - Calibration: a Gaussian regression on the Reanalysis ensemble mean. Uncalibrated probabilities are member
+    fractions.
+- **Pooling.** Equal weight per distinct member. Feb 2026 CLIM = OBS (bit-identical) is counted once (20 members).
+- **Ocean ICs.** The 2015 real-time ocean IC is not bit-identical to the BruteForce 2015 restart. It is a constant
+  +0.5 m D20 and +0.015 °C T700, negligible.
+- **DJF 2026/27.** Strong El Niño from every start: corrected pooled +2.5/+3.4/+3.9/+3.7 °C (Feb/May/Aug/Nov),
+  P(EN) = 1.0. Calibrated +2.2/+2.4/+3.4/+3.5 °C.
+- **August drift mismatch.** The 2026 August runs have no initialization shock: raw error +0.1 °C at leads 0–2,
+  against a hindcast drift of −0.5/−1.4/−1.3 °C. The corrected Aug forecast is 1.4 °C too warm in Sep–Oct 2026. The
+  2015 real-time Aug runs had half the shock. May runs drift as the hindcasts do (≤ 0.17 °C). The hindcast Aug shock
+  belongs to the hindcast initialization. With the observed mismatch persisting, DJF1 is about +2.7/+3.3/+2.5 °C
+  (Feb/May/Aug). Open: how to correct the real-time Aug starts.
+- **Configurations.** No detectable effect: between/within variance ≤ 0.3.
+- **DJF 2027/28.** Near neutral, little skill. With post-1999 climatology, La Niña is favoured (Nov P(LN) 0.70). In
+  2015 all ensembles kept El Niño into the second winter (+0.9 to +2.4 vs −0.3 °C observed).
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.

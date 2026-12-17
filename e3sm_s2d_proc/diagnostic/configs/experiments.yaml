@@ -75,6 +75,13 @@ observations:
     units: "N m~S~-2~N~"
     units_6hourly: "N m**-2"
     sign_convention: stress on the surface, positive northward
+  # Supplementary SST for the months HadISST does not yet cover (2026 real-time verification, notebook 50);
+  # anomalies against its own climatology over the same years. Not used for the hindcast skill.
+  SST_ERSST:
+    product: ERSSTv5
+    layout: "ERSSTv5/1x1/monthly/sst.monthly.{year}.nc"
+    var: sst
+    units: degree_C
 
 # Optional cross-check against ESP-Lab's raw Nino index caches (relative to --index-cache-root).
 esp_lab_nino34_cache: "{tag}/sst_index/timeseries/{tag}_init{init_month:02d}_TS_y1980-2018_N10_M24_Nino3.4SST_mon.nc"
@@ -121,3 +128,5 @@ realtime:
   nlead: 24
   nlead_extended: {"2026-11": 36}
   layout: "{case}_{yyyymm}0100/EN{member:02d}/post/{realm}/180x360_aave/ts/monthly/{length}/{var}_{yyyymm}_*.nc"
+  # Ocean restart of each date (shared by the three configurations), relative to --realtime-ic-root.
+  ic_layout_ocean: "{yyyymmdd}/ocn/20251024_s2d_spinup.mpaso.rst.{date}_00000.nc"
