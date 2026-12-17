@@ -10,15 +10,17 @@ longer) every month from 1979, EN4 OHC700 box means every month. Raw values only
 
     python extract_realtime.py --realtime-root /global/cfs/cdirs/e3sm/S2S2D/RTENSO2026/post_process \\
         --realtime-ic-root /global/cfs/cdirs/e3sm/S2S2D/RTENSO2026/initial_conditions \\
-        --obs-root /global/cfs/cdirs/e3sm/zhan391/data --data-dir DATA --output-dir DATA/realtime_raw [--workers 16]
+        --obs-root /global/cfs/cdirs/e3sm/zhan391/data --hindcast-root /global/cfs/cdirs/e3sm/S2S2D/post_process \\
+        --data-dir DATA --output-dir DATA/realtime_raw [--workers 16]
 
 --data-dir (the study data folder) is read for the BruteForce 2015 restart values (raw/, raw_fourseason/, d20/)
 to check whether the 2015 real-time ocean state equals the BruteForce one.
 
 Outputs in --output-dir:
-  nino34_realtime.nc  nino34 (config, year, init_month, member, lead[36]); NaN beyond a start's length
+  nino34_realtime.nc  nino34 and taux_nino4 (config, year, init_month, member, lead[36]); NaN beyond a start's length
   ic_state.nc         ohc/tmean 0-300/0-700 m and D20 (year, init_month, box), d20_eq (year, init_month, lon)
   obs_monthly.nc      nino34_hadisst, nino34_ersst (obs_time), en4_ohc700 (obs_time, box), 1979-01 onward
+  hindcast_taux_nino4.nc  Nino-4 stress of the Reanalysis four-season hindcasts (init_month, init_year, member, lead)
   duplicates.csv      configurations whose members are identical at a start
   qc_checks.csv, qc_summary.md
 """
@@ -59,6 +61,7 @@ def process_start(task):
     args, exp, var, reg, config, year, init_month = task
     e, nlead = realtime_exp(exp, config, year, init_month)
     nino = np.full((e["realtime"]["members"], nlead), np.nan)
+    taux = np.full((e["realtime"]["members"], nlead), np.nan)
     checks, sources = [], []
     for member in range(e["realtime"]["members"]):
         mid = dict(config=config, init=f"{year}-{init_month:02d}", member=f"EN{member:02d}")
@@ -74,7 +77,28 @@ def process_start(task):
             checks.append(dict(mid, check="Nino3.4 complete and within 15-35 degC", status="FAIL",
                                detail=f"{info['n_missing']} NaN, {float(n34.min()):.2f}..{float(n34.max()):.2f}"))
         nino[member] = n34.values
-    return config, year, init_month, nino, checks, sources
+        try:
+            tx, q3 = es.open_hindcast_member(args.realtime_root, e, var, config, year, init_month, member, "TAUX")
+            sources.append(dict(q3, **mid))
+            taux[member] = es.masked_mean(tx, mask=lf.isel(lead=0) < LAND_MAX, lonlat=reg["boxes"]["Nino4"])[0].values
+        except (FileNotFoundError, ValueError) as err:
+            checks.append(dict(mid, check="TAUX readable", status="FAIL", detail=str(err)[:300]))
+    return config, year, init_month, nino, taux, checks, sources
+
+
+def hindcast_taux(task):
+    """Nino-4 zonal stress (stress on the ocean, ocean cells) of one Reanalysis four-season start, all members."""
+    args, exp, var, reg, init_month, year = task
+    e = dict(exp, strategies={"Reanalysis": dict(exp["strategies"]["Reanalysis"], nlead=24)})
+    out = np.full((exp["strategies"]["Reanalysis"]["members"], 24), np.nan)
+    for member in range(out.shape[0]):
+        try:
+            tx, _ = es.open_hindcast_member(args.hindcast_root, e, var, "Reanalysis", year, init_month, member, "TAUX")
+            lf, _ = es.open_hindcast_member(args.hindcast_root, e, var, "Reanalysis", year, init_month, member, "LANDFRAC")
+        except (FileNotFoundError, ValueError):
+            continue
+        out[member] = es.masked_mean(tx, mask=lf.isel(lead=0) < LAND_MAX, lonlat=reg["boxes"]["Nino4"])[0].values
+    return init_month, year, out
 
 
 def ic_task(task):
@@ -147,6 +171,7 @@ def main(argv=None):
     p.add_argument("--realtime-root", required=True)
     p.add_argument("--realtime-ic-root", required=True)
     p.add_argument("--obs-root", required=True)
+    p.add_argument("--hindcast-root", required=True, help="hindcast post-processing root (Reanalysis four-season stress)")
     p.add_argument("--data-dir", required=True, help="study data folder (BruteForce 2015 restart values for the QC)")
     p.add_argument("--output-dir", required=True)
     p.add_argument("--workers", type=int, default=8)
@@ -162,10 +187,12 @@ def main(argv=None):
     checks, sources = [], []
 
     nino = np.full((len(configs), len(years), len(months), nmem, nmax), np.nan)
+    taux = np.full_like(nino, np.nan)
     tasks = [(args, exp, var, reg, c, y, m) for c in configs for y in years for m in months]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for c, y, m, v, ck, src in pool.map(process_start, tasks, chunksize=1):
+        for c, y, m, v, tx, ck, src in pool.map(process_start, tasks, chunksize=1):
             nino[configs.index(c), years.index(y), months.index(m), :, :v.shape[1]] = v
+            taux[configs.index(c), years.index(y), months.index(m), :, :v.shape[1]] = tx
             checks += ck
             sources += src
     print(f"members read ({time.time() - t0:.0f} s)", flush=True)
@@ -181,12 +208,32 @@ def main(argv=None):
     xr.Dataset({"nino34": (("config", "year", "init_month", "member", "lead"), nino,
                            {"units": "degC", "long_name": "Nino3.4 SST, raw",
                             "comment": f"TS where land fraction (lead 0) < {LAND_MAX}; lead 0 = start month"}),
+                "taux_nino4": (("config", "year", "init_month", "member", "lead"), taux,
+                               {"units": "N m-2", "long_name": "Nino-4 zonal stress on the ocean (EAM TAUX * -1)",
+                                "comment": f"cos(lat) mean over cells with land fraction (lead 0) < {LAND_MAX}"}),
                 "nlead": (("year", "init_month"), nlead)},
                coords={"config": configs, "year": years, "init_month": months,
                        "member": [f"EN{k:02d}" for k in range(nmem)], "lead": np.arange(nmax),
                        "valid_year": (("year", "init_month", "lead"), vy),
                        "valid_month": (("year", "init_month", "lead"), vm)},
                attrs=dict(prov, configurations=str(rt["configurations"]))).to_netcdf(out / "nino34_realtime.nc")
+
+    # the same Nino-4 stress for the Reanalysis four-season hindcasts (the balance test of notebook 50)
+    fs = exp["extra_starts"]["Reanalysis"]["years"]
+    hmon = [2, 5, 8, 11]
+    htx = np.full((len(hmon), len(fs), exp["strategies"]["Reanalysis"]["members"], 24), np.nan)
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        for m, y, v in pool.map(hindcast_taux, [(args, exp, var, reg, m, y) for m in hmon for y in fs], chunksize=1):
+            htx[hmon.index(m), fs.index(y)] = v
+    n_ok = int(np.isfinite(htx[..., 0]).sum())
+    checks.append(dict(check="hindcast four-season TAUX members read", status="PASS" if n_ok == htx[..., 0].size else "FAIL",
+                       detail=f"{n_ok}/{htx[..., 0].size}"))
+    xr.Dataset({"taux_nino4": (("init_month", "init_year", "member", "lead"), htx,
+                               {"units": "N m-2", "long_name": "Nino-4 zonal stress on the ocean (EAM TAUX * -1)"})},
+               coords={"init_month": hmon, "init_year": fs, "member": [f"EN{k:02d}" for k in range(htx.shape[2])],
+                       "lead": np.arange(24)},
+               attrs=dict(prov, hindcast_root=args.hindcast_root, strategy="Reanalysis")).to_netcdf(out / "hindcast_taux_nino4.nc")
+    print(f"hindcast stress read ({time.time() - t0:.0f} s)", flush=True)
 
     # identical members across configurations (Feb 2026 CLIM = OBS is expected)
     rows = []

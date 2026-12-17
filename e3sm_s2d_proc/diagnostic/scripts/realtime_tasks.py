@@ -64,7 +64,18 @@ def variants(m, years):
          "1981-2010": [y for y in years if 1981 <= y <= 2010]}
     if m in (2, 8):
         v["esplab6"] = [y for y in ESPLAB6 if y in years]
+    v["state"] = list(years)
     return v
+
+
+def s0_value(had, ers, y, m, ref_years):
+    """Observed Nino3.4 of the month before the start (HadISST; if missing, the ERSSTv5 anomaly over the reference
+    years added to the HadISST mean of those years)."""
+    pm = es.valid_month(y, m, -1)
+    if np.isfinite(had.get(pm, np.nan)):
+        return had[pm]
+    rp = [es.valid_month(r, m, -1) for r in ref_years]
+    return ers.get(pm, np.nan) - np.nanmean([ers.get(k, np.nan) for k in rp]) + np.nanmean([had.get(k, np.nan) for k in rp])
 
 
 def obs_lookup(obs):
@@ -126,9 +137,9 @@ def main():
     checks = []
 
     # ---------------- 1-3: corrections, targets, probabilities ----------------
-    anom_rows, trow, crow, trend_rows = [], [], [], []
-    anom = np.full((4, rt.sizes["config"], rt.sizes["year"], rt.sizes["init_month"], rt.sizes["member"], rt.sizes["lead"]), np.nan)
-    VAR = ["all", "post1999", "1981-2010", "esplab6"]
+    anom_rows, trow, crow, trend_rows, state_rows = [], [], [], [], []
+    anom = np.full((5, rt.sizes["config"], rt.sizes["year"], rt.sizes["init_month"], rt.sizes["member"], rt.sizes["lead"]), np.nan)
+    VAR = ["all", "post1999", "1981-2010", "esplab6", "state"]
     for m in rt.init_month.values.tolist():
         R = ref[m]
         yrs_all = R.init_year.values[np.isfinite(R.isel(member=0, lead=0).values)].tolist()
@@ -141,9 +152,23 @@ def main():
                 Oc = extend(np.nanmean(Oc_y, 0), nlead)
                 Oce = extend(np.nanmean(np.array([obs_at(ers, y, m, range(NREF)) for y in yv]), 0), nlead)
                 x = rt.nino34.sel(year=year, init_month=m).values[..., :nlead]          # (config, member, lead)
+                Mref = None
+                if vname == "state":
+                    # state-dependent drift: per lead, drift(y) = a + b * S0 anomaly(y) over the reference years
+                    s0r = np.array([s0_value(had, ers, y, m, yv) for y in yv])
+                    s0x = s0_value(had, ers, year, m, yv) - s0r.mean()
+                    s0r = s0r - s0r.mean()
+                    dr = R.sel(init_year=yv).mean("member").values - Oc_y                # (year, lead)
+                    bb = np.array([np.polyfit(s0r, dr[:, ld], 1) for ld in range(NREF)])  # (lead, [b, a])
+                    Mc = Oc + extend(bb[:, 1] + bb[:, 0] * s0x, nlead)
+                    Mref = Oc_y.mean(0) + bb[:, 1][None] + bb[:, 0][None] * s0r[:, None]
+                    if year == 2026:
+                        state_rows.extend(dict(init_month=m, lead=ld, a=bb[ld, 1], b_per_degC=bb[ld, 0], s0_anom_2026=s0x,
+                                               drift_mean=dr[:, ld].mean(), drift_state_2026=bb[ld, 1] + bb[ld, 0] * s0x,
+                                               r=np.corrcoef(s0r, dr[:, ld])[0, 1]) for ld in range(NREF))
                 fa = x - Mc
                 anom[VAR.index(vname), :, list(rt.year.values).index(year), list(rt.init_month.values).index(m), :, :nlead] = fa
-                ref_a = R.sel(init_year=yv).values - Mc[:NREF]                           # (year, member, lead)
+                ref_a = R.sel(init_year=yv).values - (Mc[:NREF] if Mref is None else Mref[:, None, :])
                 obs_ref = Oc_y - Oc[:NREF]
                 o_had = obs_at(had, year, m, range(nlead)) - Oc
                 o_ers = obs_at(ers, year, m, range(nlead)) - Oce
@@ -200,6 +225,7 @@ def main():
     tg.to_csv(out / "targets.csv", index=False)
     pd.DataFrame(crow).to_csv(out / "calibration.csv", index=False)
     pd.DataFrame(trend_rows).to_csv(out / "trend.csv", index=False)
+    pd.DataFrame(state_rows).to_csv(out / "state_drift.csv", index=False)
     pd.DataFrame(anom_rows).to_csv(out / "obs_anomalies.csv", index=False)
     xr.Dataset({"anomaly": (("variant", "config", "year", "init_month", "member", "lead"), anom,
                             {"units": "degC", "comment": "member minus Reanalysis model climatology of the variant's "
@@ -229,6 +255,77 @@ def main():
                 ev.append(row)
     ev = pd.DataFrame(ev)
     ev.to_csv(out / "evidence.csv", index=False)
+
+    # ---------------- early drift: state dependence, wind balance, sample size ----------------
+    # Hindcast early drift (leads 1-2) by year against the initial state; the coupled balance of the first month:
+    # Nino-4 stress minus the stress the model holds for that Nino-3.4 SST once adjusted (leads >= 3 of the
+    # four-season hindcasts, per calendar month); 16-year sampling uncertainty (bootstrap) and May/Nov subsets.
+    htx = xr.open_dataset(rr / "hindcast_taux_nino4.nc").taux_nino4
+    hss = xr.open_dataset(data / "raw_fourseason" / "nino34_raw.nc").nino34
+    cal = lambda m, ld: (m - 1 + ld) % 12 + 1                                     # noqa: E731
+    rel = {}
+    for c in range(1, 13):
+        X = np.concatenate([hss.sel(init_month=m).isel(lead=ld).values.ravel() for m in (2, 5, 8, 11)
+                            for ld in range(3, NREF) if cal(m, ld) == c])
+        Y = np.concatenate([htx.sel(init_month=m).isel(lead=ld).values.ravel() for m in (2, 5, 8, 11)
+                            for ld in range(3, NREF) if cal(m, ld) == c])
+        ok = np.isfinite(X) & np.isfinite(Y)
+        rel[c] = np.polyfit(X[ok], Y[ok], 1)
+    wres = lambda sst, tx, m, ld: tx - np.polyval(rel[cal(m, ld)], sst)        # noqa: E731
+    sh_rows, wb_rows = [], []
+    for m in (2, 5, 8, 11):
+        R = ref[m]
+        yrs = [int(y) for y in R.init_year.values if np.isfinite(R.sel(init_year=y).values).any()]
+        s0m = np.mean([s0_value(had, ers, y, m, yrs) for y in yrs])
+        for y in yrs:
+            row = dict(init_month=m, set="hindcast", year=y, s0_anom=s0_value(had, ers, y, m, yrs) - s0m,
+                       drift_l1_2=np.mean([float(R.sel(init_year=y).mean("member")[ld]) - had[es.valid_month(y, m, ld)]
+                                           for ld in (1, 2)]))
+            if y in hss.init_year.values:
+                row["wind_residual_l0"] = float(np.nanmean(wres(hss.sel(init_month=m, init_year=y).isel(lead=0).values,
+                                                                htx.sel(init_month=m, init_year=y).isel(lead=0).values, m, 0)))
+            sh_rows.append(row)
+        for y in (2015, 2026):
+            cfg = [c for c in rt.config.values if not (y == 2026 and m == 2 and c == "OBS")]
+            xs = rt.nino34.sel(year=y, init_month=m, config=cfg)
+            xt = rt.taux_nino4.sel(year=y, init_month=m, config=cfg)
+            ob_ = [had.get(es.valid_month(y, m, ld), np.nan) for ld in (1, 2)]
+            ob_ = [o if np.isfinite(o) else ers.get(es.valid_month(y, m, ld), np.nan) for o, ld in zip(ob_, (1, 2))]
+            em = xs.mean(["config", "member"]).values
+            sh_rows.append(dict(init_month=m, set="real-time", year=y, s0_anom=s0_value(had, ers, y, m, yrs) - s0m,
+                                drift_l1_2=np.nanmean([em[ld] - o for ld, o in zip((1, 2), ob_)]) if np.isfinite(ob_).any() else np.nan,
+                                wind_residual_l0=float(np.nanmean(wres(xs.isel(lead=0).values, xt.isel(lead=0).values, m, 0)))))
+        sets = {"hindcast (16-yr mean)": (hss.sel(init_month=m), htx.sel(init_month=m)),
+                "hindcast 2015": (hss.sel(init_month=m, init_year=[2015]), htx.sel(init_month=m, init_year=[2015]))}
+        for y in (2015, 2026):
+            cfg = [c for c in rt.config.values if not (y == 2026 and m == 2 and c == "OBS")]
+            sets[f"real-time {y}"] = (rt.nino34.sel(year=y, init_month=m, config=cfg), rt.taux_nino4.sel(year=y, init_month=m, config=cfg))
+        for name, (xs, xt) in sets.items():
+            for ld in range(4):
+                wb_rows.append(dict(init_month=m, set=name, lead=ld, wind_residual=float(np.nanmean(
+                    wres(xs.isel(lead=ld).values, xt.isel(lead=ld).values, m, ld)))))
+    sh = pd.DataFrame(sh_rows)
+    sh.to_csv(out / "shock_by_year.csv", index=False)
+    pd.DataFrame(wb_rows).to_csv(out / "wind_balance.csv", index=False)
+    rng = np.random.default_rng(0)
+    smp = []
+    for m in (2, 5, 8, 11):
+        e = sh[(sh.set == "hindcast") & (sh.init_month == m)]
+        e16 = e[e.year.isin(hss.init_year.values)].drift_l1_2.values
+        bs = rng.choice(e16, (5000, e16.size)).mean(1)
+        row = dict(init_month=m, n_all=len(e), drift_all=e.drift_l1_2.mean(), drift_16=e16.mean(),
+                   boot16_p05=np.percentile(bs, 5), boot16_p95=np.percentile(bs, 95),
+                   min_year=e.drift_l1_2.min(), max_year=e.drift_l1_2.max())
+        if len(e) > e16.size:
+            sub = [rng.choice(e.drift_l1_2.values, e16.size, replace=False).mean() for _ in range(5000)]
+            row.update(random16_p05=np.percentile(sub, 5), random16_p95=np.percentile(sub, 95))
+        smp.append(row)
+    pd.DataFrame(smp).to_csv(out / "drift_sampling.csv", index=False)
+    checks.append(dict(check="hindcast May/Nov Nino-4 stress equals stress_raw.nc (Reanalysis, 16 years)", status="PASS" if
+                       float(xr.corr(htx.sel(init_month=[5, 11]).mean("member"),
+                                     xr.open_dataset(data / "stress" / "stress_raw.nc").taux_box
+                                     .sel(strategy="Reanalysis", box="Nino4", init_year=htx.init_year).mean("member"))) > 0.999
+                       else "FAIL"))
 
     # ---------------- analysed state and analogs ----------------
     st_rows, an_rows = [], []

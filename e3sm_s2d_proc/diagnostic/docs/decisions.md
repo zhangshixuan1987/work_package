@@ -811,11 +811,21 @@ ERSSTv5 (to Oct 2026; added to `experiments.yaml` as a supplementary SST for mon
   +0.5 m D20 and +0.015 °C T700, negligible.
 - **DJF 2026/27.** Strong El Niño from every start: corrected pooled +2.5/+3.4/+3.9/+3.7 °C (Feb/May/Aug/Nov),
   P(EN) = 1.0. Calibrated +2.2/+2.4/+3.4/+3.5 °C.
-- **August drift mismatch.** The 2026 August runs have no initialization shock: raw error +0.1 °C at leads 0–2,
-  against a hindcast drift of −0.5/−1.4/−1.3 °C. The corrected Aug forecast is 1.4 °C too warm in Sep–Oct 2026. The
-  2015 real-time Aug runs had half the shock. May runs drift as the hindcasts do (≤ 0.17 °C). The hindcast Aug shock
-  belongs to the hindcast initialization. With the observed mismatch persisting, DJF1 is about +2.7/+3.3/+2.5 °C
-  (Feb/May/Aug). Open: how to correct the real-time Aug starts.
+- **August early drift.** The 2026 August runs have almost no early drift (raw +0.1 °C at leads 0–2). The August
+  hindcasts average −0.5, −1.4 and −1.3 °C, so the corrected forecast is 1.4 °C too warm in Sep–Oct 2026.
+  - Investigator, 2026-12-17: perturbations are made the same way in all runs; the real-time land initialization
+    differs.
+  - Tests (`realtime_tasks.py`, notebook 50 §3):
+    - The 2015 hindcast and 2015 real-time runs have the same early error in every start month, so the land
+      initialization does not change the early drift, at least in 2015.
+    - The shock is state dependent: −0.5 to −2.2 °C by year, weaker for warmer starts (r = 0.56, lead 1). It follows a
+      first-month Niño-4 stress too easterly for the SST (coupled-balance test against the adjusted hindcast
+      τx–SST relation), and that imbalance is absent in the 2026 August runs.
+    - 16-year sampling error ≈ ±0.27 °C; for May/Nov the 16 selected years give the 39-year drift within 0.07 °C.
+    - About 0.8 °C of the early gap stays unexplained; 2026 lies beyond the hindcast range.
+  - At DJF1 (leads 4–6, hindcast drift −0.45 °C) the effect is small: Aug DJF1 +3.5 (no drift) / +3.9 (corrected) /
+    +4.1 °C (`state` variant: per-lead drift regressed on S₀).
+  - Correction: none changed. The `state` variant and the no-drift bound are reported as sensitivities.
 - **Configurations.** No detectable effect: between/within variance ≤ 0.3.
 - **DJF 2027/28.** Near neutral, little skill. With post-1999 climatology, La Niña is favoured (Nov P(LN) 0.70). In
   2015 all ensembles kept El Niño into the second winter (+0.9 to +2.4 vs −0.3 °C observed).
