@@ -299,4 +299,4 @@ Status (2026-12-16): all ten notebooks exist in `jupyter/enso_study/`. `00` is c
 the earlier results, reorganized from the old notebooks 02–06, each followed by a "Planned" section for its new work.
 `01` is complete (2026-12-17; `scripts/enso_catalogue.py`, definitions in `configs/catalogue.yaml` and
 decisions.md). `02`, `03`, `21` and `50` are stubs with their plans. Figures go to `figure/<notebook>/`; the old figure folders
-(`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) are superseded.
+(`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) were deleted on 2026-12-17.
