@@ -644,6 +644,28 @@ Framework steps 1–2 (`framework.md` §12). Outputs: `data/inventory/` (`hindca
 - **Real-time ensemble construction differs from the hindcasts**: DART 20-member subset applied to the ERA5 state
   (`ensemble_init/RTENSO2026/README.md`), CFSR ocean shared by the three configurations, SSP2-4.5 forcing.
 
+## Event catalogue (2026-12-17, `scripts/enso_catalogue.py`, `configs/catalogue.yaml`; notebook `01_event_catalogue`)
+
+Framework step 3 (§6). Definitions fixed before any forecast is scored. Outputs: `data/catalogue/`
+(`index_monthly.csv`, `episodes_*.csv`, `events_*.csv`, `starts_*.csv`, `qc_checks.csv`, `catalogue_report.md`).
+
+- **Index.** HadISST 1.1 Niño-3.4 box mean, 1950-01 to 2026-09. Primary: anomaly from the fixed 1981–2010
+  climatology. Sensitivity: relative index (minus the 20°S–20°N mean, rescaled to the 1981–2010 sd). QC: box
+  complete, no missing months, matches `extract_raw` obs_reference to 6e-6 °C (float32).
+- **Phase and episodes.** Centred 3-month means; El Niño ≥ +0.5, La Niña ≤ −0.5; an episode needs ≥ 5 consecutive
+  seasons; same-sign episodes separated by ≤ 2 seasons merge into one multi-year event (≥ 2 winters).
+- **Phase at issuance.** The season centred two months before the start (latest season observed at issue).
+  **Established** = that season plus the one before it in the same phase (N = 1; investigator 2026-12-17, chosen over
+  N = 3, which kept only 8 of 22 Nov starts in phase).
+- **Sustained termination.** First forecast season (leads 1–22) that starts 3 consecutive seasons with
+  sign × value < 0.5; censored if none fits in the window.
+- **DJF categories.** ±0.5 on observed anomalies in the catalogue (descriptive). In the skill notebooks the
+  categories use cross-validated anomalies and the transition climatology is fitted within the folds.
+- **Result (fixed index).** 21 El Niño and 19 La Niña episodes, 37 events (8 multi-year); 23 episodes in 20 events
+  overlap the verification window. Established starts: Feb 11, May 19, Aug 7, Nov 14. The relative index adds La Niña
+  2016/17, 2024/25, 2025/26 and El Niño 1953, 1979/80, 1993, and drops El Niño 2004/05, 2006/07, 2018/19 and
+  La Niña 1964/65. In the 16-year sample, phase at issuance is roughly balanced (May 5 El Niño / 3 La Niña, Nov 6/6).
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.

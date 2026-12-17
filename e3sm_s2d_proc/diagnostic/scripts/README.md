@@ -16,6 +16,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | CV membership tables | `make_cv_folds.py` |
 | Observation coverage/metadata audit | `audit_observations.py` |
 | Forecast inventory, timestamps, case provenance, namelists (framework step 1-2) | `audit_inventory.py` |
+| Observed event catalogue: Niño-3.4 phases, episodes, multi-year events, phase at issuance, sustained termination (framework step 3) | `enso_catalogue.py` |
 | Restart comparison of the two IC sets (not run; sampled dates suffice) | `audit_restarts.py`, `run_audit_restarts.sbatch` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
 | Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology) for Niño-3.4 and DJF precipitation, fair CRPS, block bootstrap, detrended and split-climatology sensitivity | `cv_skill.py` |

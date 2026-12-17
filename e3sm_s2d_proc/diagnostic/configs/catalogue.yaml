@@ -1,0 +1,14 @@
+# Observed ENSO event catalogue (framework step 3; approved by the investigator 2026-12-16).
+# Definitions in docs/decisions.md, "Event catalogue"; functions in util/enso_catalogue.py.
+
+product: SST                 # experiments.yaml observations key (HadISST 1.1)
+box: Nino3.4                 # regions.yaml; plain box mean of HadISST (NaN over land), as extract_raw.py
+tropics: [0.0, 360.0, -20.0, 20.0]   # tropical-mean box of the relative index (sensitivity)
+period: ["1950-01", "2026-09"]       # months read
+base: [1981, 2010]           # fixed monthly climatology (descriptive baseline)
+threshold: 0.5               # degC, on the centred 3-month seasons
+min_seasons: 5               # consecutive seasons for an episode
+merge_gap: 2                 # max seasons between same-sign episodes of one multi-year event
+established_seasons: 1       # seasons before the issuance season that must share its phase (investigator 2026-12-17; was 3)
+sustain: 3                   # consecutive seasons below threshold for a sustained termination
+indices: [fixed, relative]   # primary first
