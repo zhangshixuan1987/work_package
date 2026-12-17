@@ -22,6 +22,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Benchmark-relative skill for the frozen targets and primary comparisons P1-P5 (framework step 6; `--sample may_nov` or `four_season`) | `skill_tasks.py` |
 | 20 degC isotherm depth: EN4 by month and every start's restart (box means, equatorial profile) | `extract_d20.py` |
 | Equatorial ocean evolution during the forecasts from native MPAS-O monthly history (T and D20 sections, zonal stress, heat content, Nino3.4 SST; per member, 24 months); batch array + `--combine` | `extract_ocean_evolution.py`, `run_extract_ocean_evolution.sbatch` |
+| Ocean evolution diagnostics for notebook 40 §8–13: drift sections and boxes, early adjustment, initial-error link, success/failure composites, 1999 shift (framework step 8) | `evolution_tasks.py` |
 | Restart comparison of the two IC sets (not run; sampled dates suffice) | `audit_restarts.py`, `run_audit_restarts.sbatch` |
 | Raw extraction (Nino3.4, first-winter precip, IC ocean state, observations) | `extract_raw.py` |
 | Cross-validated anomalies, tercile probabilities, skill; benchmarks (persistence, S0 and S0+H0 regressions, climatology) for Niño-3.4 and DJF precipitation, fair CRPS, block bootstrap, detrended and split-climatology sensitivity | `cv_skill.py` |

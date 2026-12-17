@@ -759,6 +759,37 @@ D20) and comparison `P5-D20`.
   from Nov, Reanalysis better in the first season (+0.05 [+0.03, +0.09]) and FOSIR in the second year (10–12 +0.09,
   DJF2 +0.13); neither at Nov 7–9.
 
+## Ocean evolution during the forecasts (2026-12-17, `extract_ocean_evolution.py`, `evolution_tasks.py`; notebook `40_memory_evolution` §8–14)
+
+Framework step 8. Native MPAS-O monthly history (`timeSeriesStatsMonthly`) of all 1,880 member runs (May/Nov × 39
+years × 2 systems, Feb/Aug Reanalysis × 16 years; 10 members, 24 months): cells within 5° of the equator,
+120°E–80°W, in 1° bins; temperature on the 35 levels above 500 m, D20 (same definition as step 7), zonal stress on the
+ocean, 0–300/0–700 m mean temperature, top-level Niño-3.4. Slurm array (8 nodes, about 1 h 10 min), work files in
+`run_logs`; `data/ocean_evolution/`. QC: 1,880/1,880 runs, 24 consecutive months each, top-level Niño-3.4 vs the
+post-processed series r = 1.000; native stress vs EAM stress r = 0.99; lead-0 D20 vs the restart D20 r = 0.99.
+Drift is ensemble mean − observed (EN4 D20, ERA5 stress, HadISST) averaged over all years: descriptive, not
+cross-validated (`data/evolution/`). No monthly observed equatorial temperature section is used: temperature is
+compared between the systems.
+
+- **FOSIR's initial error is retained.** D20 −25/−23 m (W), −18/−20 m (h) at the start; 100–300 m temperature 3.7 °C
+  below Reanalysis at lead 0, 2.6 °C at lead 11, 2.0 °C at lead 23.
+- **Coupled amplification in FOSIR.** The eastern thermocline shoals 10–11 m more in two months (to −40 m); Niño-3.4
+  −1.5 °C (May) / −0.8 °C (Nov) at lead 2, −3.5 °C at the worst lead; Niño-4 stress 0.02–0.03 N m⁻² too easterly.
+  Reanalysis drift: within ±5 m, ±0.01 N m⁻², −1.2 °C at worst.
+- **Initial D20 error → later SST error** once the before/after-1999 means are removed: r = 0.3–0.7 (FOSIR, h/E, leads
+  7–12), 0.33–0.41 (FOSIR − Reanalysis, May, leads 4–12), 0.33–0.38 (Reanalysis Nov, W/h, leads 1–9). Without the
+  regime adjustment the Reanalysis correlations are negative (an artifact of the shift).
+- **August shock.** First-month central-Pacific stress too easterly, then the eastern thermocline shoals 30–40 m at
+  leads 1–2 (EqPac_E lead-2 error: Aug −11, Nov −5, Feb −1, May +2 m) and Niño-3.4 reaches −1.3 °C at lead 2;
+  consistent with an upwelling Kelvin wave; gone by lead 5.
+- **Success vs failure (DJF1, terciles of |error|, 13 starts each).** No initial-state difference in the box errors.
+  FOSIR May failures: westerly error over 160–220°E at lead 1, eastern D20 +4.0 m [0.3, 8.0] and Niño-3.4 +0.86 °C
+  [0.48, 1.29] at lead 2. Reanalysis Nov failures: easterly error in the west-central Pacific from lead 4.
+- **1999 shift.** Observed after 1999: western D20 8–10 m deeper, Niño-4 easterlies stronger. Both systems' later-lead
+  errors shift alike (D20 W −4 to −15 m, τx +0.01 N m⁻², SST +0.35 to +1.1 °C at 10–12): the model does not follow
+  the observed mean-state change. Reanalysis has an additional initial-state part (lead-0 D20 W −5.3/−7.2 m vs FOSIR
+  −3.6/−1.2 m; Nov SST leads 1–3 +0.51 vs +0.19 °C).
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.

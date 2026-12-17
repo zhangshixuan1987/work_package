@@ -301,5 +301,5 @@ the earlier results, reorganized from the old notebooks 02–06, each followed b
 decisions.md). `02` is complete (2026-12-17; `scripts/sampling.py`). `03` is complete (2026-12-17; definitions frozen in
 `configs/definitions.yaml`, four-season folds). Step 6 (2026-12-17): `20` §5–9 hold P1–P3 and `21` holds P4
 (`scripts/skill_tasks.py`, `scripts/extract_fourseason.py`). Step 7 (2026-12-17): `30` §3–7 hold P5 and the D20
-sensitivity (`scripts/extract_d20.py`). `50` is a stub with its plan. Figures go to `figure/<notebook>/`; the old figure folders
+sensitivity (`scripts/extract_d20.py`). Step 8 (2026-12-17): `40` §8–14 hold the equatorial evolution from the native ocean history (`scripts/extract_ocean_evolution.py`, `scripts/evolution_tasks.py`); the recharge–discharge evolution against the LE is still planned. `50` is a stub with its plan. Figures go to `figure/<notebook>/`; the old figure folders
 (`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) were deleted on 2026-12-17.
