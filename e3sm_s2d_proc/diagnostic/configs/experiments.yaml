@@ -90,7 +90,8 @@ free_running:
   layout_ocn: "v3.LR.historical_{member}/post/ocn/180x360_aave/ts/monthly/5yr/{var}_{y0}01_{y1}12.nc"
   note: "cmip_ts file names and attributes carry wrong defaults (E3SM-1-0, piControl); identify members by folder"
 
-# Feb/Aug starts: Reanalysis (BruteForce) only, 16 selected years, 10 members, 24 months. In scope from
+# Feb/Aug starts: Reanalysis (BruteForce) only, 16 selected years (a 5-year grid 1980-2015 plus the ENSO event
+# years 1982, 1987, 1988, 1991, 1997, 1998, 2007, 2009; investigator 2026-12-17), 10 members, 24 months. In scope from
 # 2026-12-16 (docs/framework.md, Experiments C and D). Kept apart from `strategies`, whose drivers assume
 # the same start months for both systems.
 extra_starts:

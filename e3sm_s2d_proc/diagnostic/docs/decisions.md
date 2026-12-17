@@ -672,8 +672,8 @@ Framework step 4 (Experiment D). Each statistic of the 16 Feb/Aug years is ranke
 of 1980–2018 (`util/enso_sampling.py`). Outputs: `data/sampling/`. The catalogue gained set `observed` (Feb/May/Aug/Nov
 of every year 1980–2018) as the reference.
 
-- **Selection rationale not recorded.** The list is exactly a 5-year grid (1980, …, 2015) plus eight event years
-  (1982, 1987, 1988, 1991, 1997, 1998, 2007, 2009): inferred, to be confirmed. 10 years before 2000, 6 from 2000.
+- **Selection rationale (investigator, 2026-12-17).** A 5-year grid (1980, …, 2015) plus eight ENSO event years
+  (1982, 1987, 1988, 1991, 1997, 1998, 2007, 2009). 10 years before 2000, 6 from 2000.
 - **State.** Strong ENSO over-sampled at Aug/Nov issuance (Nov S₀ sd 1.19 vs 0.85 °C, rank 1.00; Aug 0.76 vs 0.58;
   Nov established 10/16 vs 36 %); Feb favours decaying El Niño (9/16 vs 33 %). May and H₀ representative (May H₀ sd
   rank 0.96). Observed outcomes (DJF categories, reversals, termination lead) inside the random range. 17 of 20
