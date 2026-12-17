@@ -299,5 +299,6 @@ Status (2026-12-16): all ten notebooks exist in `jupyter/enso_study/`. `00` is c
 the earlier results, reorganized from the old notebooks 02–06, each followed by a "Planned" section for its new work.
 `01` is complete (2026-12-17; `scripts/enso_catalogue.py`, definitions in `configs/catalogue.yaml` and
 decisions.md). `02` is complete (2026-12-17; `scripts/sampling.py`). `03` is complete (2026-12-17; definitions frozen in
-`configs/definitions.yaml`, four-season folds). `21` and `50` are stubs with their plans. Figures go to `figure/<notebook>/`; the old figure folders
+`configs/definitions.yaml`, four-season folds). Step 6 (2026-12-17): `20` §5–9 hold P1–P3 and `21` holds P4
+(`scripts/skill_tasks.py`, `scripts/extract_fourseason.py`). `50` is a stub with its plan. Figures go to `figure/<notebook>/`; the old figure folders
 (`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) were deleted on 2026-12-17.

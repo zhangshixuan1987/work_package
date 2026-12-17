@@ -710,6 +710,28 @@ Framework step 5, approved by the investigator before the new skill analyses (no
 - **Readiness.** P1–P3 and P5 from data on disk; P4 needs Feb/Aug Niño-3.4 extraction (notebook 21); D20 needs
   extraction (notebook 30).
 
+## Benchmark-relative skill, frozen comparisons P1–P4 (2026-12-17, `skill_tasks.py`, `extract_fourseason.py`; notebooks `20_skill_method`, `21_skill_season`)
+
+Framework step 6 with `configs/definitions.yaml`. Outputs `data/skill_tasks/{may_nov,four_season}/`,
+`data/raw_fourseason/` (Feb/Aug extraction; May/Nov re-read identical to `raw/`). Observation-based benchmarks are
+refitted in each fold, including the anomalies of their training starts, so they never see the evaluated year. Code:
+`util/enso_skill.py` (categories, transition climatology, fair RPS/Brier, termination lead), tests in
+`tests/test_enso_skill.py`. Values: Reanalysis − FOSIR, 5–95 % block bootstrap.
+
+- **P1 (CRPS).** Reanalysis better only at May leads 1–3 (−0.11 °C [−0.18, −0.02]); FOSIR better at May 7–9/DJF1
+  (+0.14 [+0.05, +0.26]), May 10–12 (+0.11) and Nov 10–12 (+0.14 [+0.06, +0.25]). Signs unchanged without 1982, 1997
+  or 2015.
+- **P2 (RPS).** FOSIR better for DJF1 (May +0.09, Nov +0.06; lower bounds 0.00) and Nov DJF2 (+0.18 [+0.09, +0.26]).
+  Reanalysis is worse than the transition climatology for Nov DJF2.
+- **P3 (termination by lead 12).** May: equal (Brier 0.026, 18/21 end). Nov: FOSIR 0.09, Reanalysis 0.21 (+0.12
+  [+0.02, +0.25]; 12/15 end).
+- **P4 (four-season, Reanalysis).** DJF1 best from Nov; May no worse than Aug (−0.03 [−0.16, +0.02]). DJF1 beats the
+  transition climatology from every start month and the S₀ regression from Feb and May only. Aug starts carry an
+  initialization shock: mean Niño-3.4 drift −1.42 °C at lead 1 (Feb −0.05, May −0.34, Nov −0.55), year-to-year sd
+  0.69 °C; worse than the S₀ regression at leads 1–3 (ΔCRPS −0.21 [−0.31, −0.15]).
+- **P5** values are in `may_nov/comparisons.csv` (May ΔCRPS reproduces 0.066/0.091; Nov ≈ 0); read in notebook 30.
+- **Pending.** P1–P3 with the split-1999 climatology (it reversed the May CRPS comparison before).
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
