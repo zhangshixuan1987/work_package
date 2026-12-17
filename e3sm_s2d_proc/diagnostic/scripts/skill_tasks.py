@@ -21,6 +21,10 @@ spread ratio, fair CRPS, RPS and El Nino / La Nina Brier (fair for the hindcasts
 climatology and the transition climatology. Termination (established starts): per-member sustained-termination
 lead and the fair Brier score of "terminated by lead 12" against the training termination rate.
 
+Sensitivity --split YEAR: every climatology (model, observed, benchmark fits and their training anomalies) is the
+mean of the training starts on the same side of YEAR as the start (enso_cv.fold_level), as cv_skill.py
+--split-sensitivity; outputs in OUT/<sample>_split<YEAR>/.
+
 Uncertainty: paired moving-block bootstrap of start years (all start months of a year together; same draws for
 every forecaster), and the episode-removal sensitivity (definitions.yaml). Outputs in OUT/<sample>/:
 per_start.csv, anomalies.nc, scores.csv, comparisons.csv, termination.csv, termination_scores.csv,
@@ -107,7 +111,7 @@ def build_targets(raw, obs_by_lead, windows):
     return model, obs
 
 
-def fold_obs(values, table, strategy):
+def fold_obs(values, table, strategy, split=None):
     """Observed CV anomalies per fold. ``values`` (init_month, init_year, k). Returns {(m, fy): (train_years,
     train_anomalies (n, k), fold-year anomaly (k,))}, all from the fold's training mean."""
     out = {}
@@ -116,8 +120,12 @@ def fold_obs(values, table, strategy):
         for fy in values.init_year.values:
             yrs = cv.training_years(table, int(fy), strategy, int(m))
             tr = v.sel(init_year=yrs).values
-            c = np.nanmean(tr, axis=0)
-            out[(int(m), int(fy))] = (yrs, tr - c, v.sel(init_year=fy).values - c)
+            if split is None:
+                c = np.nanmean(tr, axis=0)
+                out[(int(m), int(fy))] = (yrs, tr - c, v.sel(init_year=fy).values - c)
+            else:   # regime means (enso_cv.fold_level): each training start and the fold year use their own side
+                lev, lev0 = cv.fold_level(yrs, tr, int(fy), split=split)
+                out[(int(m), int(fy))] = (yrs, tr - lev, v.sel(init_year=fy).values - lev0)
     return out
 
 
@@ -197,11 +205,13 @@ def main():
     p.add_argument("--sample", choices=["may_nov", "four_season"], required=True)
     p.add_argument("--n-boot", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--split", type=int, help="sensitivity: regime climatologies before/after this start year "
+                   "(enso_cv.fold_level); outputs go to <sample>_split<YEAR>")
     args = p.parse_args()
     t0 = time.time()
     exp, cvc, defs, catc = (es.load_config(n) for n in ("experiments", "cv", "definitions", "catalogue"))
     data = Path(args.data_dir)
-    out = Path(args.output_dir) / args.sample
+    out = Path(args.output_dir) / (args.sample + (f"_split{args.split}" if args.split else ""))
     out.mkdir(parents=True, exist_ok=True)
     thr = defs["targets"]["categories"]["threshold"]
     smooth = defs["benchmarks"]["transition_climatology"]["smoothing"]
@@ -220,11 +230,11 @@ def main():
     targets = obs_t.target.values.tolist()
 
     # model CV anomalies (hindcasts), observed anomalies per fold
-    ma, oa_chk, _ = cv.cv_anomalies(model_t, obs_t, table)
-    fo = fold_obs(obs_t, table, s_ref)
+    ma, oa_chk, _ = cv.cv_anomalies(model_t, obs_t, table, split=args.split)
+    fo = fold_obs(obs_t, table, s_ref, args.split)
     iss = xr.concat([obs_lead.sel(lead=[-3, -2, -1]).mean("lead"), obs_lead.sel(lead=[-4, -3, -2]).mean("lead")],
                     "k").transpose("init_month", "init_year", "k")
-    fi = fold_obs(iss, table, s_ref)
+    fi = fold_obs(iss, table, s_ref, args.split)
     oa = xr.full_like(obs_t, np.nan)
     for (m, fy), (_, _, a) in fo.items():
         oa.loc[dict(init_month=m, init_year=fy)] = a
@@ -239,7 +249,7 @@ def main():
         preds[f"M_SHsys_{s}"] = xr.concat([s0, ic.sel(strategy=s, drop=True).sel(init_month=months, init_year=years)],
                                           "predictor").assign_coords(predictor=["S0", "H0sys"])
     preds = {k: v.transpose("init_month", "init_year", "predictor") for k, v in preds.items()}
-    reg = {k: cv.cv_regression(v, obs_t, table, s_ref) for k, v in preds.items()}
+    reg = {k: cv.cv_regression(v, obs_t, table, s_ref, split=args.split) for k, v in preds.items()}
     d = float(np.nanmax(abs(reg["M_S"].obs_anom - oa.transpose(*reg["M_S"].obs_anom.dims))))
     assert d < 1e-9, f"regression observed anomalies differ by {d}"
 
@@ -306,6 +316,7 @@ def main():
                 "obs_raw": obs_t.assign_attrs(units="K", long_name="HadISST 1.1 Nino3.4, target mean"),
                 "model_raw": model_t.assign_attrs(units="degC", long_name="hindcast Nino3.4, target mean")},
                attrs={"processing_level": "cross-validated anomalies (training-only climatologies)", "sample": args.sample,
+                      "split": args.split if args.split else "none",
                       "fold_table": "cv_primary_membership.csv" if args.sample == "may_nov" else "cv_fourseason_membership.csv",
                       "fold_sha256": cv.membership_hash(table), "created": time.strftime("%Y-%m-%d %H:%M")}
                ).to_netcdf(out / "anomalies.nc")

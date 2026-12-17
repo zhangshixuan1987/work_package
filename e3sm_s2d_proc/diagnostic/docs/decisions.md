@@ -730,7 +730,13 @@ refitted in each fold, including the anomalies of their training starts, so they
   initialization shock: mean Niño-3.4 drift −1.42 °C at lead 1 (Feb −0.05, May −0.34, Nov −0.55), year-to-year sd
   0.69 °C; worse than the S₀ regression at leads 1–3 (ΔCRPS −0.21 [−0.31, −0.15]).
 - **P5** values are in `may_nov/comparisons.csv` (May ΔCRPS reproduces 0.066/0.091; Nov ≈ 0); read in notebook 30.
-- **Pending.** P1–P3 with the split-1999 climatology (it reversed the May CRPS comparison before).
+- **Split-1999 sensitivity (`--split 1999`, `may_nov_split1999/`).** With climatologies fitted separately before
+  and after 1999, most of the FOSIR advantage goes: May DJF1 CRPS −0.02 [−0.10, +0.05], May 10–12 −0.01, DJF1 category
+  differences vanish, Nov termination +0.09 [−0.01, +0.21]. Reanalysis becomes better at Nov 1–3 (−0.12 [−0.22,
+  −0.07]), Nov 4–6 (−0.05 [−0.11, −0.01]) and May termination (Brier −0.04 [−0.08, 0.00]). Robust under both: Reanalysis
+  better in the first season; FOSIR better in the second year of Nov starts (10–12 +0.10 [+0.00, +0.21]; DJF2
+  categories +0.15 [+0.05, +0.25]). P5 unchanged. Conclusion: the apparent overall FOSIR advantage is largely the
+  Reanalysis mean-state change around 1999; report P1–P3 under both climatologies.
 
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
