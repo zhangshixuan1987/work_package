@@ -830,6 +830,22 @@ ERSSTv5 (to Oct 2026; added to `experiments.yaml` as a supplementary SST for mon
 - **DJF 2027/28.** Near neutral, little skill. With post-1999 climatology, La Niña is favoured (Nov P(LN) 0.70). In
   2015 all ensembles kept El Niño into the second winter (+0.9 to +2.4 vs −0.3 °C observed).
 
+## Recharge–discharge evolution (2026-12-17, `recharge_tasks.py`; notebook `40_memory_evolution` §15–18)
+
+- h = 0–700 m mean temperature anomaly in EqPac_h (EN4; LE feedback series; native MPAS-O for the hindcasts);
+  T = Niño-3.4 (HadISST). Observations and the LE use the 1981–2010 monthly climatology; hindcasts use the
+  lead-dependent ensemble mean over all starts, compared with observations at the same verification months and years.
+- Recharge memory is not what limits skill: corr(h₀, T_k) in FOSIR, Reanalysis and the LE is at or above observed
+  (May k=6: 0.80/0.73/0.73 vs 0.66; Nov k=3: 0.89/0.85/0.86 vs 0.73).
+- Discharge is too strong (Nov corr(T₀, h₆) −0.56 to −0.69 vs −0.39; Aug corr(T₀, h₁₂) −0.87 vs −0.55).
+- Recharge oscillator fit (Jin 1997, centred differences): a₁₂ (SST response to h) is 1.3–1.7× observed in every
+  system and the LE; a₂₁ within 15 % (FOSIR May 30 % weaker); LE period 36 months (29–39) vs observed 45 (41–51).
+  Same bias as LE finding B2.
+- Event composites: the models leave events too fast and swing to the opposite phase (Nov El Niño reaches La Niña
+  by lead 9; after Nov La Niña Reanalysis and the LE turn warm, the observations do not).
+- ESP-Lab `ic_4DEnVarOcn_analysis_check` (different experiment) and `6a/6b` shock notebooks are covered by 40 §1,
+  30 §4, 40 §8–11 and 50 §3; not ported.
+
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
 All products cover the 486 required months, except ERA5 monthly as described above.
