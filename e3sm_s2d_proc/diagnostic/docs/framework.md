@@ -271,6 +271,8 @@ Gaps:
   64 levels) but no 1° 3-D temperature on disk; box-mean D20 is possible, a longitude section is not.
 - **Reanalysis 1999 shift**: the BruteForce error jump at 1999–2000 (decisions.md) falls inside the
   16-year sample (10 years before, 6 from 2000), so Experiments C and D inherit it.
+  Attribution (2026-12-17, `40` §19): the Reanalysis-only part matches the CFSR ocean discontinuity (initial
+  conditions); the part common to both systems is the model's (the LE misses the observed post-1999 change).
 
 ## 14. Implementation map
 
@@ -301,5 +303,5 @@ the earlier results, reorganized from the old notebooks 02–06, each followed b
 decisions.md). `02` is complete (2026-12-17; `scripts/sampling.py`). `03` is complete (2026-12-17; definitions frozen in
 `configs/definitions.yaml`, four-season folds). Step 6 (2026-12-17): `20` §5–9 hold P1–P3 and `21` holds P4
 (`scripts/skill_tasks.py`, `scripts/extract_fourseason.py`). Step 7 (2026-12-17): `30` §3–7 hold P5 and the D20
-sensitivity (`scripts/extract_d20.py`). Step 8 (2026-12-17): `40` §8–14 hold the equatorial evolution from the native ocean history (`scripts/extract_ocean_evolution.py`, `scripts/evolution_tasks.py`); §15–18 hold the recharge–discharge evolution against observations and the LE (`scripts/recharge_tasks.py`): memory retained, discharge and SST response to h too strong. Step 9 (2026-12-17): `50` holds the 2026 forecasts (`scripts/extract_realtime.py`, `scripts/realtime_tasks.py`); the real-time Aug runs lack the early hindcast shock (state dependent; small at DJF1) (decisions.md). Figures go to `figure/<notebook>/`; the old figure folders
+sensitivity (`scripts/extract_d20.py`). Step 8 (2026-12-17): `40` §8–14 hold the equatorial evolution from the native ocean history (`scripts/extract_ocean_evolution.py`, `scripts/evolution_tasks.py`); §15–18 hold the recharge–discharge evolution against observations and the LE (`scripts/recharge_tasks.py`): memory retained, discharge and SST response to h too strong; §19 separates the initial-condition and model parts of the 1999 regime (`scripts/regime_tasks.py`). Step 9 (2026-12-17): `50` holds the 2026 forecasts (`scripts/extract_realtime.py`, `scripts/realtime_tasks.py`); the real-time Aug runs lack the early hindcast shock (state dependent; small at DJF1) (decisions.md). Figures go to `figure/<notebook>/`; the old figure folders
 (`cv_skill`, `ic_preconditioning`, `large_ensemble`, `pilot`, `wind_stress`) were deleted on 2026-12-17.

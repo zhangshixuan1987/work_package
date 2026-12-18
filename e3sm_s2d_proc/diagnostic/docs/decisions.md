@@ -338,6 +338,8 @@ values and AIC indicative only. Outputs: `data/error_shift` (`error_shift.csv`, 
   at 0–300 m), and is small or absent for May starts. The cause is therefore not total heat content; it is consistent with the 1998–99 CFSR ocean discontinuity reported for
   CFSR/CFSv2 (literature not checked here). Confirming it needs the vertical temperature profile (e.g.,
   thermocline depth) of the restarts, which the raw archive does not hold.
+  *Update 2026-12-17:* tested with the restart D20 and the literature checked; see "The 1999 regime:
+  initial-condition part vs model part" below.
 - **Workflow consequence:** skill comparisons over 1980–2018 that involve Reanalysis are also shown with a
   split climatology (next subsection).
 
@@ -845,6 +847,31 @@ ERSSTv5 (to Oct 2026; added to `experiments.yaml` as a supplementary SST for mon
   by lead 9; after Nov La Niña Reanalysis and the LE turn warm, the observations do not).
 - ESP-Lab `ic_4DEnVarOcn_analysis_check` (different experiment) and `6a/6b` shock notebooks are covered by 40 §1,
   30 §4, 40 §8–11 and 50 §3; not ported.
+
+## The 1999 regime: initial-condition part vs model part (2026-12-17, `regime_tasks.py`; notebook `40_memory_evolution` §19)
+
+Outputs `data/regime/`. Study data only; the CFSR and JRA55-do stress that forced the two ocean states are not on disk.
+
+- **The LE does not reproduce the observed change** (1999–2018 minus 1980–1998; 25 members, same forcing as the
+  hindcasts). Niño-3.4 obs −0.20 °C vs LE +0.35 (members −0.01 to +0.78); western T0–700 +0.26 vs +0.02 (−0.17 to
+  +0.15); W − E +0.33 vs −0.05 (−0.23 to +0.06); Niño-4 τx −0.99 vs +0.05 × 10⁻² N m⁻² (−0.28 to +0.45). Observed
+  rank 0 or 1 for all but EqPac_h; 1980–2018 trends the same. The common later-lead shift is therefore the model's.
+  Consistent with the large-ensemble/CMIP mismatch of the recent Walker strengthening (Wills et al. 2022, GRL;
+  England et al. 2014, Nat. Clim. Change).
+- **Neither initial state follows the observed western deepening fully.** EN4 western D20 +10.8/+9.5 m (May/Nov,
+  break 1999); restart − EN4: Reanalysis −6.0/−7.4 m (t ≈ −7), FOSIR −4.3/−2.5 m. Part may be EN4 (Argo era).
+- **The Reanalysis-only part is a flatter equatorial thermocline after 1999.** EN4 shows the tilt steepening (west
+  +7 to +21 m, east of 140°W −2 to −8 m); Reanalysis misses the eastern shoaling (+7 to +16 m against EN4);
+  Reanalysis − FOSIR: far west −8/−18 m, centre-east +7 to +12 m. 5°S–5°N box differences are only 1–5 m and break
+  years scatter: moderate evidence.
+- **Attribution.** Matches the CFSR ocean discontinuity: trades too strong before 1999, close to observations after
+  ATOVS assimilation in late 1998, with a sudden eastern equatorial warm bias (Xue et al. 2011, Clim. Dyn.,
+  doi:10.1007/s00382-010-0954-4); CFSv2 SST forecast bias changed around 1999 (Kumar et al. 2012, Mon. Wea. Rev.,
+  doi:10.1175/MWR-D-11-00335.1). The Reanalysis-only error shift, which produced the apparent FOSIR advantage under
+  a single climatology, is an initial-condition effect of the CFSR ocean analysis.
+- **Consequences.** Keep reporting system comparisons under the single and the split-1999 climatology. The 2026
+  real-time ocean is the present CFSR (post-1999 side): the post-1999 drift variant (notebook 50) is the consistent
+  one. Open: CFSR/JRA55-do equatorial stress vs an independent product; restart temperature below the thermocline.
 
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 

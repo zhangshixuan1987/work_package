@@ -24,6 +24,7 @@ ensemble for free-running ENSO. No 4DEnVar sets.
 | Equatorial ocean evolution during the forecasts from native MPAS-O monthly history (T and D20 sections, zonal stress, heat content, Nino3.4 SST; per member, 24 months); batch array + `--combine` | `extract_ocean_evolution.py`, `run_extract_ocean_evolution.sbatch` |
 | Ocean evolution diagnostics for notebook 40 §8–13: drift sections and boxes, early adjustment, initial-error link, success/failure composites, 1999 shift (framework step 8) | `evolution_tasks.py` |
 | Recharge–discharge for notebook 40 §15–18: lag correlations h₀→T and T₀→h, recharge oscillator fit (obs bootstrap, LE members, hindcasts), event (h, T) trajectories | `recharge_tasks.py` |
+| The 1999 regime for notebook 40 §19: LE members vs observed change across 1999, restart D20 shift against EN4 and between systems | `regime_tasks.py` |
 | Raw Niño-3.4 of the real-time (RTENSO2026) members, restart ocean state per date, HadISST/ERSSTv5/EN4 to the latest month, Niño-4 stress of real-time and four-season hindcast members (framework step 9) | `extract_realtime.py` |
 | 2026 forecasts: drift correction variants (incl. state-dependent drift), early-drift diagnostics, trend adjustment, calibration, pooled probabilities, hindcast evidence, analysed state, analogs (notebook 50) | `realtime_tasks.py` |
 | Restart comparison of the two IC sets (not run; sampled dates suffice) | `audit_restarts.py`, `run_audit_restarts.sbatch` |
