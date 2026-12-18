@@ -876,7 +876,29 @@ Outputs `data/regime/`. Study data only; the CFSR and JRA55-do stress that force
   FOSIRL is the ocean model forced by JRA55-do, without ocean data assimilation. Reanalysis therefore inherits both
   CFSR's wind change and any change in the assimilated subsurface data streams; FOSIR can only respond to its
   forcing winds and its own physics. Reanalysis − FOSIR isolates what the CFSR analysis adds. A direct check of the
-  CFSR and JRA55-do stress is not possible here and is dropped. Open: restart temperature below the thermocline.
+  CFSR and JRA55-do stress is not possible here and is dropped.
+- **Below the thermocline (§19b, `regime_tasks.py --obs-root`; first forecast month, 2°S–2°N, against EN4 3-D).**
+  EN4 shows the regime in the upper ocean (west 50–250 m +0.8 to +1.5 °C, east 50–150 m −0.44 °C), ≤ 0.24 °C below
+  250 m. At 250–480 m Reanalysis − FOSIR rises by +0.16 to +0.34 °C (t 2.7–6.4; Reanalysis warms against EN4, FOSIR
+  cools), but gradually through the 1990s–2000s (best breaks 1990–2003), not as a 1998–99 step; near the surface the
+  rise is closer to 1999. So the system difference has a trend-type part (including a FOSIRL deep cooling drift) as
+  well as the upper-ocean CFSR change: keep both the split-1999 and the trend-adjusted sensitivities.
+
+## ACC with a 1981–2010 vs split-1999 lead-time climatology (2026-12-17, `acc_climatology.py`; notebook `20_skill_method` §11)
+
+Investigator request. Ensemble-mean Niño-3.4 ACC by lead and 3-month window; model and observed anomalies from the
+same training start years at the same lead, scored year left out; 3-year block bootstrap (2,000). Outputs
+`data/acc_climatology/`.
+
+- A fixed period (1981–2010 or all years) gives the same ACC (centred correlation); only the split changes it.
+- The split raises ACC most at leads 7–18: May 10–12 FOSIR 0.59 → 0.73, Reanalysis 0.54 → 0.75; Nov 16–18 0.50/0.48
+  → 0.63; four-season Reanalysis Aug 7–9 0.73 → 0.91, Feb 13–15 0.64 → 0.87. Splitting the model climatology alone
+  gives nearly the same (≤ 0.03): the gain is removal of the model's regime-dependent drift.
+- Reanalysis − FOSIR: with 1981–2010, FOSIR leads at May 7–9 (−0.07) and Nov 4–6 (−0.12 [−0.21, −0.02]); with the
+  split, +0.02 and −0.04 (ranges include 0). The FOSIR edge in the second year of Nov starts remains (10–15: −0.10 to
+  −0.13; upper bounds ≈ 0), as in CRPS.
+- Caveats: break chosen after seeing errors; post-1999 climatology uses later years (not available in real time);
+  about 19 starts per regime (10/6 in the 16-year sample); the split removes any decadal signal from the score.
 
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
