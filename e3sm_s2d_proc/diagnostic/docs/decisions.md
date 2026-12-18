@@ -871,7 +871,12 @@ Outputs `data/regime/`. Study data only; the CFSR and JRA55-do stress that force
   a single climatology, is an initial-condition effect of the CFSR ocean analysis.
 - **Consequences.** Keep reporting system comparisons under the single and the split-1999 climatology. The 2026
   real-time ocean is the present CFSR (post-1999 side): the post-1999 drift variant (notebook 50) is the consistent
-  one. Open: CFSR/JRA55-do equatorial stress vs an independent product; restart temperature below the thermocline.
+  one.
+- **Provenance (investigator, 2026-12-17).** Reanalysis ocean ICs are interpolated from the CFSR ocean analysis;
+  FOSIRL is the ocean model forced by JRA55-do, without ocean data assimilation. Reanalysis therefore inherits both
+  CFSR's wind change and any change in the assimilated subsurface data streams; FOSIR can only respond to its
+  forcing winds and its own physics. Reanalysis − FOSIR isolates what the CFSR analysis adds. A direct check of the
+  CFSR and JRA55-do stress is not possible here and is dropped. Open: restart temperature below the thermocline.
 
 ## Observations (coverage audit, `scripts/audit_observations.py`)
 
