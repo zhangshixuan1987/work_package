@@ -65,7 +65,9 @@ needs.
 - `03_compute_and_plot_forecast_skill.ipynb` - skill across aggregation levels: onset probability (BSS, ROC),
    matched - chance per observed event, weekly hot days, June-July hot days and heat wave days, mean anomaly (ACC,
    detrended ACC, MSSS, CRPSS). *Message*: no onset timing; weak June-July information (hot days ACC 0.32 / 0.24,
-   mean anomaly 0.35 / 0.37), weekly hot days skilful in June only.
+   mean anomaly 0.35 / 0.37), weekly hot days skilful in June only. Gridded: per-cell June-July ACC by NOAA climate
+   region and observed land-atmosphere coupling tercile (`history_skill.png`); skill is highest in the West and
+   Southwest and follows coupling, though the within-region tercile contrast is largely the warming trend.
 
 ### 3. Physical diagnosis: 2012
 

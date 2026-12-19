@@ -1314,6 +1314,24 @@ class HeatwaveHistory:
                             lambda: event_skill(self.cfg, self.model(), self.events(), self.anomalies()), self.stamp,
                             force=self.force)
 
+    def grid_skill(self) -> xr.Dataset:
+        """Per-cell June-July skill over the CONUS climate regions and the observed coupling indices
+        (``util.heatwave_grid_skill``); the gridded inputs (``history_grid_*.nc``) are read only to rebuild it."""
+        from util import heatwave_grid_skill as G
+        cfg, p = self.cfg, self.cfg.paths
+        istamp = self.input_stamp + cfg.stamp("map_box") + G._GRID_VERSION
+
+        def build():
+            model = {s: cached_dataset(self.data_dir / f"history_grid_T_{s}.nc", lambda s=s: G.read_model_grid(cfg, s),
+                                       istamp, force=self.force_inputs) for s in cfg.sources}
+            obs = cached_dataset(self.data_dir / "history_grid_obs.nc", lambda: G.read_obs_grid(cfg, p.observation_root),
+                                 istamp, force=self.force_inputs)
+            regions = G.region_grid(obs.lat.values, obs.lon.values)
+            return G.grid_skill(cfg, model, obs, regions, G.coupling_indices(cfg, obs))
+
+        return cached_dataset(self.data_dir / "history_grid_skill.nc", build,
+                              self.stamp + cfg.stamp("map_box") + G._GRID_VERSION, force=self.force)
+
     # bridge ------------------------------------------------------------------
     def domain(self) -> dict:
         """Map-box mean Z500 per source and ERA5 (``history_z500dom_*.nc``)."""
@@ -1541,57 +1559,6 @@ def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = "mo
     return fig
 
 
-def plot_skill(cfg, skill: pd.DataFrame, per_event: pd.DataFrame, labels: dict, *, title: str):
-    """(a) BSS and (b) ROC area of the event-day probability by window (model threshold filled, ERA5 threshold
-    open); (c) matched - chance of every observed event against its year; (d) member warming at the observed onset
-    against the observed warming (2012 highlighted)."""
-    fig, axes = plt.subplots(2, 2, figsize=(16, 11))
-    wins = list(cfg.skill_windows) + ["Jun-Jul"]
-    for ax, score in ((axes[0, 0], "BSS"), (axes[0, 1], "ROC area")):
-        for k, s in enumerate(cfg.sources):
-            for mode, off, mfc in (("model", -0.15, None), ("observed", 0.15, "white")):
-                for ev, mk in (("event day", "o"), ("exceedance", "s")):
-                    d = skill[(skill.source == s) & (skill.threshold == mode) & (skill.event == ev) & (skill.score == score)]
-                    d = d.set_index("window").reindex(wins)
-                    x = np.arange(len(wins)) + off + 0.06 * k
-                    ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt=mk, color=COLORS[s], capsize=3,
-                                mfc=mfc or COLORS[s], ms=7, alpha=1 if ev == "event day" else 0.5,
-                                label=f"{labels[s]}, {ev}, {'model' if mode == 'model' else 'ERA5'} thr")
-        ax.axhline(0 if score == "BSS" else 0.5, color="0.5", ls="--")
-        if score == "BSS":       # the raw model against the ERA5 threshold scores far below 0: clip, say so
-            ax.set_ylim(max(ax.get_ylim()[0], -1.0), min(ax.get_ylim()[1], 0.5))
-            ax.text(0.01, 0.02, "clipped at -1", transform=ax.transAxes, fontsize="small", color="0.4")
-        ax.set_xticks(range(len(wins)))
-        ax.set_xticklabels(wins)
-        ax.set_title(f"({'a' if score == 'BSS' else 'b'}) {score} of the member fraction")
-    axes[0, 0].legend(frameon=False, fontsize="x-small", ncol=2)
-    ax = axes[1, 0]
-    for s in cfg.sources:
-        p = per_event[per_event.source == s]
-        ax.scatter(p.year, p.matched_minus_chance, color=COLORS[s], s=30, alpha=0.7, label=labels[s])
-        p12 = p[p.year == cfg.target_year]
-        ax.scatter(p12.year, p12.matched_minus_chance, color=COLORS[s], s=160, marker="*", edgecolor="k", zorder=5)
-    ax.axhline(0, color="0.5", ls="--")
-    ax.set_title("(c) matched - chance of each observed event (members averaged); stars: the 2012 events")
-    ax.set_xlabel("year")
-    ax.legend(frameon=False)
-    ax = axes[1, 1]
-    for s in cfg.sources:
-        p = per_event[per_event.source == s]
-        ax.scatter(p.obs_warming, p.member_warming, color=COLORS[s], s=30, alpha=0.7, label=labels[s])
-        p12 = p[p.year == cfg.target_year]
-        ax.scatter(p12.obs_warming, p12.member_warming, color=COLORS[s], s=160, marker="*", edgecolor="k", zorder=5)
-    lim = np.nanmax(np.abs(per_event[["obs_warming", "member_warming"]].values)) * 1.05
-    ax.plot([-lim, lim], [-lim, lim], color="0.6", lw=0.8)
-    ax.axhline(0, color="0.8", lw=0.8)
-    ax.set_xlabel("ERA5 warming across the onset (K)")
-    ax.set_ylabel("member-mean warming at that date (K)")
-    ax.set_title("(d) warming at the observed onsets; stars: the 2012 events")
-    fig.suptitle(title)
-    fig.tight_layout()
-    return fig
-
-
 def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
     """2012: ERA5 and member anomalies (model-relative) of TREFHT and the ridge-box Z500, with the thresholds."""
     i = cfg.target_year - cfg.years[0]
@@ -1622,7 +1589,7 @@ def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
 
 __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "event_table", "representation_summary",
            "composites", "probability_skill", "event_skill", "event_skill_summary", "placement_2012", "implication",
-           "compatibility", "plot_reference", "plot_representation", "plot_composites", "plot_skill", "plot_2012"]
+           "compatibility", "plot_reference", "plot_representation", "plot_composites", "plot_2012"]
 
 
 # ---------------------------------------------------------------------------

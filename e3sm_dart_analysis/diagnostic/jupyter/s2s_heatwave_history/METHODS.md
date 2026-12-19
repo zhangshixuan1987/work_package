@@ -182,6 +182,18 @@ Notebooks: `01_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   climatological frequency, ROC area, by half-month window and for June-July; ACC of the window-mean ensemble-mean
   anomaly. Per observed event: matched (an event within +-7 days) minus the chance rate of the member series
   (`onset_metrics`, `hind_heatwave_2012` notebook 04), and the member warming at the observed onset.
+* **Gridded skill and coupling** (`util/heatwave_grid_skill.py`, notebook 03; since 2026-12-17): the June-July
+  hot days, heat wave days (3-day filter) and mean anomaly on each 1-degree CONUS land cell (`map_box`, 817 cells;
+  hindcast `180x360_aave` daily output, ERA5 1x1), each cell with its own leave-one-year-out climatology and
+  calendar-day 90th percentile (model threshold for the members); ACC over 1980-2018 of the member-mean target
+  against ERA5, raw and detrended. Cells are grouped by the nine NOAA NCEI climate regions (by state) and, within each
+  region, into terciles of an observed JJA coupling index, independent of the forecasts: EF-T = minus the correlation
+  of detrended JJA-mean evaporative fraction and T2m (ERA5; EF undefined where SH + LH <= 10 W m-2) and the
+  terrestrial coupling index TCI = cov(SM', LH') / sd(SM') of daily JJA anomalies (ERA5-Land 0-10 cm soil water,
+  ERA5 latent heat; W m-2; Dirmeyer 2011). Welch t-test of each tercile against the other two; neighbouring cells are
+  spatially correlated, so the p-values are nominal. Products: `history_grid_skill.nc`, `history_grid_skill_cells.csv`,
+  `history_grid_skill_summary.csv`; figures `history_skill.png` (hot days, EF-T), `history_skill_<target>_<coupling>[_detrended].png`,
+  `history_skill_maps.png`.
 * **Clustering**: members share the verifying year; every interval (5-95 %) resamples start years with all their
   members, never members as independent events.
 * **2012 placement**: the observed 2012 event (largest cumulative threshold exceedance in K days from June against the 1980-2018
@@ -222,6 +234,13 @@ last column gives the daily mean (CTM90, Reanalysis / FOSIRL) where it differs.
 | event-day BSS / ROC area, June-July (model threshold) | | -0.03 / 0.57 | -0.05 / 0.55 | no probabilistic skill beyond climatology; 16-30 Jun ROC 0.69 (0.55-0.82) / 0.59 | -0.09 / 0.54, -0.10 / 0.53 |
 | ACC of the June-July mean anomaly | | 0.35 (0.11-0.56) | 0.37 (0.14-0.56) | some seasonal-mean skill | 0.31 / 0.35 |
 
+* **Where the June-July skill is** (03, CTX90, model threshold; Reanalysis / FOSIRL): per-cell hot-day ACC averages
+  0.28 / 0.17 over CONUS, highest in the Southwest (region mean 0.54 / 0.52) and West (0.43 / 0.40), lowest in the
+  Upper Midwest, Ohio Valley, Northeast and Southeast (0.02-0.16). Across CONUS it follows the observed coupling
+  (cell correlation with TCI 0.54 / 0.42, with EF-T 0.29 / 0.08). Within regions, the strongest EF-T tercile beats the
+  weakest in 8 / 7 of 9 regions (median difference +0.08); detrended, the contrast largely disappears (+0.06 / -0.04;
+  7 / 4 regions), so part of it is the warming trend, larger where coupling is strong. Heat wave days and the mean
+  anomaly show the same pattern, weaker.
 * **Adapted five aspects** (model threshold, mean over seasons; ERA5 / Reanalysis / FOSIRL, ratio and 5-95 %): HWN
   0.87 / 0.85 / 0.86 (0.98-0.99, 0.71-1.48); HWF 4.5 / 4.1 / 3.9 days (0.87-0.90, 0.58-1.41); HWD 2.9 / 2.8 / 2.7
   days (0.91-0.96, 0.63-1.46); HWM 4.2 / 5.3 / 5.2 K (1.23-1.25, 1.16-1.31); HWA 5.2 / 6.4 / 6.3 K (1.22-1.25,
@@ -555,8 +574,9 @@ ERA5's eddy ridge: median 6 / 4 / 3, 2012 4 / 0 / 0, events with none 0 / 4 / 4 
 2. *Model heat waves on their own dates* (02 `history_representation.png`, `history_phase_fluxes.png`; [`history_aspects.png`,
    `history_composites_model.png`]): plausible, somewhat excessive transitions; pre-onset EF anomaly as ERA5, onset
    evaporation drop larger.
-3. *Forecast information across aggregation levels* (03 `history_activity_skill.png`; [`history_skill.png`]): weak
-   June-July information, no onset timing.
+3. *Forecast information across aggregation levels* (03 `history_activity_skill.png`, `history_skill.png`;
+   [`history_skill_maps.png`, other `history_skill_<target>_<coupling>` figures]): weak June-July information, no
+   onset timing; regionally, skill is highest in the strongly coupled West and Southwest.
 4. *Conditional relationships with selection controlled* (08 `history_events_conditioning.png`, 05
    cross-validation table; [`history_events_diagnosis.png`, 05 coefficient figures]): no clear response deficiency.
 5. *What the 2012 members lack* (07 `history_2012_circulation.png`, `history_2012_land_evolution.png`,
