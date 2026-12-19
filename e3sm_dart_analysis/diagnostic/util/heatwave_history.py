@@ -319,7 +319,8 @@ def event_metrics(detect_t: np.ndarray, thr: np.ndarray, diag_t: np.ndarray, pro
 
     Two T2m references, kept apart. **Detection**: the event days are where ``detect_t`` (the T2m anomaly against
     the detection reference) exceeds ``thr`` (the threshold anomaly against the same reference) for at least
-    ``min_event_days``; ``accumulated_exceedance`` is the sum of ``detect_t - thr`` over the event, and the
+    ``min_event_days``; ``accumulated_exceedance`` is the cumulative threshold exceedance (the sum of
+    ``detect_t - thr`` over the event, in K days), and the
     ``*_detect`` columns are the T2m metrics against the detection reference. **Diagnosis**: ``diag_t`` is the T2m
     anomaly against the series' own climatology (ERA5: ERA5's; model: the model's, drift removed), and the T2m
     metrics without suffix use it: peak (day and anomaly), onset-phase anomaly (onset to peak), pre-onset anomaly
@@ -619,22 +620,21 @@ def calendar_matched_summary(cfg, pf: pd.DataFrame, bin_days: int = 10) -> pd.Da
 
 
 # ---------------------------------------------------------------------------
-# The five heat wave aspects (Perkins and Alexander 2013)
+# The study's seasonal versions of the five heat-wave aspects, using their published labels.
 # ---------------------------------------------------------------------------
 ASPECTS = {   # aspect: (label, statistic over seasons)
     "HWN": ("HWN: number of events per summer", np.mean),
-    "HWF": ("HWF: heat wave days per summer", np.mean),
-    "HWD": ("HWD: longest event (days)", np.mean),
-    "HWM": ("HWM: mean event magnitude (K)", np.mean),
-    "HWA": ("HWA: peak of the hottest event (K)", np.mean)}
+    "HWF": ("HWF: total heat-wave days per summer", np.mean),
+    "HWD": ("HWD: longest event duration per summer (days)", np.mean),
+    "HWM": ("HWM: mean event-mean daily anomaly (K)", np.mean),
+    "HWA": ("HWA: hottest-day anomaly in the highest-mean event (K)", np.mean)}
 
 
 def heatwave_aspects(cfg, events: pd.DataFrame, series: pd.DataFrame, an: dict) -> pd.DataFrame:
-    """The five aspects of Perkins and Alexander (2013), one row per season (ERA5 year, or source, threshold, year,
-    member), from the events with onset in ``search_window``: HWN the number of events, HWF the sum of their days,
-    HWD the longest, HWM the mean over events of the event-mean T2m anomaly, HWA the peak daily anomaly of the
-    event with the largest event-mean anomaly. Magnitudes are anomalies against the series' own climatology (as
-    every diagnostic of ``event_metrics``: the model's drift removed), not absolute temperatures. A season
+    """Study adaptations of the five heat-wave aspects, using the Perkins-Alexander labels, one row per season
+    (ERA5 year, or source, threshold, year, member). HWN counts events, HWF sums their days, HWD is the longest
+    event, HWM equally averages event-mean daily T2m anomalies, and HWA is the peak daily anomaly in the event with
+    the highest mean anomaly. Magnitudes use each series' own climatology, not absolute temperatures. A season
     without an event has HWN = HWF = HWD = 0 and no HWM, HWA."""
     y0 = int(cfg.years[0])
     groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
@@ -996,14 +996,14 @@ def _event_info(ev) -> dict:
 
 
 def observed_event_2012(cfg, events: pd.DataFrame) -> dict:
-    """The observed target-year event: the ERA5 event with the largest accumulated exceedance (onset, end, days,
-    peak anomaly, onset warming); empty if ERA5 has none that year."""
+    """The observed target-year event: the ERA5 event with the largest cumulative threshold exceedance (K days;
+    onset, end, days, peak anomaly, onset warming); empty if ERA5 has none that year."""
     obs = events[(events.group == "ERA5") & (events.year == cfg.target_year)]
     return _event_info(obs.sort_values("accumulated_exceedance", ascending=False).iloc[0]) if len(obs) else {}
 
 
 def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[dict, pd.DataFrame]:
-    """The observed 2012 event (the largest accumulated exceedance with onset in ``search_window``) among all ERA5
+    """The observed 2012 event (the largest cumulative threshold exceedance with onset in ``search_window``) among all ERA5
     events, and the 2012 forecasts among the forecasts of the other observed events (percentile ranks)."""
     ty = cfg.target_year
     obs = events[events.group == "ERA5"]
@@ -1037,7 +1037,8 @@ def placement_2012(cfg, events: pd.DataFrame, per_event: pd.DataFrame) -> tuple[
 # statistic: (label, unit, the extreme direction for 2012's heat wave: +1 high, -1 low)
 RANKING_STATS = {
     "peak_anomaly": ("peak T anomaly", "K", 1), "onset_warming": ("onset warming (phase minus week before)", "K", 1),
-    "days": ("duration", "days", 1), "accumulated_exceedance": ("accumulated exceedance", "K day", 1),
+    "days": ("event duration", "days", 1),
+    "accumulated_exceedance": ("cumulative threshold exceedance", "K days", 1),
     "ridge_eddy_pre": ("eddy ridge, week before", "m", 1), "ridge_eddy_phase": ("eddy ridge, onset phase", "m", 1),
     "ridge_pre": ("ridge box Z500, week before", "m", 1), "ridge_phase": ("ridge box Z500, onset phase", "m", 1),
     "zdom_phase": ("CONUS map-box mean Z500, onset phase", "m", 1),
@@ -1387,7 +1388,7 @@ def plot_reference(cfg, ref: xr.Dataset, compat: pd.DataFrame, labels: dict, *, 
     return fig
 
 
-REP_PANELS = (("events_per_summer", "events per summer"), ("days", "duration (days)"),
+REP_PANELS = (("events_per_summer", "events per summer"), ("days", "mean event duration (days)"),
               ("onset_warming", "warming across onset, own clim (K)"),
               ("onset_phase_anomaly", "onset-phase T2m, own clim (K)"), ("peak_anomaly", "peak T2m, own clim (K)"),
               ("onset_phase_anomaly_detect", "onset-phase T2m, detection ref.* (K)"),
