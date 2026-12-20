@@ -407,9 +407,10 @@ def _targets(t: np.ndarray, clim: np.ndarray, thr: np.ndarray, valid: np.ndarray
     return {n: np.where(valid, v, np.nan) for n, v in out.items()}
 
 
-def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray) -> xr.Dataset:
+def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray, ref: xr.Dataset | None = None) -> xr.Dataset:
     """Per-cell ACC (and ACC with the linear trend removed from both) of the June-July targets, per source,
-    with the region index of every cell."""
+    with the region index of every cell. ``ref``: the shared LOYO reference (``heatwave_local.local_reference``),
+    else built here."""
     h, q, k = cfg.half_window, cfg.percentile, cfg.min_event_days
     a, b = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
     cells = np.nonzero(regions.ravel() >= 0)[0]
@@ -419,14 +420,24 @@ def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray) -> xr.Dat
     def flat(x):                                                                   # (..., lat, lon) -> (..., cell)
         return x.reshape(x.shape[:-2] + (-1,))[..., cells]
 
+    if ref is not None:
+        sub = np.nonzero(ref.cell_region.values >= 0)[0]
+        assert np.array_equal(ref.cell_flat.values[sub], cells), "reference cells differ from the region cells"
     o = flat(obs["T"].values.astype("float64"))[:, None]                           # (year, 1, day, cell)
-    o_clim, o_thr = loyo_mean_cells(o, h)[:, None], loyo_quantile_cells(o, q, h)[:, None]
+    if ref is None:
+        o_clim, o_thr = loyo_mean_cells(o, h)[:, None], loyo_quantile_cells(o, q, h)[:, None]
+    else:
+        o_clim, o_thr = ref.obs_clim.values[..., sub][:, None], ref.obs_thr.values[..., sub][:, None]
     o_tg = {n: v[:, 0] for n, v in _targets(o, o_clim, o_thr, np.isfinite(o).any(2), a, b, k).items()}
     acc = np.full((len(model), len(TARGETS), 2, nlat * nlon), np.nan)
     for i, (s, ds) in enumerate(model.items()):
-        print(f"[COMPUTE] {s}: LOYO climatology and {q:.0%} threshold on {cells.size} cells", flush=True)
         m = flat(ds["T"].values.astype("float64"))                                  # (year, member, day, cell)
-        m_clim, m_thr = loyo_mean_cells(m, h)[:, None], loyo_quantile_cells(m, q, h)[:, None]
+        if ref is None:
+            print(f"[COMPUTE] {s}: LOYO climatology and {q:.0%} threshold on {cells.size} cells", flush=True)
+            m_clim, m_thr = loyo_mean_cells(m, h)[:, None], loyo_quantile_cells(m, q, h)[:, None]
+        else:
+            r = ref.sel(source=s)
+            m_clim, m_thr = r.model_clim.values[..., sub][:, None], r.model_thr.values[..., sub][:, None]
         m_tg = _targets(m, m_clim, m_thr, np.isfinite(m).any(2), a, b, k)
         for j, n in enumerate(TARGETS):
             with warnings.catch_warnings():

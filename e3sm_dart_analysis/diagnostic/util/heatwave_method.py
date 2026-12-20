@@ -2,7 +2,7 @@
 
 From a 1 May start, June-July is a 1-3-month lead: the forecastable quantity is the heat wave statistics of the
 season (HWN, HWF), verified from the ensemble distribution over 1980-2018, not the calendar dates of individual
-events. Onset dates serve as an anchor for compositing processes (02b-02g) and are verified only against chance (05).
+events. Onset dates serve as an anchor for compositing processes (02b-02h) and are verified only against chance (05).
 
 * ``detection_examples``: the detection, step by step, on ERA5 example years and on one member of the target year
   (raw temperature, leave-one-year-out climatology and percentile, exceedance, the runs kept and the counted onsets);

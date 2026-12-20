@@ -400,6 +400,18 @@ def event_table(cfg, model: dict, obs: xr.Dataset, an: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def add_event_mean(cfg, events: pd.DataFrame, an: dict) -> pd.DataFrame:
+    """``events`` with ``event_mean_anomaly``: the mean daily T2m anomaly over the event against the series' own
+    climatology (the anomaly of the diagnostic metrics; HWM averages it over a season's events). Derived from the
+    cached events, so adding it changes no other column or product."""
+    y0 = int(cfg.years[0])
+    out = np.full(len(events), np.nan)
+    for n, r in enumerate(events.itertuples()):
+        a = an["obs"]["TREFHT"][r.year - y0] if r.group == "ERA5" else an[r.group]["TREFHT"][r.year - y0, r.member]
+        out[n] = np.nanmean(a[int(r.onset_index):int(r.onset_index) + int(r.days)])
+    return events.assign(event_mean_anomaly=out)
+
+
 def series_table(cfg, model: dict, obs: xr.Dataset) -> pd.DataFrame:
     """Every series analysed (ERA5 years; source, year, member with data): the denominators of the event rates."""
     rows = [dict(group="ERA5", year=int(y), member=-1) for y in obs.year.values]
@@ -452,13 +464,17 @@ REP_METRICS = {   # metric: (statistic, compare as ratio to ERA5)
     "shflx_pre": (np.median, False), "ridge_pre": (np.median, False), "ridge_phase": (np.median, False),
     "ridge_eddy_pre": (np.median, False), "ridge_eddy_phase": (np.median, False), "zdom_pre": (np.median, False),
     "zdom_phase": (np.median, False),
-    "ef_pre_raw": (np.median, False), "precip_antecedent_raw": (np.median, False)}
+    "ef_pre_raw": (np.median, False), "precip_antecedent_raw": (np.median, False),
+    "event_mean_anomaly": (np.median, True), "accumulated_exceedance": (np.median, True)}
 
 
 # One concrete event metric per 02 sub-notebook: name -> (description, [(REP_METRICS column, panel label)]). The
 # columns of a metric are the same quantity against another reference, in another phase or as an absolute value.
 EVENT_METRICS = {
     "duration": ("mean event duration", [("days", "mean event duration (days)")]),
+    "event_mean_t2m": ("event-mean T2m anomaly", [("event_mean_anomaly", "event-mean T2m, own clim (K)")]),
+    "exceedance": ("cumulative threshold exceedance", [("accumulated_exceedance",
+                                                         "cumulative exceedance, detection threshold (K day)")]),
     "onset_warming": ("warming across the onset", [("onset_warming", "warming across onset, own clim (K)")]),
     "onset_phase_t2m": ("onset-phase T2m anomaly", [("onset_phase_anomaly", "onset-phase T2m, own clim (K)"),
                                                      ("onset_phase_anomaly_detect", "onset-phase T2m, detection ref.* (K)")]),
@@ -748,6 +764,153 @@ def composites(cfg, events: pd.DataFrame, an: dict) -> xr.Dataset:
     return xr.Dataset(dict(composite=(("group", "variable", "lag", "stat"), out)),
                       coords=dict(group=[f"{g}|{m}" for g, m in groups], variable=list(COMPOSITE_VARS), lag=lags,
                                   stat=["mean", "lo", "hi"]))
+
+
+# ---------------------------------------------------------------------------
+# Soil water around the onset: 0-100 cm (root-zone proxy) and 0-10 cm, full and common samples
+# ---------------------------------------------------------------------------
+SOIL_VARS = ("ROOTSM", "SOILWATER_10CM")
+SOIL_LABELS = {"ROOTSM": "0-100 cm soil water (root-zone proxy)", "SOILWATER_10CM": "0-10 cm surface soil water"}
+SOIL_SAMPLES = ("full", "common")
+SOIL_PRE = (-7, -1)          # pre-onset window (lags, days) of the event table
+
+
+def soil_series(model: dict, obs: xr.Dataset, land: dict) -> dict:
+    """{group: {variable: raw array}} of ``SOIL_VARS``: ERA5-Land (year, day), each source (year, member, day).
+    ``land``: ``MemberFields.land()`` (0-``rootzone_depth_cm`` ROOTSM); 0-10 cm from the regional series."""
+    out = {"ERA5": {"ROOTSM": land["ERA5"]["ROOTSM"].values, "SOILWATER_10CM": obs["SOILWATER_10CM"].values}}
+    for s, ds in model.items():
+        out[s] = {"ROOTSM": land[s]["ROOTSM"].values, "SOILWATER_10CM": ds["SOILWATER_10CM"].values}
+    return out
+
+
+def soil_common_years(cfg, series: dict) -> np.ndarray:
+    """Years where every group has both soil variables over the whole series (a source: at least one member).
+    Missing model output (e.g. JRA55_FOSIRL 1980, 1982, 1983, 2004-2009) is never filled."""
+    years = np.arange(cfg.years[0], cfg.years[1] + 1)
+    ok = np.ones(years.size, bool)
+    for g, d in series.items():
+        for v in SOIL_VARS:
+            full = np.isfinite(d[v]).all(-1)
+            ok &= full if full.ndim == 1 else full.any(1)
+    return years[ok]
+
+
+def _soil_anomaly(cfg, x: np.ndarray, keep: np.ndarray) -> np.ndarray:
+    """(year, member, day) anomaly against the LOYO climatology built only from the years in ``keep``."""
+    x = np.where(keep[:, None, None], x, np.nan)
+    return x - loyo_mean(x, cfg.half_window)[:, None, :]
+
+
+def soil_composites(cfg, events: pd.DataFrame, series: dict) -> tuple[xr.Dataset, pd.DataFrame]:
+    """Onset-aligned soil water anomalies of ERA5 events (ERA5-Land) and model-threshold member events, for
+    ``SOIL_VARS`` and two samples: ``full`` (every year with data, LOYO climatology over the available years) and
+    ``common`` (only the years where ERA5-Land and every source have data, the LOYO climatology rebuilt within
+    them). Returns the composites (mean and year-cluster 5-95 %, with event and year counts) and a per-event
+    table: the pre-onset (``SOIL_PRE``) mean anomaly and its LOYO percentile among the same calendar window of the
+    other years (all members) of the same group and sample. Model and ERA5-Land soils differ (texture, porosity,
+    layer water capacity), so levels are not compared; anomalies and percentiles are."""
+    years = np.arange(cfg.years[0], cfg.years[1] + 1)
+    y0 = int(years[0])
+    common = np.isin(years, soil_common_years(cfg, series))
+    l0, l1 = cfg.composite_lags
+    lags = np.arange(l0, l1 + 1)
+    p0, p1 = SOIL_PRE
+    groups = [("ERA5", "observed")] + [(s, "model") for s in cfg.sources]
+    shape = (len(SOIL_SAMPLES), len(SOIL_VARS), len(groups))
+    comp = np.full(shape + (lags.size, 3), np.nan)
+    n_ev, n_yr = np.zeros(shape, int), np.zeros(shape, int)
+    rows = []
+    for si, sample in enumerate(SOIL_SAMPLES):
+        for vi, v in enumerate(SOIL_VARS):
+            for gi, (g, thr) in enumerate(groups):
+                raw = series[g][v].astype("float64")
+                raw = raw if raw.ndim == 3 else raw[:, None, :]
+                has = np.isfinite(raw).all(-1)                                   # (year, member)
+                keep = common if sample == "common" else has.any(1)
+                a = _soil_anomaly(cfg, raw, keep)
+                e = events[(events.group == g) & (events.threshold == thr)]
+                e = e[[keep[r.year - y0] and has[r.year - y0, max(r.member, 0)] for r in e.itertuples()]]
+                if e.empty:
+                    continue
+                seg = np.full((len(e), lags.size), np.nan)
+                for k, r in enumerate(e.itertuples()):
+                    i, j = r.year - y0, max(r.member, 0)
+                    idx = r.onset_index + lags
+                    ok = (idx >= 0) & (idx < cfg.n_days)
+                    seg[k, ok] = a[i, j, idx[ok]]
+                    w0, w1 = r.onset_index + p0, r.onset_index + p1 + 1
+                    val = float(np.mean(a[i, j, w0:w1]))
+                    other = keep.copy()
+                    other[i] = False
+                    pool = np.nanmean(a[other][:, :, w0:w1], -1).ravel()
+                    pool = pool[np.isfinite(pool)]
+                    rows.append(dict(sample=sample, variable=v, group=g, threshold=thr, year=r.year,
+                                     member=r.member, onset_index=r.onset_index, pre_anomaly=val,
+                                     pre_percentile=100.0 * float(np.mean(pool < val)) if pool.size else np.nan,
+                                     pool_size=int(pool.size)))
+                by = _boot_years(e.year, cfg.n_boot, seed=gi)
+                g_idx = _year_groups(e.year.values)
+                boot = np.stack([np.nanmean(seg[np.concatenate([g_idx[y] for y in ys])], 0) for ys in by])
+                comp[si, vi, gi, :, 0] = np.nanmean(seg, 0)
+                comp[si, vi, gi, :, 1:] = np.nanquantile(boot, [0.05, 0.95], axis=0).T
+                n_ev[si, vi, gi], n_yr[si, vi, gi] = len(e), e.year.nunique()
+    dims = ("sample", "variable", "group")
+    ds = xr.Dataset(dict(composite=(dims + ("lag", "stat"), comp, dict(units="kg m-2")),
+                         n_events=(dims, n_ev), n_years=(dims, n_yr)),
+                    coords=dict(sample=list(SOIL_SAMPLES), variable=list(SOIL_VARS),
+                                group=[f"{g}|{m}" for g, m in groups], lag=lags, stat=["mean", "lo", "hi"]),
+                    attrs=dict(common_years=" ".join(str(y) for y in years[common]),
+                               note="anomalies against the LOYO climatology of the sample's years; no gap filling"))
+    return ds, pd.DataFrame(rows)
+
+
+def soil_summary(cfg, table: pd.DataFrame) -> pd.DataFrame:
+    """Median pre-onset anomaly and LOYO percentile per (sample, variable, group) with year-cluster 5-95 %
+    intervals, and the numbers of events and years."""
+    rows = []
+    for (sample, v, g), d in table.groupby(["sample", "variable", "group"], sort=False):
+        r = dict(sample=sample, variable=v, label=SOIL_LABELS[v], group=g, n_events=len(d),
+                 n_years=d.year.nunique())
+        by = _boot_years(d.year, cfg.n_boot)
+        for c in ("pre_anomaly", "pre_percentile"):
+            est, lo, hi, _ = cluster_stat(d[c].values, d.year.values, np.median, n_boot=cfg.n_boot, boot_years=by)
+            r.update({c: est, f"{c}_lo": lo, f"{c}_hi": hi})
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def plot_soil_composites(cfg, comp: xr.Dataset, labels: dict, *, samples=SOIL_SAMPLES, title: str, figsize=None):
+    """Rows: ``SOIL_VARS``; columns: ``samples``. Onset-aligned soil water anomaly (kg m-2), mean and year-cluster
+    5-95 % of ERA5 events (ERA5-Land) and model-threshold member events, with the event and year counts; grey
+    span: the pre-onset window ``SOIL_PRE`` of the event table."""
+    import matplotlib.pyplot as plt
+    fig, axes = plt.subplots(len(comp.variable), len(samples), figsize=figsize or (6.5 * len(samples), 4.2 * len(comp.variable)),
+                             squeeze=False, sharex=True, layout="constrained")
+    lag = comp.lag.values
+    for r, v in enumerate(comp.variable.values):
+        for c, sm in enumerate(samples):
+            ax = axes[r, c]
+            ax.axvspan(SOIL_PRE[0] - 0.5, SOIL_PRE[1] + 0.5, color="0.9")
+            ax.axhline(0, color="0.5", lw=0.8)
+            ax.axvline(0, color="0.5", lw=0.8, ls="--")
+            for g in comp.group.values:
+                src = str(g).split("|")[0]
+                x = comp.composite.sel(sample=sm, variable=v, group=g)
+                n_e = int(comp.n_events.sel(sample=sm, variable=v, group=g))
+                n_y = int(comp.n_years.sel(sample=sm, variable=v, group=g))
+                col = COLORS.get(src, "0.3")
+                ax.plot(lag, x.sel(stat="mean"), color=col, lw=2,
+                        label=f"{labels.get(src, src)} ({n_e} events, {n_y} years)")
+                ax.fill_between(lag, x.sel(stat="lo"), x.sel(stat="hi"), color=col, alpha=0.15, lw=0)
+            ax.set_title(f"{SOIL_LABELS[str(v)]}, {sm} sample", fontsize="medium")
+            ax.legend(fontsize="small", loc="lower left")
+            if c == 0:
+                ax.set_ylabel("anomaly (kg m$^{-2}$)")
+            if r == len(comp.variable) - 1:
+                ax.set_xlabel("days from onset")
+    fig.suptitle(title)
+    return fig
 
 
 # ---------------------------------------------------------------------------
@@ -1061,6 +1224,140 @@ def event_skill_summary(cfg, es: pd.DataFrame) -> pd.DataFrame:
     return per, pd.DataFrame(rows)
 
 
+def run_onsets(anom: np.ndarray, thr: np.ndarray, min_days: int) -> np.ndarray:
+    """(…, day) -> bool: first day of every run of at least ``min_days`` days with ``anom > thr`` (any date)."""
+    hot = np.isfinite(anom) & np.isfinite(thr) & (anom > thr)
+    flat = hot.reshape(-1, hot.shape[-1])
+    out = np.zeros(flat.shape, bool)
+    for r in range(flat.shape[0]):
+        x = np.concatenate([[False], flat[r], [False]]).astype(np.int8)
+        d = np.diff(x)
+        starts, ends = np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]
+        out[r, starts[ends - starts >= min_days]] = True
+    return out.reshape(hot.shape)
+
+
+ONSET_STATUS = ("matched", "mistimed", "no event")
+
+
+def onset_forecast(cfg, model: dict, events: pd.DataFrame, an: dict) -> pd.DataFrame:
+    """Observed-onset forecast assessment: each ERA5 event's onset (search window) is a fixed verification anchor;
+    every member with output of every source is kept. Member events are runs of at least ``min_event_days`` days
+    above the model threshold (model climatology), with onset on any day. For each tolerance W of
+    ``onset_windows`` a member is ``matched`` (an onset within +-W days of the observed onset), ``mistimed`` (no
+    such onset, but an onset in ``search_window``) or ``no event`` (no onset in ``search_window``);
+    ``onset_error`` is the signed nearest member onset minus the observed one (any date, NaN without onset).
+    ``chance`` (primary, calendar leave-one-year-out): the fraction of the same source's member series of the
+    other years with an onset within the same calendar dates +-W, i.e. the seasonal base rate of a match."""
+    y0 = int(cfg.years[0])
+    k_lo, k_hi = (_mmdd_index(cfg, d) for d in cfg.search_window)
+    obs_ev = events[events.group == "ERA5"]
+    rows = []
+    for s in model:
+        a = an[s]["TREFHT"]                                                       # (year, member, day)
+        thr = an[(s, "thr_model")]                                               # (year, day)
+        ons = run_onsets(a, thr[:, None, :], cfg.min_event_days)
+        has = np.isfinite(a).any(-1)                                             # (year, member)
+        cum = np.concatenate([np.zeros(ons.shape[:2] + (1,), int), np.cumsum(ons, -1)], -1)
+        for r in obs_ev.itertuples():
+            i, k = r.year - y0, r.onset_index
+            other = has.copy()
+            other[i] = False
+            for W in cfg.onset_windows:
+                lo, hi = max(k - W, 0), min(k + W, cfg.n_days - 1)
+                hit = (cum[:, :, hi + 1] - cum[:, :, lo]) > 0                    # (year, member)
+                chance = float(hit[other].mean())
+                for j in np.nonzero(has[i])[0]:
+                    o = np.nonzero(ons[i, j])[0]
+                    err = o - k
+                    near = float(err[np.lexsort((err, np.abs(err)))[0]]) if o.size else np.nan
+                    status = ("matched" if hit[i, j] else
+                              "mistimed" if ((o >= k_lo) & (o <= k_hi)).any() else "no event")
+                    rows.append(dict(source=s, year=int(r.year), obs_onset=r.onset, obs_onset_index=int(k),
+                                     obs_days=int(r.days), member=int(j), window=int(W), status=status,
+                                     matched=status == "matched", onset_error=near, chance=chance))
+    return pd.DataFrame(rows)
+
+
+def onset_forecast_summary(cfg, of: pd.DataFrame, es: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Per observed event and window (members averaged): the onset probability P (fraction of members matched),
+    the primary chance, P - chance and the fractions of mistimed and no-event members. With the event-skill
+    table ``es`` the secondary pair is added: the old overlap match (``P_overlap``, an event overlapping the
+    observed one +- ``onset_tolerance_days``, independent of W) against its own sliding chance (``chance_sliding``,
+    ``onset_metrics``); the two definitions are compared only within each pair. Then per (source, window) the mean over
+    events with year-cluster 5-95 % intervals."""
+    per = (of.groupby(["source", "window", "year", "obs_onset"], sort=False)
+             .agg(P=("matched", "mean"), chance=("chance", "first"),
+                  mistimed=("status", lambda x: float((x == "mistimed").mean())),
+                  no_event=("status", lambda x: float((x == "no event").mean())),
+                  members=("member", "size"), obs_days=("obs_days", "first"))
+             .reset_index())
+    per["P_minus_chance"] = per.P - per.chance
+    stats = ["P", "chance", "P_minus_chance", "mistimed", "no_event"]
+    if es is not None and len(es):
+        sl = (es.groupby(["source", "year", "obs_onset"])
+                .agg(P_overlap=("matched", "mean"), chance_sliding=("chance_match", "mean")))
+        per = per.join(sl, on=["source", "year", "obs_onset"])
+        per["overlap_minus_chance_sliding"] = per.P_overlap - per.chance_sliding
+        stats += ["P_overlap", "chance_sliding", "overlap_minus_chance_sliding"]
+    rows = []
+    for (s, W), p in per.groupby(["source", "window"], sort=False):
+        by = _boot_years(p.year, cfg.n_boot)
+        for name in stats:
+            est, lo, hi, _ = cluster_stat(p[name].values, p.year.values, np.mean, n_boot=cfg.n_boot, boot_years=by)
+            rows.append(dict(source=s, window=int(W), statistic=name, value=est, lo=lo, hi=hi, n_events=len(p),
+                             n_years=p.year.nunique()))
+    return per, pd.DataFrame(rows)
+
+
+def plot_onset_forecast(cfg, per: pd.DataFrame, summ: pd.DataFrame, labels: dict, *, title: str, figsize=None):
+    """(a) onset probability and chance by tolerance window; (b) member outcome fractions; (c) P - chance of each
+    observed event at the primary window (stars: the target year)."""
+    wins = list(cfg.onset_windows)
+    fig, axes = plt.subplots(1, 3, figsize=figsize or (19, 5.8))
+    ax = axes[0]
+    for k, s in enumerate(cfg.sources):
+        for stat, mk, mfc, off in (("P", "o", None, -0.12), ("chance", "s", "white", 0.12)):
+            d = summ[(summ.source == s) & (summ.statistic == stat)].set_index("window").reindex(wins)
+            x = np.arange(len(wins)) + off + 0.05 * (k - 0.5)
+            ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt=mk, color=COLORS[s],
+                        mfc=mfc or COLORS[s], capsize=3, label=f"{labels.get(s, s)}: {'P' if stat == 'P' else 'chance'}")
+    ax.set_xticks(range(len(wins)))
+    ax.set_xticklabels([f"+-{w} d" for w in wins])
+    ax.set_ylabel("fraction of members")
+    ax.set_title("(a) onset probability P and calendar chance")
+    ax.legend(frameon=False, fontsize="small")
+    ax = axes[1]
+    width = 0.8 / len(cfg.sources)
+    for k, s in enumerate(cfg.sources):
+        bottom = np.zeros(len(wins))
+        for stat, alpha in (("P", 1.0), ("mistimed", 0.55), ("no_event", 0.2)):
+            d = summ[(summ.source == s) & (summ.statistic == stat)].set_index("window").reindex(wins).value.values
+            x = np.arange(len(wins)) + (k - (len(cfg.sources) - 1) / 2) * width
+            ax.bar(x, d, width * 0.95, bottom=bottom, color=COLORS[s], alpha=alpha,
+                   label=f"{labels.get(s, s)}: {stat.replace('P', 'matched').replace('_', ' ')}")
+            bottom += d
+    ax.set_xticks(range(len(wins)))
+    ax.set_xticklabels([f"+-{w} d" for w in wins])
+    ax.set_ylim(0, 1.0)
+    ax.set_title("(b) member outcomes: matched, mistimed, no event")
+    ax.legend(frameon=False, fontsize="x-small", ncol=2)
+    ax = axes[2]
+    w0 = 7 if 7 in wins else wins[len(wins) // 2]
+    for s in cfg.sources:
+        p = per[(per.source == s) & (per.window == w0)]
+        ax.scatter(p.year, p.P_minus_chance, color=COLORS[s], s=30, alpha=0.75, label=labels.get(s, s))
+        p12 = p[p.year == cfg.target_year]
+        ax.scatter(p12.year, p12.P_minus_chance, color=COLORS[s], s=170, marker="*", edgecolor="k", zorder=5)
+    ax.axhline(0, color="0.5", ls="--")
+    ax.set_xlabel("year")
+    ax.set_title(f"(c) P - chance of each observed onset (+-{w0} d); stars: {cfg.target_year}")
+    ax.legend(frameon=False)
+    fig.suptitle(title)
+    fig.tight_layout()
+    return fig
+
+
 # ---------------------------------------------------------------------------
 # 2012 against the historical distributions; the implication table
 # ---------------------------------------------------------------------------
@@ -1123,10 +1420,10 @@ RANKING_STATS = {
     "ridge_pre": ("ridge box Z500, week before", "m", 1), "ridge_phase": ("ridge box Z500, onset phase", "m", 1),
     "zdom_phase": ("CONUS map-box mean Z500, onset phase", "m", 1),
     "precip_antecedent": ("antecedent rain (30 days) anomaly", "mm/day", -1),
-    "sm_pre": ("soil water 0-10 cm anomaly (3 days before)", "kg/m2", -1),
-    "sm_pre_raw": ("soil water 0-10 cm, absolute", "kg/m2", -1),
-    "rootsm_pre": ("root-zone soil water anomaly (week before)", "kg/m2", -1),
-    "rootsm_pre_raw": ("root-zone soil water, absolute (week before)", "kg/m2", -1),
+    "sm_pre": ("0-10 cm surface soil water anomaly (3 days before)", "kg/m2", -1),
+    "sm_pre_raw": ("0-10 cm surface soil water, absolute", "kg/m2", -1),
+    "rootsm_pre": ("0-100 cm soil water (root-zone proxy) anomaly (week before)", "kg/m2", -1),
+    "rootsm_pre_raw": ("0-100 cm soil water (root-zone proxy), absolute (week before)", "kg/m2", -1),
     "ef_pre": ("EF anomaly (week before)", "1", -1), "ef_pre_raw": ("EF, absolute (week before)", "1", -1),
     "shflx_pre": ("sensible heat anomaly (week before)", "W/m2", 1),
 }
@@ -1359,10 +1656,12 @@ class HeatwaveHistory:
         return pd.DataFrame(rows)
 
     def events(self) -> pd.DataFrame:
-        return cached_table(self.data_dir / "history_events.csv",
-                            lambda: event_table(self.cfg, self.model(), self.obs(), self.anomalies_eddy()),
-                            self.event_stamp,
-                            force=self._force("events"))
+        """Every regional event (``event_table``) with ``event_mean_anomaly`` (``add_event_mean``)."""
+        ev = cached_table(self.data_dir / "history_events.csv",
+                          lambda: event_table(self.cfg, self.model(), self.obs(), self.anomalies_eddy()),
+                          self.event_stamp,
+                          force=self._force("events"))
+        return add_event_mean(self.cfg, ev, self.anomalies())
 
     def series(self) -> pd.DataFrame:
         return series_table(self.cfg, self.model(), self.obs())
@@ -1417,6 +1716,26 @@ class HeatwaveHistory:
         return cached_dataset(self.data_dir / "history_composites.nc",
                               lambda: composites(self.cfg, self.events(), self.anomalies_eddy()), self.event_stamp,
                               force=self._force("composites"))
+
+    def soil_composites(self) -> tuple[xr.Dataset, pd.DataFrame]:
+        """``soil_composites`` (history_soil_composites.nc, history_soil_preonset.csv): 0-100 cm (root-zone proxy)
+        and 0-10 cm soil water around the onset, full and common samples."""
+        from util.heatwave_member_fields import MemberFields
+        mf = MemberFields(self)
+        stamp = self.event_stamp + mf.land_stamp + "|soil1"
+        if not hasattr(self, "_soil"):
+            build = lambda: soil_composites(self.cfg, self.events(), soil_series(self.model(), self.obs(), mf.land()))
+            force = self._force("soil_composites")
+            path, tpath = self.data_dir / "history_soil_composites.nc", self.data_dir / "history_soil_preonset.csv"
+            box = {}
+            ds = cached_dataset(path, lambda: box.setdefault("r", build())[0], stamp, force=force)
+            tab = cached_table(tpath, lambda: (box["r"] if "r" in box else build())[1], stamp,
+                               force=force or "r" in box)
+            self._soil = (ds, tab)
+        return self._soil
+
+    def soil_summary(self) -> pd.DataFrame:
+        return soil_summary(self.cfg, self.soil_composites()[1])
 
     def probability_skill(self) -> pd.DataFrame:
         return cached_table(self.data_dir / "history_probability_skill.csv",
@@ -1511,6 +1830,13 @@ class HeatwaveHistory:
                             lambda: event_skill(self.cfg, self.model(), self.events(), self.anomalies()), self.stamp,
                             force=self._force("event_skill"))
 
+    def onset_forecast(self) -> pd.DataFrame:
+        """``onset_forecast`` (history_onset_forecast.csv): every member at every observed onset, +-W windows."""
+        return cached_table(self.data_dir / "history_onset_forecast.csv",
+                            lambda: onset_forecast(self.cfg, self.model(), self.events(), self.anomalies()),
+                            self.event_stamp + self.cfg.stamp("onset_windows") + "|onsetfc1",
+                            force=self._force("onset_forecast"))
+
     def _grid_inputs(self) -> tuple[dict, xr.Dataset, np.ndarray]:
         """Gridded model temperature, ERA5 / ERA5-Land inputs and the region index (``history_grid_*.nc``)."""
         if not hasattr(self, "_grid_in"):
@@ -1549,10 +1875,126 @@ class HeatwaveHistory:
 
         def build():
             model, obs, regions = self._grid_inputs()
-            return G.grid_skill(self.cfg, model, obs, regions)
+            return G.grid_skill(self.cfg, model, obs, regions, self.local_reference())
 
         return cached_dataset(self.data_dir / "history_grid_skill.nc", build,
                               self.stamp + self.cfg.stamp("map_box") + G._GRID_VERSION, force=self._force("grid_skill"))
+
+    # local (grid-point) heat waves ---------------------------------------------
+    @property
+    def local_stamp(self) -> str:
+        from util import heatwave_local as L
+        return self.stamp + self.cfg.stamp("map_box") + L._VERSION
+
+    def central_grid(self) -> np.ndarray:
+        """The central-US land mask (``region``) on the map grid: the cells of the regional mean."""
+        _, obs, _ = self._grid_inputs()
+        return region_masks([self.cfg.region], obs.lat.values, obs.lon.values,
+                            land_support_dir=self.cfg.paths.land_support_dir).isel(region=0).values
+
+    def local_reference(self) -> xr.Dataset:
+        """Per-cell LOYO climatology and threshold of ERA5 and every source (``heatwave_local.local_reference``),
+        shared by the local heat waves and ``grid_skill``: ``history_local_reference.nc``."""
+        from util import heatwave_local as L
+        if not hasattr(self, "_local_ref"):
+            def build():
+                model, obs, regions = self._grid_inputs()
+                return L.local_reference(self.cfg, model, obs, regions, self.central_grid())
+            self._local_ref = cached_dataset(self.data_dir / "history_local_reference.nc", build, self.local_stamp,
+                                             force=self._force("local_reference"))
+        return self._local_ref
+
+    def local(self) -> dict:
+        """Local heat waves per group, ERA5 and every source with its own threshold (``heatwave_local.local_group``):
+        ``history_local_<group>.nc``."""
+        from util import heatwave_local as L
+        if not hasattr(self, "_local"):
+            ref = self.local_reference()
+            out = {}
+            for g in ("ERA5",) + tuple(self.cfg.sources):
+                def build(g=g):
+                    model, obs, _ = self._grid_inputs()
+                    t, c, h, members = L.group_inputs(model, obs, ref, g)
+                    print(f"[COMPUTE] {g}: local heat waves on {t.shape[-1]} cells", flush=True)
+                    return L.local_group(self.cfg, t, c, h, obs.year.values, members)
+                out[g] = cached_dataset(self.data_dir / f"history_local_{g}.nc", build, self.local_stamp,
+                                        force=self._force("local", g))
+            self._local = out
+        return self._local
+
+    def local_coverage(self) -> pd.DataFrame:
+        """Daily central-US heat-wave and onset coverage per season (``heatwave_local.coverage_table``):
+        ``history_local_coverage.csv``."""
+        from util import heatwave_local as L
+        return cached_table(self.data_dir / "history_local_coverage.csv",
+                            lambda: L.coverage_table(self.cfg, self.local(), self.local_reference()),
+                            self.local_stamp, force=self._force("local_coverage"))
+
+    def local_indices(self) -> pd.DataFrame:
+        """Central-US seasonal local indices per season (``heatwave_local.central_indices``):
+        ``history_local_indices.csv``."""
+        from util import heatwave_local as L
+        return cached_table(self.data_dir / "history_local_indices.csv",
+                            lambda: L.central_indices(self.cfg, self.local(), self.local_reference(),
+                                                      self.local_coverage()),
+                            self.local_stamp, force=self._force("local_indices"))
+
+    def local_seasons(self) -> pd.DataFrame:
+        """The regional aspects (ERA5; model threshold) joined with the central-US local indices, per season."""
+        asp = self.aspects()
+        asp = asp[(asp.group == "ERA5") | (asp.threshold == "model")]
+        return asp.merge(self.local_indices(), on=["group", "threshold", "year", "member"], how="left")
+
+    def local_seasonal_skill(self) -> pd.DataFrame:
+        """Skill of the central-US local indices with the regional HWN / HWF beside them
+        (``heatwave_method.seasonal_skill``; ERA5 LOYO reference): ``history_local_seasonal_skill.csv``."""
+        from util import heatwave_local as L
+        from util import heatwave_method as M
+        stats = ("HWF", "HWN") + tuple(L.CENTRAL_INDICES)
+        return cached_table(self.data_dir / "history_local_seasonal_skill.csv",
+                            lambda: M.seasonal_skill(self.cfg, self.local_seasons(), stats),
+                            self.local_stamp + self.event_stamp + "|aspects1|seasonal1",
+                            force=self._force("local_seasonal_skill"))
+
+    def local_seasonal_rank(self) -> pd.DataFrame:
+        """Every year's ensemble central-US local indices against ERA5 (``heatwave_method.seasonal_rank``):
+        ``history_local_seasonal_rank.csv``."""
+        from util import heatwave_local as L
+        from util import heatwave_method as M
+        return cached_table(self.data_dir / "history_local_seasonal_rank.csv",
+                            lambda: M.seasonal_rank(self.cfg, self.local_seasons(), tuple(L.CENTRAL_INDICES)),
+                            self.local_stamp + self.event_stamp + "|aspects1|seasonal1",
+                            force=self._force("local_seasonal_rank"))
+
+    def local_cell_skill(self) -> xr.Dataset:
+        """Per-cell skill of the local HWF / HWN (``heatwave_local.cell_skill``): ``history_local_cell_skill.nc``."""
+        from util import heatwave_local as L
+        return cached_dataset(self.data_dir / "history_local_cell_skill.nc",
+                              lambda: L.cell_skill(self.cfg, self.local()), self.local_stamp,
+                              force=self._force("local_cell_skill"))
+
+    def local_climatology(self) -> xr.Dataset:
+        """``heatwave_local.climatology`` (history_local_climatology.nc)."""
+        from util import heatwave_local as L
+        return cached_dataset(self.data_dir / "history_local_climatology.nc", lambda: L.climatology(self.local()),
+                              self.local_stamp + "|clim1", force=self._force("local_climatology"))
+
+    def local_coverage_composite(self) -> xr.Dataset:
+        """``heatwave_local.coverage_composite`` (history_local_coverage_composite.nc)."""
+        from util import heatwave_local as L
+        return cached_dataset(self.data_dir / "history_local_coverage_composite.nc",
+                              lambda: L.coverage_composite(self.cfg, self.local_coverage(), self.events()),
+                              self.local_stamp + self.event_stamp + "|covcomp1",
+                              force=self._force("local_coverage_composite"))
+
+    def local_lags(self) -> xr.Dataset:
+        """Local onset lag and participation of every cell for every regional event (``heatwave_local.onset_lags``):
+        ``history_local_lags.nc``."""
+        from util import heatwave_local as L
+        return cached_dataset(self.data_dir / "history_local_lags.nc",
+                              lambda: L.onset_lags(self.cfg, self.local(), self.events()),
+                              self.local_stamp + self.event_stamp + self.cfg.stamp("local_lag_window"),
+                              force=self._force("local_lags"))
 
     # bridge ------------------------------------------------------------------
     def domain(self) -> dict:
@@ -1748,7 +2190,7 @@ def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str =
     return fig
 
 
-COMP_LABELS = {"TREFHT": "TREFHT anomaly (K)", "PRECT": "rain anomaly (mm/day)", "SOILWATER_10CM": "soil water 0-10 cm (kg/m2)",
+COMP_LABELS = {"TREFHT": "TREFHT anomaly (K)", "PRECT": "rain anomaly (mm/day)", "SOILWATER_10CM": "0-10 cm surface soil water (kg/m2)",
                "EF": "evaporative fraction", "SHFLX": "sensible heat (W/m2)", "Z500": "ridge-box Z500 (m)",
                "Z500_eddy": "eddy ridge: ridge box - CONUS mean (m)", "Z500_dom": "CONUS-mean Z500 (m)"}
 
@@ -1806,7 +2248,9 @@ def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
 __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "event_table", "representation_summary",
            "composites", "probability_skill", "event_skill", "event_skill_summary", "placement_2012", "implication",
            "compatibility", "plot_reference", "plot_event_metric", "plot_aspect", "plot_composites", "plot_onset_skill",
-           "plot_activity_skill", "plot_2012"]
+           "plot_activity_skill", "plot_2012", "add_event_mean", "SOIL_VARS", "SOIL_LABELS", "soil_series",
+           "soil_common_years", "soil_composites", "soil_summary", "plot_soil_composites", "run_onsets", "onset_forecast",
+           "onset_forecast_summary", "plot_onset_forecast"]
 
 
 # ---------------------------------------------------------------------------

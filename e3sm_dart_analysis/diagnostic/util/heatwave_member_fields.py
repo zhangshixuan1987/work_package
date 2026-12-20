@@ -49,9 +49,9 @@ _MODEL_FIELD = {"Z500": ("Z500", "atm", None), "TREFHT": ("TREFHT", "atm", None)
                 "U850": ("U", "atm", 85000.0), "V850": ("V", "atm", 85000.0)}
 LAND_VARS = ("ROOTSM", "FSDS", "FSNS", "FLNS", "RN")
 LAND_UNITS = {"ROOTSM": "kg m-2", "FSDS": "W m-2", "FSNS": "W m-2", "FLNS": "W m-2", "RN": "W m-2"}
-LAND_LABELS = {"ROOTSM": "root-zone soil water", "FSDS": "downward SW", "FSNS": "net SW", "FLNS": "net LW (up)",
+LAND_LABELS = {"ROOTSM": "0-100 cm soil water (root-zone proxy)", "FSDS": "downward SW", "FSNS": "net SW", "FLNS": "net LW (up)",
                "RN": "net radiation", "LHFLX": "latent heat", "SHFLX": "sensible heat", "EF": "EF",
-               "SOILWATER_10CM": "soil water 0-10 cm", "TREFHT": "T2m"}
+               "SOILWATER_10CM": "0-10 cm surface soil water", "TREFHT": "T2m"}
 CIRC_CLASSES = ("ERA5-like", "weak", "mistimed", "misplaced", "other pattern")
 CLASS_MARKERS = {"ERA5-like": "*", "weak": "o", "mistimed": "s", "misplaced": "D", "other pattern": "X"}
 
