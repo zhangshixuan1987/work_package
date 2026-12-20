@@ -162,9 +162,9 @@ threshold more often in June. The land results do not change sign (the EF part i
 **Windows (decided 2026-12-16).** Every hind window follows the observed event of the definition, as above: the
 onset questions (warming across the onset, pre-onset land, phase composites, 10-14) and the bridge (15). The bridge
 reads the coupled coefficients of the s2s window at the same detected onset (`bridge_event_onset`: 23 June for
-CTX90, 27 June for CTM90; `../s2s_heatwave_history` 05, window "2012 onset window"), so both sides use the same
+CTX90, 27 June for CTM90; `../s2s_heatwave_history` 07, window "2012 onset window"), so both sides use the same
 calendar onset. Pinning everything to 27 June would put the CTX90 "pre-onset" week (20-26 June) inside the event
-that began on 23 June. `../s2s_heatwave_history` 06-07 keep their fixed 27 June-4 July window by design (results
+that began on 23 June. `../s2s_heatwave_history` 08-09 keep their fixed 27 June-4 July window by design (results
 independent of the definition there).
 
 **Sections 4-5b give the daily maximum (CTX90) first and the daily mean [CTM90] in brackets.** Verification by lead

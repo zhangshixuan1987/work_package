@@ -1,5 +1,5 @@
 """Member-by-member diagnosis of the 2012 onset in the May-1 coupled S2S hindcasts (``jupyter/s2s_heatwave_history``
-notebook 06).
+notebook 08).
 
 Question: does the 2012 forecast miss the observed late-June onset because members predict the wrong circulation,
 the wrong land state, the wrong timing, or because temperature responds wrongly when those are about right?
@@ -18,7 +18,7 @@ Steps: (1) per member, timing (nearest onset in ``search_window``), warming, mag
 and soil water, absolute and anomaly, with onset tolerances ``diag_tolerances`` (``diag_tolerance`` primary,
 fixed before the analysis) and a chance-matching rate; (2) three alignments of the same trajectories (observed
 onset, member onset, matched members only) against the same matched-shift procedure applied to the other years
-(no information about 2012: the chance baseline); (3) the onset-phase T2m regression of notebook 05 fitted
+(no information about 2012: the chance baseline); (3) the onset-phase T2m regression of notebook 07 fitted
 without 2012 on the 2012 window and applied to ERA5 and every 2012 member (fitted ridge and EF terms, residual).
 All are statistical associations, not causal contributions.
 """
@@ -357,7 +357,7 @@ def event_reference(cfg, ev, an: dict) -> dict:
 
 
 def window_table(cfg, an: dict, o: int) -> pd.DataFrame:
-    """The regression variables of notebook 05 on the window of onset day ``o`` (every year, ERA5 and every
+    """The regression variables of notebook 07 on the window of onset day ``o`` (every year, ERA5 and every
     member): T2m and ridge over the onset day and the ``bridge_onset_days`` - 1 after, EF over the
     ``pre_onset_days`` before; anomalies against each one's leave-one-year-out climatology."""
     L, P = cfg.bridge_onset_days, cfg.pre_onset_days
@@ -390,7 +390,7 @@ def all_event_diagnosis(cfg, model: dict, obs, an: dict, events: pd.DataFrame) -
     onset, applied to ERA5 and the members. **Selection control**: ERA5 is selected for being hot on these dates,
     so its residual is positive by construction; the members matched to the event (own event within
     ``diag_tolerance``) are selected the same way, and ``era5_excess_residual`` is ERA5's residual minus theirs. Returns the member rows (all events) and one summary row per event.
-    Criteria as in notebook 06: a ridge member has an onset-phase eddy ridge >= ``diag_ridge_fraction`` of
+    Criteria as in notebook 08: a ridge member has an onset-phase eddy ridge >= ``diag_ridge_fraction`` of
     ERA5's (only when ERA5's is positive); a land member a pre-onset EF anomaly <= half of ERA5's (only when
     ERA5's is negative)."""
     obs_ev = events[(events.group == "ERA5")].sort_values(["year", "onset_index"])

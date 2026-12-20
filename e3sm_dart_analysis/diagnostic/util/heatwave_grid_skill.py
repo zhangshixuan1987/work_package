@@ -1,20 +1,27 @@
-"""Per-cell heat skill of the S2S May-1 hindcasts over CONUS, grouped by land-atmosphere coupling strength
-(``jupyter/s2s_heatwave_history`` 03; ``METHODS.md`` section 3).
+"""Gridded land-atmosphere coupling and per-cell heat skill of the S2S May-1 hindcasts over CONUS
+(``jupyter/s2s_heatwave_history`` 03 coupling representation, 04 skill; ``METHODS.md`` section 1).
 
-Every 1-degree land cell of the nine NOAA climate regions (state-based, Karl and Koss 1984) is scored on its own
-series with the rules of the regional analysis: the heat wave definition's temperature, leave-one-year-out (LOYO)
-calendar-day climatology and percentile pooled over +- ``half_window`` days (and over members for the model:
-each source's own lead-dependent threshold, drift removed), and June-July targets: the hot-day count, the heat wave
-days (runs of at least ``min_event_days``) and the mean anomaly. Skill is the ACC over the start years of the
-member-mean target against ERA5.
+Every 1-degree land cell of the nine NOAA climate regions (state-based, Karl and Koss 1984) is treated on its own
+series.
 
-Cells are ranked within their region by two observed coupling indices (ERA5 / ERA5-Land, JJA of the start years)
-and split in terciles (strong / moderate / weak):
+Coupling (03), June-July of the start years (``COUPLING_SEASON``; the hindcasts end on 31 July), for ERA5 /
+ERA5-Land and for each member of each source (the model's own coupling, 1-3 months after the start):
 
-* ``ef_t``: minus the interannual correlation of the JJA-mean evaporative fraction and the JJA-mean temperature
-  (both detrended): large where a dry, low-EF summer is a hot summer.
+* ``ef_t``: minus the interannual correlation of the June-July-mean evaporative fraction and the June-July-mean
+  temperature of the heat wave definition (both detrended): large where a dry, low-EF summer is a hot summer.
 * ``tci``: the terrestrial coupling index of Dirmeyer (2011), sigma(SM) x dLH/dSM = cov(SM', LH') / sigma(SM') of
-  the daily JJA anomalies (0-10 cm ERA5-Land soil water, ERA5 latent heat flux), W m-2.
+  the daily anomalies (0-10 cm soil water, latent heat flux), W m-2.
+
+A source's coupling is the mean of its members' values (each from 39 years, like ERA5's); the member spread is the
+sampling range.
+
+Skill (04): the heat wave definition's temperature, leave-one-year-out (LOYO) calendar-day climatology and
+percentile pooled over +- ``half_window`` days (and over members for the model: each source's own lead-dependent
+threshold, drift removed), and June-July targets: the hot-day count, the heat wave days (runs of at least
+``min_event_days``) and the mean anomaly. Skill is the ACC over the start years of the member-mean target against
+ERA5. Cells are ranked within their region by a coupling index and split in terciles (strong / moderate / weak),
+either by the observed coupling (``basis="obs"``, the same cells for both sources) or by each source's own
+(``basis="model"``).
 """
 from __future__ import annotations
 
@@ -46,13 +53,18 @@ CLIMATE_REGIONS = {
     "South": ("Kansas", "Oklahoma", "Texas", "Arkansas", "Louisiana", "Mississippi"),
     "Southeast": ("Alabama", "Georgia", "Florida", "South Carolina", "North Carolina", "Virginia"),
 }
-COUPLING = {"ef_t": "-corr(EF, T) of JJA means (ERA5)", "tci": "TCI = sigma(SM) dLH/dSM (ERA5-Land 0-10 cm, ERA5 LH)"}
+COUPLING = {"ef_t": "-corr(EF, T) of June-July means", "tci": "TCI = sigma(SM) dLH/dSM, 0-10 cm soil water"}
 COUPLING_SHORT = {"ef_t": "EF-T coupling", "tci": "SM-LH coupling (TCI)"}
+COUPLING_UNITS = {"ef_t": "", "tci": "W m-2"}       # EF-T: a correlation
+BASIS = {"obs": "observed", "model": "each source's own"}
 TARGETS = {"hot_days": "hot days", "heatwave_days": "heat wave days", "mean_anomaly": "mean anomaly"}
 TERCILES = ("Strong", "Moderate", "Weak")
 TERCILE_COLORS = {"Strong": "#a6611a", "Moderate": "0.65", "Weak": "#018571"}
-OBS_SEASON = ("06-01", "08-31")                  # coupling season (JJA), observations only
-_GRID_VERSION = "|grid_v1"
+OBS_SEASON = ("06-01", "08-31")                  # days of the cached ERA5 / ERA5-Land coupling inputs (JJA)
+COUPLING_SEASON = ("06-01", "07-31")             # coupling season: inside the hindcasts (1 May-31 July)
+OBS_LABEL = "ERA5"
+_INPUT_VERSION = "|grid_v1"                      # gridded inputs (history_grid_T_*, history_grid_obs, history_grid_flux_*)
+_GRID_VERSION = "|grid_v2"                       # products (history_grid_coupling, history_grid_skill)
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +121,58 @@ def read_model_grid(cfg, source: str) -> xr.Dataset:
                                   lat=lat, lon=lon))
 
 
+FLUX_FIELDS = {"LHFLX": "LHFLX", "SHFLX": "SHFLX", "SM": "SOILWATER_10CM"}   # dataset name: hindcast variable
+
+
+def _coupling_days(cfg) -> tuple[int, int]:
+    """First and last hindcast-day index of ``COUPLING_SEASON``."""
+    return _mmdd_index(cfg, COUPLING_SEASON[0]), _mmdd_index(cfg, COUPLING_SEASON[1])
+
+
+def _read_member_fields(job):
+    paths, box, a, b = job
+    out = {}
+    for name, path in paths.items():
+        if not Path(path).is_file():
+            return None
+        with xr.open_dataset(path, decode_times=False) as ds:
+            da = ds[FLUX_FIELDS[name]].sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+            v = da.values[a:b + 1].astype("float32")
+        if v.shape[0] != b - a + 1:
+            return None
+        out[name] = v
+    return out
+
+
+def read_model_flux_grid(cfg, source: str) -> xr.Dataset:
+    """(year, member, jday, lat, lon) daily LHFLX, SHFLX (atmosphere) and 0-10 cm soil water (land) of one source
+    in ``COUPLING_SEASON`` on ``map_box``."""
+    years = np.arange(cfg.years[0], cfg.years[1] + 1)
+    box, (a, b) = cfg.map_box, _coupling_days(cfg)
+    jobs = []
+    for y in years:
+        for m in range(cfg.members):
+            p = _member_paths(cfg, source, int(y), int(m))
+            jobs.append(({k: p[v] for k, v in FLUX_FIELDS.items()}, box, a, b))
+    print(f"[READ] {source}: {len(jobs)} members of gridded {', '.join(FLUX_FIELDS.values())} ({cfg.workers} workers)",
+          flush=True)
+    res = _parallel_map(_read_member_fields, jobs, cfg.workers)
+    shape = next(r["LHFLX"].shape for r in res if r is not None)
+    data = {k: np.full((years.size, cfg.members) + shape, np.nan, "float32") for k in FLUX_FIELDS}
+    for k, r in enumerate(res):
+        if r is not None:
+            for name in FLUX_FIELDS:
+                data[name][divmod(k, cfg.members)] = r[name]
+    with xr.open_dataset(jobs[0][0]["LHFLX"], decode_times=False) as ds:
+        g = ds.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+        lat, lon = g.lat.values, g.lon.values
+    dims = ("year", "member", "jday", "lat", "lon")
+    units = {"LHFLX": "W m-2", "SHFLX": "W m-2", "SM": "kg m-2"}
+    return xr.Dataset({k: (dims, v, dict(units=units[k], variable=FLUX_FIELDS[k])) for k, v in data.items()},
+                      coords=dict(year=years, member=np.arange(cfg.members), jday=np.arange(1, b - a + 2),
+                                  lat=lat, lon=lon))
+
+
 def _read_sm_grid(job):
     """ERA5-Land soil water above ``depth_cm`` (kg m-2) on the days, 2 x 2 means onto the 1-degree cells."""
     path, box, depth_cm, days = job
@@ -161,7 +225,7 @@ def read_obs_grid(cfg, observation_root) -> xr.Dataset:
 
 
 # ---------------------------------------------------------------------------
-# Coupling indices (observed, JJA)
+# Coupling indices (ERA5 and the model members, June-July)
 # ---------------------------------------------------------------------------
 def _corr0(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Correlation along axis 0 (NaN-aware, cells with < 3 pairs -> NaN)."""
@@ -181,27 +245,107 @@ def _detrend0(x: np.ndarray, t: np.ndarray) -> np.ndarray:
     return out.reshape(x.shape)
 
 
-def coupling_indices(cfg, obs: xr.Dataset) -> xr.Dataset:
-    """``ef_t`` and ``tci`` per cell (``COUPLING``)."""
-    t = obs.year.values.astype(float)
-    lh, sh = obs["LHFLX"].values.astype("float64"), obs["SHFLX"].values.astype("float64")
+def _ef_t(lh: np.ndarray, sh: np.ndarray, t: np.ndarray, years: np.ndarray) -> np.ndarray:
+    """(year, day, lat, lon) -> (lat, lon): minus the correlation of the detrended seasonal-mean EF and T."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        lh_s, tot_s = np.nanmean(lh, 1), np.nanmean(lh + sh, 1)                       # (year, lat, lon)
+        lh_s, tot_s = np.nanmean(lh, 1), np.nanmean(lh + sh, 1)
         ef = np.where(tot_s > 10.0, lh_s / tot_s, np.nan)
-        tm = np.nanmean(obs["T_jja"].values.astype("float64"), 1)
-        ef_t = -_corr0(_detrend0(ef, t), _detrend0(tm, t))
-        sm = obs["SM"].values.astype("float64")
-        sm_a, lh_a = sm - np.nanmean(sm, 0), lh - np.nanmean(lh, 0)               # calendar-day anomalies
-        sm_a, lh_a = sm_a.reshape(-1, *sm.shape[2:]), lh_a.reshape(-1, *lh.shape[2:])
-        ok = np.isfinite(sm_a) & np.isfinite(lh_a)
-        sm_a, lh_a = np.where(ok, sm_a, np.nan), np.where(ok, lh_a, np.nan)
+        tm = np.nanmean(t, 1)
+    return -_corr0(_detrend0(ef, years), _detrend0(tm, years))
+
+
+def _tci(sm_a: np.ndarray, lh_a: np.ndarray) -> np.ndarray:
+    """(year, day, lat, lon) daily anomalies -> (lat, lon): cov(SM', LH') / sd(SM') over all days and years."""
+    sm_a, lh_a = sm_a.reshape(-1, *sm_a.shape[2:]), lh_a.reshape(-1, *lh_a.shape[2:])
+    ok = np.isfinite(sm_a) & np.isfinite(lh_a)
+    sm_a, lh_a = np.where(ok, sm_a, np.nan), np.where(ok, lh_a, np.nan)
+    with np.errstate(invalid="ignore", divide="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
         cov = np.nanmean((sm_a - np.nanmean(sm_a, 0)) * (lh_a - np.nanmean(lh_a, 0)), 0)
         tci = cov / np.nanstd(sm_a, 0)
-    tci = np.where(ok.sum(0) > 30, tci, np.nan)
-    return xr.Dataset({"ef_t": (("lat", "lon"), ef_t, dict(long_name=COUPLING["ef_t"], units="1")),
-                       "tci": (("lat", "lon"), tci, dict(long_name=COUPLING["tci"], units="W m-2"))},
+    return np.where(ok.sum(0) > 30, tci, np.nan)
+
+
+def _anomaly(x: np.ndarray, axes) -> np.ndarray:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return x - np.nanmean(x, axes, keepdims=True)
+
+
+def coupling_indices(cfg, obs: xr.Dataset) -> xr.Dataset:
+    """Observed ``ef_t`` and ``tci`` per cell (``COUPLING``) over ``COUPLING_SEASON``."""
+    first = (pd.Timestamp(f"2001-{COUPLING_SEASON[0]}") - pd.Timestamp(f"2001-{OBS_SEASON[0]}")).days
+    n = (pd.Timestamp(f"2001-{COUPLING_SEASON[1]}") - pd.Timestamp(f"2001-{COUPLING_SEASON[0]}")).days + 1
+    sel = dict(jday=slice(first, first + n))
+    t = obs.year.values.astype(float)
+    lh, sh = (obs[v].isel(**sel).values.astype("float64") for v in ("LHFLX", "SHFLX"))
+    tm, sm = (obs[v].isel(**sel).values.astype("float64") for v in ("T_jja", "SM"))
+    return xr.Dataset({"ef_t": (("lat", "lon"), _ef_t(lh, sh, tm, t), dict(long_name=COUPLING["ef_t"], units="1")),
+                       "tci": (("lat", "lon"), _tci(_anomaly(sm, 0), _anomaly(lh, 0)),     # calendar-day anomalies
+                               dict(long_name=COUPLING["tci"], units="W m-2"))},
                       coords=dict(lat=obs.lat, lon=obs.lon))
+
+
+def model_coupling(cfg, temp: xr.Dataset, flux: xr.Dataset) -> xr.Dataset:
+    """Per member (member, lat, lon) ``ef_t`` and ``tci`` of one source over ``COUPLING_SEASON``: each member's 39
+    years as one realization (as ERA5); TCI anomalies from the lead-day climatology over years and members."""
+    a, b = _coupling_days(cfg)
+    t = flux.year.values.astype(float)
+    tm = temp["T"].values[:, :, a:b + 1].astype("float64")
+    lh, sh, sm = (flux[v].values.astype("float64") for v in ("LHFLX", "SHFLX", "SM"))
+    lh_a, sm_a = _anomaly(lh, (0, 1)), _anomaly(sm, (0, 1))
+    ef_t = np.stack([_ef_t(lh[:, m], sh[:, m], tm[:, m], t) for m in range(lh.shape[1])])
+    tci = np.stack([_tci(sm_a[:, m], lh_a[:, m]) for m in range(lh.shape[1])])
+    d = ("member", "lat", "lon")
+    return xr.Dataset({"ef_t": (d, ef_t), "tci": (d, tci)},
+                      coords=dict(member=flux.member, lat=flux.lat, lon=flux.lon))
+
+
+def grid_coupling(cfg, obs: xr.Dataset, temp: dict, flux: dict, regions: np.ndarray) -> xr.Dataset:
+    """ERA5 and model coupling per cell: ``ef_t`` / ``tci`` (source, lat, lon; the member mean for the model),
+    the member values ``<index>_member`` (model, member, lat, lon) and the region index."""
+    o = coupling_indices(cfg, obs)
+    mem = {s: model_coupling(cfg, temp[s], flux[s]) for s in flux}
+    for s, ds in mem.items():
+        if not (np.allclose(ds.lat, o.lat) and np.allclose(ds.lon, o.lon)):
+            raise ValueError(f"{s}: model grid differs from the ERA5 grid")
+    out = {}
+    for c in COUPLING:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            mean = [np.nanmean(mem[s][c].values, 0) for s in mem]
+        out[c] = (("source", "lat", "lon"), np.stack([o[c].values] + mean),
+                  dict(long_name=COUPLING[c], units=COUPLING_UNITS[c]))
+        out[f"{c}_member"] = (("model", "member", "lat", "lon"), np.stack([mem[s][c].values for s in mem]))
+    out["region"] = (("lat", "lon"), regions)
+    return xr.Dataset(out, coords=dict(source=[OBS_LABEL] + list(mem), model=list(mem),
+                                        member=next(iter(mem.values())).member.values, lat=o.lat, lon=o.lon),
+                      attrs=dict(regions="|".join(CLIMATE_REGIONS), season="-".join(COUPLING_SEASON)))
+
+
+def coupling_summary(cpl: xr.Dataset, labels: dict) -> pd.DataFrame:
+    """Per (coupling, region incl. CONUS, source): cell mean, the range of the member region means, the bias
+    against ERA5 and the cell pattern correlation with ERA5."""
+    names = list(CLIMATE_REGIONS)
+    reg = cpl.region.values
+    rows = []
+    for c in COUPLING:
+        o = cpl[c].sel(source=OBS_LABEL).values
+        for k, r in [(None, "CONUS")] + list(enumerate(names)):
+            mask = reg >= 0 if k is None else reg == k
+            om = np.nanmean(o[mask])
+            for s in cpl.source.values:
+                v = cpl[c].sel(source=s).values[mask]
+                row = dict(coupling=c, region=r, source=s, source_label=labels.get(s, s), n=int(np.isfinite(v).sum()),
+                           mean=float(np.nanmean(v)), member_lo=np.nan, member_hi=np.nan, bias=np.nan, pattern_r=np.nan)
+                if s != OBS_LABEL:
+                    mm = np.nanmean(cpl[f"{c}_member"].sel(model=s).values[:, mask], 1)
+                    ok = np.isfinite(v) & np.isfinite(o[mask])
+                    row.update(member_lo=float(mm.min()), member_hi=float(mm.max()), bias=float(np.nanmean(v) - om),
+                               pattern_r=float(np.corrcoef(v[ok], o[mask][ok])[0, 1]) if ok.sum() > 2 else np.nan)
+                rows.append(row)
+    return pd.DataFrame(rows)
 
 
 # ---------------------------------------------------------------------------
@@ -263,9 +407,9 @@ def _targets(t: np.ndarray, clim: np.ndarray, thr: np.ndarray, valid: np.ndarray
     return {n: np.where(valid, v, np.nan) for n, v in out.items()}
 
 
-def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray, coupling: xr.Dataset) -> xr.Dataset:
+def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray) -> xr.Dataset:
     """Per-cell ACC (and ACC with the linear trend removed from both) of the June-July targets, per source,
-    with the region index and the coupling indices of every cell."""
+    with the region index of every cell."""
     h, q, k = cfg.half_window, cfg.percentile, cfg.min_event_days
     a, b = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
     cells = np.nonzero(regions.ravel() >= 0)[0]
@@ -292,8 +436,7 @@ def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray, coupling:
             acc[i, j, 1, cells] = _corr0(_detrend0(f, years), _detrend0(o_tg[n], years))
     acc = acc.reshape(len(model), len(TARGETS), 2, nlat, nlon)
     return xr.Dataset({"acc": (("source", "target", "trend", "lat", "lon"), acc),
-                       "region": (("lat", "lon"), regions),
-                       "ef_t": coupling["ef_t"], "tci": coupling["tci"]},
+                       "region": (("lat", "lon"), regions)},
                       coords=dict(source=list(model), target=list(TARGETS), trend=["raw", "detrended"],
                                   lat=obs.lat, lon=obs.lon),
                       attrs=dict(regions="|".join(CLIMATE_REGIONS), note="ACC over the start years of the "
@@ -303,38 +446,69 @@ def grid_skill(cfg, model: dict, obs: xr.Dataset, regions: np.ndarray, coupling:
 # ---------------------------------------------------------------------------
 # Terciles and statistics
 # ---------------------------------------------------------------------------
-def cell_table(gs: xr.Dataset, labels: dict) -> pd.DataFrame:
-    """One row per (cell, source, target, trend), with the coupling terciles within the region."""
+def _terciles(values: pd.Series, groups: pd.Series) -> np.ndarray:
+    rank = values.groupby(groups).rank(pct=True, method="first")
+    return np.select([rank > 2 / 3, rank > 1 / 3, rank > 0], ["Strong", "Moderate", "Weak"], "")
+
+
+def _tercile_col(coupling: str, basis: str) -> str:
+    return f"tercile_{coupling}" + ("_model" if basis == "model" else "")
+
+
+def cell_table(gs: xr.Dataset, cpl: xr.Dataset, labels: dict) -> pd.DataFrame:
+    """One row per (cell, source, target, trend) with the coupling of the cell and its terciles within the region:
+    ``<index>`` / ``tercile_<index>`` by ERA5, ``<index>_model`` / ``tercile_<index>_model`` by the row's source."""
     names = list(CLIMATE_REGIONS)
     d = gs.to_dataframe().reset_index()
     d = d[d.region >= 0].copy()
     d["region"] = [names[int(r)] for r in d.region]
-    cell = d.drop_duplicates(["lat", "lon"])[["lat", "lon", "region", "ef_t", "tci"]].copy()
+    cp = cpl[list(COUPLING)].to_dataframe().reset_index()
+    cp = cp.merge(d.drop_duplicates(["lat", "lon"])[["lat", "lon", "region"]], on=["lat", "lon"])
     for c in COUPLING:
-        rank = cell.groupby("region")[c].rank(pct=True, method="first")
-        cell[f"tercile_{c}"] = np.select([rank > 2 / 3, rank > 1 / 3, rank > 0], ["Strong", "Moderate", "Weak"], "")
-    d = d.drop(columns=["ef_t", "tci", "region"]).merge(cell, on=["lat", "lon"])
+        cp[f"tercile_{c}"] = _terciles(cp[c], cp.region + "|" + cp.source)
+    obs = cp[cp.source == OBS_LABEL].drop(columns=["source", "region"])
+    mod = cp[cp.source != OBS_LABEL].drop(columns="region").rename(
+        columns={**{c: f"{c}_model" for c in COUPLING}, **{f"tercile_{c}": f"tercile_{c}_model" for c in COUPLING}})
+    d = d.merge(obs, on=["lat", "lon"]).merge(mod, on=["lat", "lon", "source"])
     d["source_label"] = d.source.map(labels)
     return d
 
 
 def tercile_summary(cells: pd.DataFrame) -> pd.DataFrame:
-    """Per (coupling, region, source, target, trend, tercile): n, mean, median ACC and the Welch t-test p-value of
-    the tercile against the other two (cells are spatially correlated: p is nominal); tercile ``All`` = region."""
+    """Per (basis, coupling, region, source, target, trend, tercile): n, mean, median ACC and the Welch t-test
+    p-value of the tercile against the other two (cells are spatially correlated: p is nominal); tercile ``All`` =
+    region."""
     from scipy.stats import ttest_ind
     rows = []
-    for c in COUPLING:
-        col = f"tercile_{c}"
-        for key, g in cells[cells[col] != ""].groupby(["region", "source", "target", "trend"], sort=False):
-            g = g[np.isfinite(g.acc)]
-            for t in TERCILES + ("All",):
-                v = g.acc.values if t == "All" else g.loc[g[col] == t, "acc"].values
-                rest = g.loc[g[col] != t, "acc"].values
-                p = (float(ttest_ind(v, rest, equal_var=False).pvalue) if t != "All" and v.size > 2 and rest.size > 2
-                     else np.nan)
-                rows.append(dict(coupling=c, **dict(zip(("region", "source", "target", "trend"), key)), tercile=t,
-                                 n=int(v.size), mean=float(np.mean(v)) if v.size else np.nan,
-                                 median=float(np.median(v)) if v.size else np.nan, p_welch=p))
+    for basis in BASIS:
+        for c in COUPLING:
+            col = _tercile_col(c, basis)
+            for key, g in cells[cells[col] != ""].groupby(["region", "source", "target", "trend"], sort=False):
+                g = g[np.isfinite(g.acc)]
+                for t in TERCILES + ("All",):
+                    v = g.acc.values if t == "All" else g.loc[g[col] == t, "acc"].values
+                    rest = g.loc[g[col] != t, "acc"].values
+                    p = (float(ttest_ind(v, rest, equal_var=False).pvalue) if t != "All" and v.size > 2 and rest.size > 2
+                         else np.nan)
+                    rows.append(dict(basis=basis, coupling=c, **dict(zip(("region", "source", "target", "trend"), key)),
+                                     tercile=t, n=int(v.size), mean=float(np.mean(v)) if v.size else np.nan,
+                                     median=float(np.median(v)) if v.size else np.nan, p_welch=p))
+    return pd.DataFrame(rows)
+
+
+def skill_coupling_correlation(cells: pd.DataFrame) -> pd.DataFrame:
+    """Across all CONUS cells and within regions (mean of the nine), the correlation of the per-cell ACC with the
+    coupling index, per (basis, coupling, source, target, trend)."""
+    rows = []
+    for basis in BASIS:
+        for c in COUPLING:
+            col = c + ("_model" if basis == "model" else "")
+            for key, g in cells.groupby(["source", "target", "trend"], sort=False):
+                g = g[np.isfinite(g.acc) & np.isfinite(g[col])]
+                within = [np.corrcoef(r.acc, r[col])[0, 1] for _, r in g.groupby("region") if len(r) > 2]
+                rows.append(dict(basis=basis, coupling=c, **dict(zip(("source", "target", "trend"), key)), n=len(g),
+                                 r_conus=float(np.corrcoef(g.acc, g[col])[0, 1]),
+                                 r_within_mean=float(np.mean(within))))
     return pd.DataFrame(rows)
 
 
@@ -346,14 +520,16 @@ def _stars(p: float) -> str:
 
 
 def plot_grid_skill(cfg, cells: pd.DataFrame, summ: pd.DataFrame, labels: dict, *, coupling: str = "ef_t",
-                    target: str = "hot_days", trend: str = "raw", title: str):
-    """3 x 3 regions: per-cell ACC by coupling tercile, split violins (left: first source, right: second, hatched),
-    cells as dots, diamond = mean, bar = median; dashed / dotted: the region mean of each source; numbers above:
-    tercile means; below: cells and Welch-test stars (tercile against the other two)."""
+                    target: str = "hot_days", trend: str = "raw", basis: str = "obs", title: str):
+    """3 x 3 regions: per-cell ACC by coupling tercile (``basis``: ERA5's or each source's own coupling), split
+    violins (left: first source, right: second, hatched), cells as dots, diamond = mean, bar = median; dashed /
+    dotted: the region mean of each source; numbers above: tercile means; below: cells and Welch-test stars
+    (tercile against the other two)."""
     s0, s1 = cfg.sources
-    col = f"tercile_{coupling}"
+    col = _tercile_col(coupling, basis)
     d = cells[(cells.target == target) & (cells.trend == trend) & (cells[col] != "") & np.isfinite(cells.acc)]
-    sm = summ[(summ.coupling == coupling) & (summ.target == target) & (summ.trend == trend)].set_index(
+    sm = summ[(summ.basis == basis) & (summ.coupling == coupling) & (summ.target == target)
+              & (summ.trend == trend)].set_index(
         ["region", "source", "tercile"])
     fig, axes = plt.subplots(3, 3, figsize=(17, 14), sharey=True)
     rng = np.random.default_rng(0)
@@ -399,8 +575,8 @@ def plot_grid_skill(cfg, cells: pd.DataFrame, summ: pd.DataFrame, labels: dict, 
         ax.grid(axis="y", alpha=0.3)
     for ax in axes[:, 0]:
         ax.set_ylabel("per-cell ACC (within region)")
-    handles = [Patch(facecolor=TERCILE_COLORS[t], alpha=0.55, label=f"{t} {lab}") for t, lab in
-               zip(TERCILES, ("(top third)", "(middle third)", "(bottom third)"))]
+    handles = [Patch(facecolor=TERCILE_COLORS[t], alpha=0.55, label=f"{t} {lab} of {BASIS[basis]} coupling")
+               for t, lab in zip(TERCILES, ("(top third)", "(middle third)", "(bottom third)"))]
     handles += [Patch(facecolor="0.7", alpha=0.55, label=f"left half: {labels[s0]}"),
                 Patch(facecolor="0.7", alpha=0.3, hatch="///", label=f"right half: {labels[s1]}"),
                 Line2D([], [], color="k", ls="--", label=f"region mean, {labels[s0]}"),
@@ -415,37 +591,102 @@ def plot_grid_skill(cfg, cells: pd.DataFrame, summ: pd.DataFrame, labels: dict, 
     return fig
 
 
-def plot_grid_maps(cfg, gs: xr.Dataset, labels: dict, *, target: str = "hot_days", title: str):
-    """Maps: the two coupling indices and the per-cell ACC of ``target`` per source, region outlines."""
+def _conus_axes(ax, st):
+    for reg, states in CLIMATE_REGIONS.items():
+        st[st.name.isin(states)].dissolve().boundary.plot(ax=ax, color="k", lw=1.0)
+    ax.set_xlim(-125.5, -66.5)
+    ax.set_ylim(24.0, 50.0)
+    ax.set_aspect(1.25)
+
+
+def _states():
     import geopandas as gpd
     st = gpd.read_file(STATES_SHAPEFILE)
-    st = st[st.admin == "United States of America"]
-    lon = np.where(gs.lon.values > 180, gs.lon.values - 360, gs.lon.values)
-    lat = gs.lat.values
-    inside = gs.region.values >= 0
-    panels = [("ef_t", gs.ef_t.values, COUPLING_SHORT["ef_t"] + " (-corr)", "BrBG_r", (-1.0, 1.0)),
-              ("tci", gs.tci.values, COUPLING_SHORT["tci"] + " (W m-2)", "BrBG_r", None)]
-    panels += [(s, gs.acc.sel(source=s, target=target, trend="raw").values, f"{labels[s]}: ACC, {TARGETS[target]} Jun-Jul",
-                "RdBu_r", (-0.6, 0.6)) for s in cfg.sources]
-    fig, axes = plt.subplots(2, 2, figsize=(17, 10))
-    for ax, (key, v, ttl, cmap, lim) in zip(axes.flat, panels):
-        v = np.where(inside, v, np.nan)
-        if lim is None:
-            m = np.nanquantile(np.abs(v), 0.98)
-            lim = (-m, m)
-        pc = ax.pcolormesh(lon, lat, v, cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
-        st.boundary.plot(ax=ax, color="0.4", lw=0.4)
-        for reg, states in CLIMATE_REGIONS.items():
-            st[st.name.isin(states)].dissolve().boundary.plot(ax=ax, color="k", lw=1.0)
-        ax.set_xlim(-125.5, -66.5)
-        ax.set_ylim(24.0, 50.0)
-        ax.set_aspect(1.25)
-        ax.set_title(ttl)
-        fig.colorbar(pc, ax=ax, shrink=0.8)
+    return st[st.admin == "United States of America"]
+
+
+def _map(ax, st, lon, lat, v, cmap, lim):
+    pc = ax.pcolormesh(lon, lat, v, cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
+    st.boundary.plot(ax=ax, color="0.4", lw=0.4)
+    _conus_axes(ax, st)
+    return pc
+
+
+def plot_coupling_maps(cpl: xr.Dataset, summ: pd.DataFrame, labels: dict, *, title: str):
+    """Rows ERA5 and each source (member mean), columns the two coupling indices; model panels carry the CONUS
+    pattern correlation with ERA5 and the mean bias."""
+    st = _states()
+    lon = np.where(cpl.lon.values > 180, cpl.lon.values - 360, cpl.lon.values)
+    lat = cpl.lat.values
+    inside = cpl.region.values >= 0
+    srcs = list(cpl.source.values)
+    fig, axes = plt.subplots(len(srcs), 2, figsize=(17, 5 * len(srcs)), squeeze=False)
+    for j, c in enumerate(COUPLING):
+        vals = np.where(inside, cpl[c].values, np.nan)
+        lim = (-1.0, 1.0) if c == "ef_t" else (lambda m: (-m, m))(float(np.nanquantile(np.abs(vals), 0.98)))
+        for i, s in enumerate(srcs):
+            ax = axes[i, j]
+            pc = _map(ax, st, lon, lat, vals[i], "BrBG_r", lim)
+            ttl = f"{labels.get(s, s)}: {COUPLING_SHORT[c]}"
+            if s != OBS_LABEL:
+                r = summ[(summ.coupling == c) & (summ.region == "CONUS") & (summ.source == s)].iloc[0]
+                ttl += f" (member mean)\nr = {r.pattern_r:.2f} with ERA5, mean bias {r.bias:+.2f} {COUPLING_UNITS[c]}".rstrip()
+            ax.set_title(ttl)
+            fig.colorbar(pc, ax=ax, shrink=0.8, label=COUPLING_UNITS[c] or "-corr(EF, T)")
     fig.suptitle(title)
     fig.tight_layout()
     return fig
 
 
-__all__ = ["CLIMATE_REGIONS", "COUPLING", "TARGETS", "region_grid", "read_model_grid", "read_obs_grid",
-           "coupling_indices", "grid_skill", "cell_table", "tercile_summary", "plot_grid_skill", "plot_grid_maps"]
+def plot_coupling_regions(summ: pd.DataFrame, labels: dict, *, title: str):
+    """Per region (and CONUS) and coupling index: ERA5 against each source's member mean and member range."""
+    regs = list(CLIMATE_REGIONS) + ["CONUS"]
+    srcs = [s for s in summ.source.unique() if s != OBS_LABEL]
+    fig, axes = plt.subplots(1, len(COUPLING), figsize=(18, 6.5), squeeze=False)
+    x = np.arange(len(regs))
+    for ax, c in zip(axes[0], COUPLING):
+        d = summ[summ.coupling == c].set_index(["region", "source"])
+        ax.plot(x, [d.loc[(r, OBS_LABEL), "mean"] for r in regs], "s", color=COLORS.get(OBS_LABEL, "k"), ms=9,
+                label=OBS_LABEL, zorder=4)
+        for k, s in enumerate(srcs):
+            off = (k - (len(srcs) - 1) / 2) * 0.22
+            m = np.array([d.loc[(r, s), "mean"] for r in regs])
+            lo, hi = (np.array([d.loc[(r, s), q] for r in regs]) for q in ("member_lo", "member_hi"))
+            ax.errorbar(x + off, m, yerr=[m - lo, hi - m], fmt="o", color=COLORS.get(s, f"C{k}"), ms=7, capsize=3,
+                        label=f"{labels.get(s, s)} (member mean, member range)")
+        ax.axvline(len(regs) - 1.5, color="0.6", lw=0.8)
+        ax.set_xticks(x)
+        ax.set_xticklabels(regs, rotation=35, ha="right")
+        ax.set_ylabel(COUPLING_SHORT[c] + (f" ({COUPLING_UNITS[c]})" if COUPLING_UNITS[c] else ", -corr(EF, T)"))
+        ax.set_title(COUPLING_SHORT[c], loc="left", fontweight="bold")
+        ax.grid(axis="y", alpha=0.3)
+    axes[0, 0].legend(loc="best", fontsize="small")
+    fig.suptitle(title)
+    fig.tight_layout()
+    return fig
+
+
+def plot_grid_maps(cfg, gs: xr.Dataset, labels: dict, *, target: str = "hot_days", title: str):
+    """Per-cell ACC of ``target``: rows the sources, columns raw and detrended; region outlines."""
+    st = _states()
+    lon = np.where(gs.lon.values > 180, gs.lon.values - 360, gs.lon.values)
+    lat = gs.lat.values
+    inside = gs.region.values >= 0
+    fig, axes = plt.subplots(len(cfg.sources), 2, figsize=(17, 5 * len(cfg.sources)), squeeze=False)
+    for i, s in enumerate(cfg.sources):
+        for j, trend in enumerate(("raw", "detrended")):
+            ax = axes[i, j]
+            v = np.where(inside, gs.acc.sel(source=s, target=target, trend=trend).values, np.nan)
+            pc = _map(ax, st, lon, lat, v, "RdBu_r", (-0.6, 0.6))
+            ax.set_title(f"{labels[s]}: ACC, {TARGETS[target]} Jun-Jul{'' if trend == 'raw' else ' (detrended)'}"
+                         f"\nCONUS cell mean {np.nanmean(v):.2f}")
+            fig.colorbar(pc, ax=ax, shrink=0.8)
+    fig.suptitle(title)
+    fig.tight_layout()
+    return fig
+
+
+__all__ = ["CLIMATE_REGIONS", "COUPLING", "BASIS", "TARGETS", "region_grid", "read_model_grid", "read_model_flux_grid",
+           "read_obs_grid", "coupling_indices", "model_coupling", "grid_coupling", "coupling_summary", "grid_skill",
+           "cell_table", "tercile_summary", "skill_coupling_correlation", "plot_grid_skill", "plot_coupling_maps",
+           "plot_coupling_regions", "plot_grid_maps"]

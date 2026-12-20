@@ -234,7 +234,7 @@ class HeatwaveHistorySettings(_Settings):
     amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
     n_boot: int = 1000                          # resamples of start years (all members of a year kept together)
     workers: int = 16                           # processes reading model output (cache builds only)
-    # bridge to the 2012 F20TR hindcasts (s2s_heatwave_history 05; hind_heatwave_2012 15)
+    # bridge to the 2012 F20TR hindcasts (s2s_heatwave_history 07; hind_heatwave_2012 15)
     map_box: dict = field(default_factory=lambda: dict(lat=(24.5, 50.5), lon=(234.5, 294.5)))   # CONUS, as HeatwaveSettings
     bridge_onsets: tuple = ("06-01", "07-21", 5)  # fixed onset days: first, last, step (no event selection)
     bridge_target: str = "06-27"                # the 2012 calendar onset (observed event)
@@ -242,7 +242,7 @@ class HeatwaveHistorySettings(_Settings):
     # hind_heatwave_2012 15 uses, because its windows follow the observed event of its definition
     bridge_event_onset: dict = field(default_factory=lambda: {"CTX90": "06-23", "CTM90": "06-27"})
     bridge_onset_days: int = 8                  # onset phase: the onset day and the 7 after (27 Jun-4 Jul in 2012)
-    # member-by-member diagnosis of the target-year onset (s2s_heatwave_history 06)
+    # member-by-member diagnosis of the target-year onset (s2s_heatwave_history 08)
     diag_event: str = "06-27"                   # the observed event diagnosed: the ERA5 event covering this day (CTM90 onset)
     diag_tolerance: int = 5                     # primary onset tolerance (days), fixed before the analysis
     diag_tolerances: tuple = (3, 5, 7)          # sensitivity of the timing classification
@@ -253,7 +253,7 @@ class HeatwaveHistorySettings(_Settings):
         """Model and ERA5 daily variable of ``heatwave_definition`` (read into the ``TREFHT`` series)."""
         return HEATWAVE_TEMPERATURE[self.heatwave_definition]
     diag_ridge_fraction: float = 0.75           # a "ridge member": onset-phase eddy ridge >= this fraction of ERA5's
-    # circulation fields and land/energy state of the target year (s2s_heatwave_history 07); rules fixed before use
+    # circulation fields and land/energy state of the target year (s2s_heatwave_history 09); rules fixed before use
     field_box: dict = field(default_factory=lambda: dict(lat=(20.0, 60.0), lon=(190.0, 310.0)))  # anomaly maps
     rootzone_depth_cm: float = 100.0            # root-zone soil water: 0 to this depth (ELM layers, model and ERA5-Land)
     circ_pattern_r: float = 0.5                 # eddy Z500 pattern correlation with ERA5 (map_box) for the right pattern

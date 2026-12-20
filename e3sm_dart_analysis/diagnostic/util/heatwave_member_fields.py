@@ -1,7 +1,7 @@
-"""Targeted follow-up of the 2012 member diagnosis (``jupyter/s2s_heatwave_history`` notebook 07): the circulation
-fields and the land and energy state behind notebook 06's two failures.
+"""Targeted follow-up of the 2012 member diagnosis (``jupyter/s2s_heatwave_history`` notebook 09): the circulation
+fields and the land and energy state behind notebook 08's two failures.
 
-Notebook 06 found that 2012 members miss the observed onset mainly through the circulation (2 of 20 reach 75 % of
+Notebook 08 found that 2012 members miss the observed onset mainly through the circulation (2 of 20 reach 75 % of
 ERA5's eddy ridge) and that none has the observed land drying, while ERA5's ridge and EF explain only about half of
 its onset-phase T2m with the model's coefficients. This module asks, on **fixed calendar windows** of the
 target year that do not depend on the heat wave definition: the diagnosis window ``w0``-``w1`` of the reference
@@ -20,7 +20,7 @@ event (``diag_event`` and the ``bridge_onset_days`` - 1 days after it: 27 Jun-4 
   net radiation (FSNS - FLNS), latent and sensible heat; regional (``region``, land) daily means for every year
   and member, anomalies against the leave-one-year-out climatology, and the target year's percentile among the
   other years (model: all members of the other years).
-* **The observed residual**: notebook 06's out-of-sample regression (27 Jun window, fitted without the target
+* **The observed residual**: notebook 08's out-of-sample regression (27 Jun window, fitted without the target
   year, sources pooled) with one more term at a time, applied to ERA5 of the target year. Root-zone soil water
   enters standardized by each source's own interannual SD (ELM and ERA5-Land soil water differ in scale).
 
@@ -589,7 +589,7 @@ def plot_energy_summary(es: pd.DataFrame, labels: dict, *, title: str):
 
 
 # ---------------------------------------------------------------------------
-# The observed residual: notebook 06's regression with one more term
+# The observed residual: notebook 08's regression with one more term
 # ---------------------------------------------------------------------------
 def window_terms(cfg, land_an: dict, onset_index: int | None = None) -> pd.DataFrame:
     """Per (group, year, member), on the window of onset day ``onset_index`` (default ``bridge_target``): root-zone
@@ -838,7 +838,7 @@ def window_eddy_ridge(cfg, fields: xr.Dataset, ref: dict) -> np.ndarray:
 def map_groups(cfg, tab: pd.DataFrame, fields: xr.Dataset, labels: dict, ref: dict) -> list[tuple[str, np.ndarray]]:
     """Rows of the map figure: ERA5; every ridge member (eddy ridge in the diagnosis window >=
     ``diag_ridge_fraction`` of ERA5's, from these fields, so independent of the heat wave definition) on its own;
-    the matched members (primary tolerance, notebook 06); each source's ensemble mean."""
+    the matched members (primary tolerance, notebook 08); each source's ensemble mean."""
     g, m = fields.group.values, fields.member.values
     idx = lambda rows: np.array([k for k in range(g.size) if (g[k], m[k]) in rows], int)
     mem = tab[tab.group != "ERA5"]
@@ -1003,7 +1003,7 @@ LAND_PANELS = (("ROOTSM_jun1", "root-zone SW, 1-3 Jun\n(kg/m2)"), ("ROOTSM_pre",
 
 
 def plot_land_table(lt: pd.DataFrame, tab: pd.DataFrame, labels: dict, *, title: str):
-    """Rows: ERA5, then members in notebook 06's order; columns: ``LAND_PANELS`` anomalies, shaded by the
+    """Rows: ERA5, then members in notebook 08's order; columns: ``LAND_PANELS`` anomalies, shaded by the
     percentile among the other years of the same source (blue: low, red: high), annotated with the anomaly."""
     order = [r for r in _row_order(tab) if r in set(zip(lt.group, lt.member))]
     d = lt.set_index(["group", "member"]).loc[order]
@@ -1061,7 +1061,7 @@ def plot_land_series(cfg, land_an: dict, ref: dict, labels: dict, *, title: str,
 
 
 def plot_extended_fit(ext: pd.DataFrame, *, title: str):
-    """ERA5's onset-phase T2m: fitted terms and residual under notebook 06's model and with each extra term."""
+    """ERA5's onset-phase T2m: fitted terms and residual under notebook 08's model and with each extra term."""
     fig, ax = plt.subplots(figsize=(12, 6))
     x = np.arange(len(ext))
     parts = (("era5_ridge_term", "ridge", "tab:purple"), ("era5_ef_term", "EF", "tab:brown"),
@@ -1088,7 +1088,7 @@ def plot_extended_fit(ext: pd.DataFrame, *, title: str):
 
 
 class MemberFields:
-    """Cached products of notebook 07 (``history_2012_*`` files of the ``HeatwaveHistory`` data directory)."""
+    """Cached products of notebook 09 (``history_2012_*`` files of the ``HeatwaveHistory`` data directory)."""
 
     def __init__(self, hist):
         self.hist, self.cfg = hist, hist.cfg
