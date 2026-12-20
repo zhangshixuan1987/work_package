@@ -230,7 +230,7 @@ class HeatwaveHistorySettings(_Settings):
     skill_windows: dict = field(default_factory=lambda: {"1-15 Jun": ("06-01", "06-15"), "16-30 Jun": ("06-16", "06-30"),
                                                          "1-15 Jul": ("07-01", "07-15"), "16-31 Jul": ("07-16", "07-31")})
     composite_lags: tuple = (-20, 10)           # days around the onset in the onset-aligned composites
-    # method and verification target (s2s_heatwave_history 02a): ERA5 years whose detection is drawn, and the
+    # method and verification target (s2s_heatwave_history 01): ERA5 years whose detection is drawn, and the
     # one-at-a-time changes of the event rules under which the seasonal HWN / HWF and their skill are recomputed
     method_years: tuple = (2012, 1980, 2011, 1992)
     method_percentiles: tuple = (0.85, 0.95)
@@ -240,7 +240,7 @@ class HeatwaveHistorySettings(_Settings):
     amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
     n_boot: int = 1000                          # resamples of start years (all members of a year kept together)
     workers: int = 16                           # processes reading model output (cache builds only)
-    # bridge to the 2012 F20TR hindcasts (s2s_heatwave_history 07; hind_heatwave_2012 15)
+    # bridge to the 2012 F20TR hindcasts (s2s_heatwave_history 25; hind_heatwave_2012 15)
     map_box: dict = field(default_factory=lambda: dict(lat=(24.5, 50.5), lon=(234.5, 294.5)))   # CONUS, as HeatwaveSettings
     bridge_onsets: tuple = ("06-01", "07-21", 5)  # fixed onset days: first, last, step (no event selection)
     bridge_target: str = "06-27"                # the 2012 calendar onset (observed event)
@@ -248,7 +248,7 @@ class HeatwaveHistorySettings(_Settings):
     # hind_heatwave_2012 15 uses, because its windows follow the observed event of its definition
     bridge_event_onset: dict = field(default_factory=lambda: {"CTX90": "06-23", "CTM90": "06-27"})
     bridge_onset_days: int = 8                  # onset phase: the onset day and the 7 after (27 Jun-4 Jul in 2012)
-    # member-by-member diagnosis of the target-year onset (s2s_heatwave_history 08)
+    # member-by-member diagnosis of the target-year onset (s2s_heatwave_history 31)
     diag_event: str = "06-27"                   # the observed event diagnosed: the ERA5 event covering this day (CTM90 onset)
     diag_tolerance: int = 5                     # primary onset tolerance (days), fixed before the analysis
     diag_tolerances: tuple = (3, 5, 7)          # sensitivity of the timing classification
@@ -259,7 +259,7 @@ class HeatwaveHistorySettings(_Settings):
         """Model and ERA5 daily variable of ``heatwave_definition`` (read into the ``TREFHT`` series)."""
         return HEATWAVE_TEMPERATURE[self.heatwave_definition]
     diag_ridge_fraction: float = 0.75           # a "ridge member": onset-phase eddy ridge >= this fraction of ERA5's
-    # circulation fields and land/energy state of the target year (s2s_heatwave_history 09); rules fixed before use
+    # circulation fields and land/energy state of the target year (s2s_heatwave_history 32); rules fixed before use
     field_box: dict = field(default_factory=lambda: dict(lat=(20.0, 60.0), lon=(190.0, 310.0)))  # anomaly maps
     rootzone_depth_cm: float = 100.0            # root-zone soil water: 0 to this depth (ELM layers, model and ERA5-Land)
     circ_pattern_r: float = 0.5                 # eddy Z500 pattern correlation with ERA5 (map_box) for the right pattern
@@ -268,10 +268,10 @@ class HeatwaveHistorySettings(_Settings):
     circ_min_lag: int = 3                       # |lag| from which a better match counts as mistimed
     circ_misplaced_km: float = 1000.0           # ridge maximum this far from ERA5's counts as misplaced
     circ_smooth_points: int = 5                 # 1-degree points of the running mean before locating the ridge maximum
-    # local (grid-point) CTX90pct heat waves on map_box (s2s_heatwave_history 02d, 04, 02g, 09; util.heatwave_local):
+    # local (grid-point) CTX90pct heat waves on map_box (s2s_heatwave_history 12, 14, 22, 32; util.heatwave_local):
     # the regional event rules applied to each cell's own daily series and LOYO threshold; no regional events built
     local_lag_window: int = 15                  # local onset searched within +- this many days of a regional onset
-    # observed-onset forecast (s2s_heatwave_history 05): onset-match tolerances (days), primary onset_tolerance_days
+    # observed-onset forecast (s2s_heatwave_history 24): onset-match tolerances (days), primary onset_tolerance_days
     onset_windows: tuple = (3, 7, 14)
 
 

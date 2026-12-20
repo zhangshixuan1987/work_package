@@ -2254,7 +2254,7 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
 
 
 # ---------------------------------------------------------------------------
-# Bridge to the 2012 F20TR hindcasts (notebook 07 here; hind_heatwave_2012 notebook 15)
+# Bridge to the 2012 F20TR hindcasts (notebook 25 here; hind_heatwave_2012 notebook 15)
 # ---------------------------------------------------------------------------
 # The coupled and the F20TR hindcasts share the EAM v3 / ELM physics (METHODS.md here), so the within-model relation
 # between the onset temperature, the ridge and the pre-onset evaporative fraction is estimated here from many

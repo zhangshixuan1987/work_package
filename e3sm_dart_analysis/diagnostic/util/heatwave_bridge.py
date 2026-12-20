@@ -1,6 +1,6 @@
 """The coupled S2S onset sensitivity applied to the 2012 F20TR hindcasts (``jupyter/hind_heatwave_2012`` notebook 15).
 
-The 1980-2018 May-1 coupled hindcasts (``jupyter/s2s_heatwave_history`` notebook 07) share the EAM v3 / ELM physics
+The 1980-2018 May-1 coupled hindcasts (``jupyter/s2s_heatwave_history`` notebook 25) share the EAM v3 / ELM physics
 with the 2012 F20TR hindcasts. From many member-years on fixed calendar windows they give the model's onset
 sensitivity
 
@@ -48,12 +48,12 @@ def _s2s_data_dir(output_root, definition):
 
 
 def s2s_coefficients(output_root, definition: str) -> pd.DataFrame:
-    """The coefficient table of ``s2s_heatwave_history`` notebook 07 (``history_bridge_coefficients.csv``) for
+    """The coefficient table of ``s2s_heatwave_history`` notebook 25 (``history_bridge_coefficients.csv``) for
     the heat wave ``definition`` of the 2012 study (the same event temperature on both sides)."""
     data_dir = _s2s_data_dir(output_root, definition)
     f = data_dir / "history_bridge_coefficients.csv"
     if not f.is_file():
-        raise FileNotFoundError(f"{f}: run jupyter/s2s_heatwave_history/07 first")
+        raise FileNotFoundError(f"{f}: run jupyter/s2s_heatwave_history/25 first")
     return pd.read_csv(f)
 
 

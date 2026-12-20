@@ -1,5 +1,5 @@
 """Gridded land-atmosphere coupling and per-cell heat skill of the S2S May-1 hindcasts over CONUS
-(``jupyter/s2s_heatwave_history`` 03 coupling representation, 04 skill; ``METHODS.md`` section 1).
+(``jupyter/s2s_heatwave_history`` 13 coupling representation, 14 skill; ``METHODS.md`` section 1).
 
 Every 1-degree land cell of the nine NOAA climate regions (state-based, Karl and Koss 1984) is treated on its own
 series.

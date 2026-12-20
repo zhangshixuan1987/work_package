@@ -1,4 +1,4 @@
-"""Method and verification target of ``jupyter/s2s_heatwave_history`` (notebook 02a; seasonal skill in 04, 2012 in 06).
+"""Method and verification target of ``jupyter/s2s_heatwave_history`` (notebook 01; seasonal skill in 14, 2012 in 30).
 
 From a 1 May start, June-July is a 1-3-month lead: the forecastable quantity is the heat wave statistics of the
 season (HWN, HWF), verified from the ensemble distribution over 1980-2018, not the calendar dates of individual
