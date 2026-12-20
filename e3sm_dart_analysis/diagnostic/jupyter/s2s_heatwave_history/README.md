@@ -7,6 +7,13 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
 
 ## Storyline
 
+0. **Method and verification target (02a).** Heat waves follow the CTX90pct rules (daily Tmax above the calendar-day
+   90th percentile for >= 3 days) on the central-U.S. mean, with leave-one-year-out thresholds and the model's own
+   lead-dependent threshold. Applied to ERA5 the detection ranks 2012, 1980 and 2011 as the most active summers, and
+   2012 stays first under every change of percentile, duration and temperature. From a 1 May start June-July is a
+   1-3-month lead, so the forecast target is the season's heat wave statistics (HWF: heat-wave days, HWN: heat waves
+   per summer) judged from the ensemble distribution, not the calendar dates of individual events; onset dates anchor
+   the composites and are verified only against chance.
 1. **Heat-wave and process representation (01-03).** Can E3SMv3 reproduce central U.S. heat-wave characteristics? In the
    study's adapted five-aspect metrics, HWN (event count), HWF (total event days) and HWD (longest event duration)
    are broadly represented; HWM (mean daily anomaly across events) and HWA (hottest-day anomaly in the highest-mean
@@ -14,12 +21,16 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
    misrepresented beyond the member spread: soil water drives latent heat too strongly (TCI), and temperature follows
    evaporative fraction too weakly in the humid East (EF-T). This establishes what the model can generate, not whether
    it can forecast the observed events.
-2. **Observed-event onset prediction (04-05).** Does realistic event generation translate into prediction of observed
-   onsets? No reliable onset-timing skill emerges (05); weekly hot-day skill is limited to June and June-July aggregate
-   skill is weak, highest in the West and Southwest and, within regions, where the model's own coupling is strong (04).
+2. **Seasonal heat-wave prediction (04-05).** Does realistic event generation translate into prediction of the
+   observed seasons? Weakly: the ensemble-mean HWF has ACC 0.27 (Reanalysis) and 0.11 (FOSIRL), ROC area 0.62 / 0.52
+   for an upper-tercile summer, and no probabilistic skill (CRPSS about 0) (04). Other June-July aggregates are
+   similarly weak, highest in the West and Southwest and, within regions, where the model's own coupling is strong
+   (04). Onset dates carry no skill beyond chance (05), as expected at these leads.
 3. **Physical diagnosis: 2012 (06-10).** Which conditions associated with the observed 2012 event were missing?
-   The event was exceptional in observed land dryness and peak intensity, while the overall forecast miss was
-   typical. Forecasts lacked the observed ridge and dry land state; after controlling for event selection, there is
+   Seasonally the Reanalysis ensemble ranked 2012 as its most heat-wave-prone summer of 1980-2018, but ERA5's 33
+   heat-wave days exceeded every member (largest 22): the direction was right, the magnitude missed (FOSIRL did not
+   stand out); ERA5 above every member also happened in 1980 and 2011. The event was exceptional in observed land
+   dryness and peak intensity, while the timing miss was typical. Forecasts lacked the observed ridge and dry land state; after controlling for event selection, there is
    no clear evidence of a deficient conditional temperature response.
 4. **Targeted DART initialization (follow-on).** Can alternative initialization improve conditions associated with
    onset? The later-May prescribed-SST experiments in [`hind_heatwave_2012`](../hind_heatwave_2012/README.md)
@@ -37,7 +48,7 @@ not causal evidence of land-atmosphere coupling.
 
 Data, definitions, hypotheses and detailed results: [`METHODS.md`](METHODS.md) (section 0: scope and frozen
 definitions; section 7: hypothesis status, CTM90 robustness and paper figure order). Run 01 first (it reads the
-hindcasts once and caches the regional series), then 02a (the event table and the per-season aspects) and the others in any order; each notebook reads or rebuilds what it
+hindcasts once and caches the regional series), then 02b (the event table and the per-season aspects) and the others in any order (02a's method figures, 04's seasonal skill and 06's 2012 rank read 02b's tables); each notebook reads or rebuilds what it
 needs.
 
 ## Notebook map
@@ -50,28 +61,36 @@ needs.
    May-1 reference stays in this directory, and the AMIP check is context, not a correction of the F20TR runs.
    Absolute context: model EF about 0.1 below ERA5's from the first days; ELM root-zone water varies less than half
    as much as ERA5-Land's (soil-water anomalies are compared in SD units).
-- `02a`-`02f`: event representation (dates ignored, heat wave events with onset 1 June-31 July against ERA5, model
+- `02a_compute_and_plot_method_and_target.ipynb` - the method and the verification target: the definition and the
+   study adaptations, the detection step by step on ERA5 example years (2012, 1980, 2011, 1992;
+   `history_method_detection`), the model and ERA5 thresholds on one 2012 member (`history_method_thresholds`), the
+   ERA5 catalogue of 1980-2018 (`history_method_catalogue`), why a May-1 start is judged on seasonal HWF / HWN, and
+   criteria sensitivity (85th / 95th percentile, >= 2 / 5 days, CTM90, CTN90; `history_method_criteria`).
+   *Message*: the detection finds the known heat summers (2012 33 days, 1980 23, 2011 14) and 2012 is first under
+   every rule (24-35 days; year-ranking Spearman r 0.76-0.93); model/ERA5 HWF, HWF skill and the 2012 placement are
+   about the same under every rule.
+- `02b`-`02g`: event representation (dates ignored, heat wave events with onset 1 June-31 July against ERA5, model
    and ERA5 thresholds), grouped by topic. Each notebook reads the regional series, the reference and the event table,
    then has one section per metric: compute and save its table (read back when saved with the same settings, unless
    `FORCE_COMPUTE`), a short figure-setup block and the plot; shared figure settings (PDF by default) come first.
-   - `02a_compute_and_plot_heatwave_aspects.ipynb` - the five heat wave aspects, Perkins-Alexander labels with
+   - `02b_compute_and_plot_heatwave_aspects.ipynb` - the five heat wave aspects, Perkins-Alexander labels with
      study-specific definitions (`history_aspect_<HWx>.csv/.pdf`: summary, ratio to ERA5, year by year); also builds
      the event table (`history_events.csv`) and the per-season aspects (`history_aspects.csv`). *Message*: HWN
      0.85-0.86 against 0.87, HWF 3.9-4.1 against 4.5 days, HWD 2.7-2.8 against 2.9 days; HWM 23-25 % and HWA 22-25 %
      too strong: amplitude, not occurrence (daily mean CTM90: 16-19 %).
-   - `02b_compute_and_plot_event_temperature.ipynb` - mean event duration (distinct from HWD), warming across the
+   - `02c_compute_and_plot_event_temperature.ipynb` - mean event duration (distinct from HWD), warming across the
      onset, onset-phase and peak T2m (`history_metric_<name>.csv/.pdf`). *Message*: duration 4.6-4.8 against 5.2 days
      (intervals including 1); onset warming 14-16 % stronger; onset-phase and peak T2m 22-25 % too warm; ERA5-threshold
      events are drift.
-   - `02c_compute_and_plot_preonset_land.ipynb` - 30-day antecedent rain, pre-onset soil water, EF and sensible heat.
+   - `02d_compute_and_plot_preonset_land.ipynb` - 30-day antecedent rain, pre-onset soil water, EF and sensible heat.
      *Message*: rain deficit and EF anomaly realistic; soil less dry than ERA5-Land's, absolute EF about 0.1 lower,
      sensible heat weaker (within the interval).
-   - `02d_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: box +13.5-14.6 m too
+   - `02e_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: box +13.5-14.6 m too
      strong in the onset phase; the wave (eddy ridge) +4.6-5.5 m, about a third, the CONUS mean +5.6-7.0 m, about
      half: a warmer, thicker column rather than a much stronger wave.
-   - `02e_compute_and_plot_onset_composites.ipynb` - onset-aligned composites (model and observed thresholds).
+   - `02f_compute_and_plot_onset_composites.ipynb` - onset-aligned composites (model and observed thresholds).
      *Message*: model soil dries later than ERA5's, and the CONUS-mean height grows through model events.
-   - `02f_compute_and_plot_phase_fluxes.ipynb` - calendar-matched comparison and EF / sensible / latent heat before,
+   - `02g_compute_and_plot_phase_fluxes.ipynb` - calendar-matched comparison and EF / sensible / latent heat before,
      during and after the onset. *Message*: no difference is a seasonal shift of the onsets; absolute EF is about 0.1
      lower throughout and the onset-week evaporation drop is larger.
 
@@ -82,12 +101,14 @@ needs.
    Southwest and South), EF-T too weak in the humid East (Ohio Valley, Northeast, Southeast, Upper Midwest); ERA5 is
    outside the member range for TCI almost everywhere and for EF-T in the East and both sources agree, so it is model physics, not initialization.
 
-### 2. Observed-event onset prediction
+### 2. Seasonal heat-wave prediction and onset timing
 
-- `04_compute_and_plot_forecast_skill.ipynb` - skill across aggregation levels (weekly hot days, June-July hot days
+- `04_compute_and_plot_forecast_skill.ipynb` - headline: seasonal HWF and HWN of every summer from the 10 members
+   against ERA5 (`history_seasonal_skill.csv`, `history_seasonal_rank.csv`, `history_seasonal_HWF/HWN`: ACC, detrended
+   ACC, MSSS, CRPSS, upper-tercile ROC area); then skill across aggregation levels (weekly hot days, June-July hot days
    and heat wave days, mean anomaly: ACC, detrended ACC, MSSS, CRPSS) and where it is: per-cell June-July ACC by NOAA
-   climate region and by observed or the model's own coupling tercile. *Message*: weak June-July information (hot
-   days ACC 0.32 / 0.24, mean anomaly 0.35 / 0.37), weekly hot days skilful in June only; highest in the West and
+   climate region and by observed or the model's own coupling tercile. *Message*: weak seasonal information (HWF ACC 0.27 / 0.11,
+   ROC 0.62 / 0.52; HWN 0.21 / 0.21, CRPSS about 0; hot days ACC 0.32 / 0.24, mean anomaly 0.35 / 0.37), weekly hot days skilful in June only; highest in the West and
    Southwest; within regions the observed coupling contrast is largely the warming trend, but cells where the model's
    own TCI is strong keep higher skill after detrending (an association, not a demonstration that the model's too
    strong coupling produces the skill).
@@ -97,9 +118,11 @@ needs.
 
 ### 3. Physical diagnosis: 2012
 
-- `06_compute_and_plot_2012_placement.ipynb` - 2012 among the observed events and their forecasts; the implication
+- `06_compute_and_plot_2012_placement.ipynb` - 2012 in its seasonal forecast (`history_2012_seasonal_rank`: forecast
+   rank, ERA5 in the ensemble, P(upper tercile)), 2012 among the observed events and their forecasts; the implication
    table; 2012 ranked among one population of 31 events (`history_2012_ranking.csv`: rank, n, direction, root-zone
-   absolute and calendar percentile). *Message*: the 2012 forecast miss is typical; the observed 2012 event (Tmax: 23 June-7 July, the highest peak and
+   absolute and calendar percentile). *Message*: Reanalysis ranked 2012 first of 39 summers (ensemble-mean HWF 9.9 days, 6 of 10
+   members upper tercile) but ERA5's 33 days exceeded every member; FOSIRL rank 0.63. The 2012 timing miss is typical; the observed 2012 event (Tmax: 23 June-7 July, the highest peak and
    largest cumulative threshold exceedance (K days) of 1980-2018) is extreme in land preconditioning, with the eddy ridge building with
    the onset (93rd percentile in the onset phase) under low CONUS-wide heights.
 - `07_compute_and_plot_onset_sensitivity.ipynb` - the bridge to the 2012 study: T2m(onset) = a ridge + b EF(pre-onset)
@@ -139,7 +162,7 @@ Parameter cell (tagged `parameters`): `DIAGNOSTIC_OUTPUT_ROOT`, `OBSERVATION_ROO
 root, `<case>/<ENxx>/post`), `ERA5LAND_ROOT`, `AMIP_ROOT` (compatibility check), `WORKFLOW_NAME =
 "s2s_heatwave_history"`, `CASE_OVERRIDES` (changes to the `HeatwaveHistorySettings` defaults), `FORCE_COMPUTE` /
 `FORCE_INPUTS`. Products are saved with the settings they were computed from and read back when unchanged; the first
-run reads 2 x 390 members (about an hour with 16 workers). In 02a-02f `FORCE_COMPUTE` recomputes only that notebook's
+run reads 2 x 390 members (about an hour with 16 workers). In 02b-02g `FORCE_COMPUTE` recomputes only that notebook's
 products (`PRODUCTS`, passed as `HeatwaveHistory(..., force_products=...)`); `FORCE_INPUTS` re-reads and recomputes
 everything. Their shared figure settings (`FIGURE_FORMAT`, default `"pdf"`, DPI, fonts) and the
 per-plot setup lines (`FIGSIZE`, file name, title) can be edited and the plot cells rerun without recomputing; each

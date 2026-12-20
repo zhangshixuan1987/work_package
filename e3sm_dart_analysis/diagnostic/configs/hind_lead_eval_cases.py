@@ -230,6 +230,12 @@ class HeatwaveHistorySettings(_Settings):
     skill_windows: dict = field(default_factory=lambda: {"1-15 Jun": ("06-01", "06-15"), "16-30 Jun": ("06-16", "06-30"),
                                                          "1-15 Jul": ("07-01", "07-15"), "16-31 Jul": ("07-16", "07-31")})
     composite_lags: tuple = (-20, 10)           # days around the onset in the onset-aligned composites
+    # method and verification target (s2s_heatwave_history 02a): ERA5 years whose detection is drawn, and the
+    # one-at-a-time changes of the event rules under which the seasonal HWN / HWF and their skill are recomputed
+    method_years: tuple = (2012, 1980, 2011, 1992)
+    method_percentiles: tuple = (0.85, 0.95)
+    method_min_days: tuple = (2, 5)
+    method_definitions: tuple = ("CTM90", "CTN90")
     compat_years: tuple = (2001, 2014)          # reference compatibility check against the AMIP climatology
     amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
     n_boot: int = 1000                          # resamples of start years (all members of a year kept together)

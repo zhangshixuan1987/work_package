@@ -1264,6 +1264,15 @@ def compatibility(cfg, model: dict, obs: xr.Dataset, *, observation_root, amip_r
 # ---------------------------------------------------------------------------
 # Workflow: cached products
 # ---------------------------------------------------------------------------
+def _definition_stamp(cfg) -> str:
+    return "" if cfg.heatwave_definition == "CTM90" else f"|{cfg.heatwave_definition}"
+
+
+def _input_stamp(cfg) -> str:
+    """Identity of the regional series (``history_series_*.nc``) read with ``cfg``."""
+    return cfg.stamp(*_INPUT_KEYS) + "|history_v1" + _definition_stamp(cfg)
+
+
 class HeatwaveHistory:
     """Cached products of ``jupyter/s2s_heatwave_history`` (``history_*`` files in its data directory)."""
 
@@ -1284,9 +1293,8 @@ class HeatwaveHistory:
                                                               output_root=p.diagnostic_output_root)
         print(f"[DEFINITION] {DEFINITION_LABELS[settings.heatwave_definition]}")
         self.force, self.force_inputs = force_compute or force_inputs, force_inputs
-        dstamp = "" if settings.heatwave_definition == "CTM90" else f"|{settings.heatwave_definition}"
-        self.input_stamp = settings.stamp(*_INPUT_KEYS) + "|history_v1" + dstamp
-        self.stamp = settings.stamp(*_ANALYSIS_KEYS) + "|history_v1" + dstamp
+        self.input_stamp = _input_stamp(settings)
+        self.stamp = settings.stamp(*_ANALYSIS_KEYS) + "|history_v1" + _definition_stamp(settings)
         print(f"[DATA] {self.data_dir}\n[FIGURE] {self.figure_dir}")
 
     def _force(self, name: str, key: str | None = None) -> bool:
@@ -1420,6 +1428,83 @@ class HeatwaveHistory:
         return cached_table(self.data_dir / "history_activity_skill.csv",
                             lambda: activity_skill(self.cfg, self.model(), self.anomalies()), self.stamp + "|activity1",
                             force=self._force("activity_skill"))
+
+    # method and seasonal verification target (util/heatwave_method.py) ---------
+    @property
+    def method_stamp(self) -> str:
+        return (self.stamp + self.cfg.stamp("method_years", "method_percentiles", "method_min_days", "method_definitions")
+                + "|method1")
+
+    def detection_examples(self, member: int = 0) -> pd.DataFrame:
+        """The detection step by step on the ERA5 ``method_years`` and on ``member`` of every source in the target
+        year (``heatwave_method.detection_examples``): ``history_method_detection.csv``."""
+        from util import heatwave_method as M
+        return cached_table(self.data_dir / "history_method_detection.csv",
+                            lambda: M.detection_examples(self.cfg, self.model(), self.obs(), self.reference(),
+                                                         self.cfg.method_years, member),
+                            self.method_stamp + f"|member={member}", force=self._force("detection_examples"))
+
+    def definition_temperature(self, definition: str) -> tuple[dict, np.ndarray]:
+        """Raw daily temperature of a heat wave definition, ({source: (year, member, day)}, (year, day)): this
+        instance's series, else that definition's series cache when current, else a temperature-only cache
+        (``history_tseries_<definition>_*.nc`` here)."""
+        from dataclasses import replace
+        cfg, p = self.cfg, self.cfg.paths
+        if definition == cfg.heatwave_definition:
+            return {s: d["TREFHT"].values for s, d in self.model().items()}, self.obs()["TREFHT"].values
+        cd = replace(cfg, heatwave_definition=definition)
+        full_dir, _ = workflow_output_dirs(p.workflow_name, *definition_subdirs(definition),
+                                           output_root=p.diagnostic_output_root)
+        ct = replace(cd, variables=("TREFHT",))
+
+        def read(name, build):
+            f = Path(full_dir) / f"history_series_{name}.nc"
+            if f.exists() and not self.force_inputs:
+                with xr.open_dataset(f) as ds:
+                    if ds.attrs.get("stamp") == _input_stamp(cd):
+                        print(f"[READ] {f} (TREFHT)")
+                        return ds["TREFHT"].values
+            return cached_dataset(self.data_dir / f"history_tseries_{definition}_{name}.nc", build, _input_stamp(ct),
+                                  force=self.force_inputs)["TREFHT"].values
+
+        model = {s: read(s, lambda s=s: read_model(ct, s, p.land_support_dir)) for s in cfg.sources}
+        return model, read("obs", lambda: read_observations(ct, p.observation_root, p.land_support_dir))
+
+    def criteria_seasons(self) -> pd.DataFrame:
+        """HWN and HWF per season under the main event rules and each one-at-a-time change
+        (``heatwave_method.criteria_seasons``): ``history_method_criteria_seasons.csv``."""
+        from util import heatwave_method as M
+
+        def build():
+            defs = dict.fromkeys(v["definition"] for v in M.criteria_variants(self.cfg))
+            return M.criteria_seasons(self.cfg, {d: self.definition_temperature(d) for d in defs})
+
+        return cached_table(self.data_dir / "history_method_criteria_seasons.csv", build, self.method_stamp,
+                            force=self._force("criteria_seasons"))
+
+    def criteria_summary(self) -> pd.DataFrame:
+        """Seasonal statistics, their skill and the target year under each rule (``heatwave_method.criteria_summary``):
+        ``history_method_criteria.csv``."""
+        from util import heatwave_method as M
+        return cached_table(self.data_dir / "history_method_criteria.csv",
+                            lambda: M.criteria_summary(self.cfg, self.criteria_seasons()), self.method_stamp,
+                            force=self._force("criteria_summary"))
+
+    def seasonal_rank(self) -> pd.DataFrame:
+        """Every year's ensemble HWN / HWF against ERA5 (``heatwave_method.seasonal_rank``, from the aspects):
+        ``history_seasonal_rank.csv``."""
+        from util import heatwave_method as M
+        return cached_table(self.data_dir / "history_seasonal_rank.csv",
+                            lambda: M.seasonal_rank(self.cfg, self.aspects()), self.event_stamp + "|aspects1|seasonal1",
+                            force=self._force("seasonal_rank"))
+
+    def seasonal_skill(self) -> pd.DataFrame:
+        """Skill of the ensemble HWN / HWF over the years (``heatwave_method.seasonal_skill``, from the aspects):
+        ``history_seasonal_skill.csv``."""
+        from util import heatwave_method as M
+        return cached_table(self.data_dir / "history_seasonal_skill.csv",
+                            lambda: M.seasonal_skill(self.cfg, self.aspects()), self.event_stamp + "|aspects1|seasonal1",
+                            force=self._force("seasonal_skill"))
 
     def event_skill(self) -> pd.DataFrame:
         return cached_table(self.data_dir / "history_event_skill.csv",
