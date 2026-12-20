@@ -455,10 +455,35 @@ REP_METRICS = {   # metric: (statistic, compare as ratio to ERA5)
     "ef_pre_raw": (np.median, False), "precip_antecedent_raw": (np.median, False)}
 
 
-def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, years=None) -> pd.DataFrame:
+# One concrete event metric per 02 sub-notebook: name -> (description, [(REP_METRICS column, panel label)]). The
+# columns of a metric are the same quantity against another reference, in another phase or as an absolute value.
+EVENT_METRICS = {
+    "duration": ("mean event duration", [("days", "mean event duration (days)")]),
+    "onset_warming": ("warming across the onset", [("onset_warming", "warming across onset, own clim (K)")]),
+    "onset_phase_t2m": ("onset-phase T2m anomaly", [("onset_phase_anomaly", "onset-phase T2m, own clim (K)"),
+                                                     ("onset_phase_anomaly_detect", "onset-phase T2m, detection ref.* (K)")]),
+    "peak_t2m": ("peak T2m anomaly", [("peak_anomaly", "peak T2m, own clim (K)"),
+                                      ("peak_anomaly_detect", "peak T2m, detection ref.* (K)")]),
+    "antecedent_rain": ("antecedent rainfall", [("precip_antecedent", "antecedent rain anomaly (mm/day)"),
+                                                ("precip_antecedent_raw", "antecedent rain, absolute (mm/day)")]),
+    "soil_water": ("pre-onset soil water", [("sm_pre", "pre-onset soil water anomaly (kg/m2)")]),
+    "evaporative_fraction": ("pre-onset evaporative fraction", [("ef_pre", "pre-onset EF anomaly"),
+                                                                ("ef_pre_raw", "pre-onset EF, absolute")]),
+    "sensible_heat": ("pre-onset sensible heat flux", [("shflx_pre", "pre-onset sensible heat anomaly (W/m2)")]),
+    "ridge_box": ("ridge-box Z500", [("ridge_pre", "pre-onset ridge-box Z500 (m)"),
+                                     ("ridge_phase", "onset-phase ridge-box Z500 (m)")]),
+    "ridge_eddy": ("eddy ridge", [("ridge_eddy_pre", "pre-onset eddy ridge (m)"),
+                                  ("ridge_eddy_phase", "onset-phase eddy ridge (m)")]),
+    "conus_z500": ("CONUS-mean Z500", [("zdom_pre", "pre-onset CONUS-mean Z500 (m)"),
+                                       ("zdom_phase", "onset-phase CONUS-mean Z500 (m)")]),
+}
+
+
+def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, years=None, metrics=None) -> pd.DataFrame:
     """Event representation, independent of dates: the statistic of each metric for ERA5 and for every source and
     threshold, with year-cluster intervals, and model against ERA5 (ratio for the heat metrics, difference for the
-    process anomalies) on the same resampled years. ``years``: restrict to these start years."""
+    process anomalies) on the same resampled years. ``years``: restrict to these start years; ``metrics``: these
+    ``REP_METRICS`` columns only (same resampled years, so the same values as in the full table)."""
     if years is not None:
         events, series = events[events.year.isin(years)], series[series.year.isin(years)]
     by = _boot_years(series.year, cfg.n_boot)
@@ -475,6 +500,8 @@ def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, year
     groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
     obs_boot = {}
     for metric, (stat, as_ratio) in REP_METRICS.items():
+        if metrics is not None and metric not in metrics:
+            continue
         for g, mode in groups:
             v, yrs = values(g, mode, metric)
             est, lo, hi, boot = cluster_stat(v, yrs, stat, n_boot=cfg.n_boot, boot_years=by)
@@ -655,16 +682,18 @@ def heatwave_aspects(cfg, events: pd.DataFrame, series: pd.DataFrame, an: dict) 
     return pd.DataFrame(rows)
 
 
-def aspect_summary(asp: pd.DataFrame, cfg, years=None) -> pd.DataFrame:
-    """Mean of each aspect for ERA5 and for every source and threshold, with year-cluster 5-95 % intervals, and its
-    ratio to ERA5 on the same resampled years. HWN, HWF, HWD average every season (zero without an event); HWM, HWA
-    the seasons with an event."""
+def aspect_summary(asp: pd.DataFrame, cfg, years=None, aspects=None) -> pd.DataFrame:
+    """Mean of each aspect (``aspects``: these only) for ERA5 and for every source and threshold, with year-cluster
+    5-95 % intervals, and its ratio to ERA5 on the same resampled years. HWN, HWF, HWD average every season (zero
+    without an event); HWM, HWA the seasons with an event."""
     if years is not None:
         asp = asp[asp.year.isin(years)]
     by = _boot_years(asp.year, cfg.n_boot)
     rows, obs_boot = [], {}
     groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
     for a, (_, stat) in ASPECTS.items():
+        if aspects is not None and a not in aspects:
+            continue
         for g, mode in groups:
             d = asp[(asp.group == g) & (asp.threshold == mode)]
             est, lo, hi, boot = cluster_stat(d[a].values, d.year.values, stat, n_boot=cfg.n_boot, boot_years=by)
@@ -1238,8 +1267,17 @@ def compatibility(cfg, model: dict, obs: xr.Dataset, *, observation_root, amip_r
 class HeatwaveHistory:
     """Cached products of ``jupyter/s2s_heatwave_history`` (``history_*`` files in its data directory)."""
 
-    def __init__(self, settings: HeatwaveHistorySettings, *, force_compute: bool = False, force_inputs: bool = False):
+    def __init__(self, settings: HeatwaveHistorySettings, *, force_compute: bool = False, force_inputs: bool = False,
+                 force_products=None):
+        """``force_compute`` recomputes the products named in ``force_products`` (method names, e.g. ``("aspects",)``;
+        None: every product), ``force_inputs`` re-reads the inputs and recomputes every product. Each product is
+        forced at most once per instance, later calls read what that call saved."""
         self.cfg = settings
+        self.force_products = None if force_products is None else set(force_products)
+        unknown = (self.force_products or set()) - {n for n in dir(type(self)) if not n.startswith("_")}
+        if unknown:
+            raise ValueError(f"unknown force_products {sorted(unknown)}")
+        self._forced = set()
         p = settings.paths
         sub = definition_subdirs(settings.heatwave_definition)
         self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name, *sub,
@@ -1250,6 +1288,16 @@ class HeatwaveHistory:
         self.input_stamp = settings.stamp(*_INPUT_KEYS) + "|history_v1" + dstamp
         self.stamp = settings.stamp(*_ANALYSIS_KEYS) + "|history_v1" + dstamp
         print(f"[DATA] {self.data_dir}\n[FIGURE] {self.figure_dir}")
+
+    def _force(self, name: str, key: str | None = None) -> bool:
+        """Whether to recompute product ``name`` (cache file ``key``, default ``name``) in this call."""
+        key = key or name
+        if key in self._forced or not self.force:
+            return False
+        if self.force_inputs or self.force_products is None or name in self.force_products:
+            self._forced.add(key)
+            return True
+        return False
 
     # inputs ------------------------------------------------------------------
     def model(self) -> dict:
@@ -1274,7 +1322,7 @@ class HeatwaveHistory:
         if not hasattr(self, "_ref"):
             self._ref = cached_dataset(self.data_dir / "history_reference.nc",
                                        lambda: build_reference(self.cfg, self.model(), self.obs()), self.stamp,
-                                       force=self.force)
+                                       force=self._force("reference"))
         return self._ref
 
     def anomalies(self) -> dict:
@@ -1306,7 +1354,7 @@ class HeatwaveHistory:
         return cached_table(self.data_dir / "history_events.csv",
                             lambda: event_table(self.cfg, self.model(), self.obs(), self.anomalies_eddy()),
                             self.event_stamp,
-                            force=self.force)
+                            force=self._force("events"))
 
     def series(self) -> pd.DataFrame:
         return series_table(self.cfg, self.model(), self.obs())
@@ -1316,24 +1364,37 @@ class HeatwaveHistory:
         stamp = self.event_stamp + (f"|years={list(years)}" if years is not None else "")
         return cached_table(self.data_dir / name,
                             lambda: representation_summary(self.events(), self.series(), self.cfg, years), stamp,
-                            force=self.force)
+                            force=self._force("representation", name))
 
     def aspects(self) -> pd.DataFrame:
         """The five aspects per season (``heatwave_aspects``)."""
         return cached_table(self.data_dir / "history_aspects.csv",
                             lambda: heatwave_aspects(self.cfg, self.events(), self.series(), self.anomalies()),
-                            self.event_stamp + "|aspects1", force=self.force)
+                            self.event_stamp + "|aspects1", force=self._force("aspects"))
 
-    def aspect_summary(self) -> pd.DataFrame:
-        return cached_table(self.data_dir / "history_aspect_summary.csv",
-                            lambda: aspect_summary(self.aspects(), self.cfg), self.event_stamp + "|aspects1",
-                            force=self.force)
+    def aspect(self, name: str) -> pd.DataFrame:
+        """Summary of one aspect (``ASPECTS`` key, e.g. ``"HWN"``) against ERA5: ``history_aspect_<name>.csv``."""
+        if name not in ASPECTS:
+            raise ValueError(f"unknown aspect {name!r}; one of {list(ASPECTS)}")
+        f = f"history_aspect_{name}.csv"
+        return cached_table(self.data_dir / f, lambda: aspect_summary(self.aspects(), self.cfg, aspects=(name,)),
+                            self.event_stamp + "|aspects1", force=self._force("aspect", f))
+
+    def event_metric(self, name: str) -> pd.DataFrame:
+        """Summary of one event metric (``EVENT_METRICS`` key, e.g. ``"onset_warming"``) against ERA5:
+        ``history_metric_<name>.csv``."""
+        if name not in EVENT_METRICS:
+            raise ValueError(f"unknown event metric {name!r}; one of {list(EVENT_METRICS)}")
+        f, cols = f"history_metric_{name}.csv", [c for c, _ in EVENT_METRICS[name][1]]
+        return cached_table(self.data_dir / f,
+                            lambda: representation_summary(self.events(), self.series(), self.cfg, metrics=cols),
+                            self.event_stamp, force=self._force("event_metric", f))
 
     def phase_fluxes(self) -> pd.DataFrame:
         """ERA5 and model-threshold member events with the pre / onset / post fluxes (``phase_fluxes``)."""
         return cached_table(self.data_dir / "history_events_phase_fluxes.csv",
                             lambda: phase_fluxes(self.cfg, self.events(), self.model(), self.obs(), self.anomalies()),
-                            self.event_stamp + "|phase1", force=self.force)
+                            self.event_stamp + "|phase1", force=self._force("phase_fluxes"))
 
     def calendar_matched(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Model against ERA5 events, as they are and reweighted to ERA5's onset calendar, and the onset-bin
@@ -1341,29 +1402,29 @@ class HeatwaveHistory:
         pf = self.phase_fluxes()
         summ = cached_table(self.data_dir / "history_calendar_matched.csv",
                             lambda: calendar_matched_summary(self.cfg, pf), self.event_stamp + "|calmatch1",
-                            force=self.force)
+                            force=self._force("calendar_matched"))
         return summ, onset_distribution(self.cfg, pf)
 
     def composites(self) -> xr.Dataset:
         return cached_dataset(self.data_dir / "history_composites.nc",
                               lambda: composites(self.cfg, self.events(), self.anomalies_eddy()), self.event_stamp,
-                              force=self.force)
+                              force=self._force("composites"))
 
     def probability_skill(self) -> pd.DataFrame:
         return cached_table(self.data_dir / "history_probability_skill.csv",
                             lambda: probability_skill(self.cfg, self.model(), self.obs(), self.anomalies()),
-                            self.stamp, force=self.force)
+                            self.stamp, force=self._force("probability_skill"))
 
     def activity_skill(self) -> pd.DataFrame:
         """Skill across aggregation levels (``activity_skill``)."""
         return cached_table(self.data_dir / "history_activity_skill.csv",
                             lambda: activity_skill(self.cfg, self.model(), self.anomalies()), self.stamp + "|activity1",
-                            force=self.force)
+                            force=self._force("activity_skill"))
 
     def event_skill(self) -> pd.DataFrame:
         return cached_table(self.data_dir / "history_event_skill.csv",
                             lambda: event_skill(self.cfg, self.model(), self.events(), self.anomalies()), self.stamp,
-                            force=self.force)
+                            force=self._force("event_skill"))
 
     def _grid_inputs(self) -> tuple[dict, xr.Dataset, np.ndarray]:
         """Gridded model temperature, ERA5 / ERA5-Land inputs and the region index (``history_grid_*.nc``)."""
@@ -1395,7 +1456,7 @@ class HeatwaveHistory:
 
         return cached_dataset(self.data_dir / "history_grid_coupling.nc", build,
                               self.stamp + cfg.stamp("map_box") + G._GRID_VERSION + f"|{'-'.join(G.COUPLING_SEASON)}",
-                              force=self.force)
+                              force=self._force("grid_coupling"))
 
     def grid_skill(self) -> xr.Dataset:
         """Per-cell June-July skill over the CONUS climate regions (``util.heatwave_grid_skill.grid_skill``)."""
@@ -1406,7 +1467,7 @@ class HeatwaveHistory:
             return G.grid_skill(self.cfg, model, obs, regions)
 
         return cached_dataset(self.data_dir / "history_grid_skill.nc", build,
-                              self.stamp + self.cfg.stamp("map_box") + G._GRID_VERSION, force=self.force)
+                              self.stamp + self.cfg.stamp("map_box") + G._GRID_VERSION, force=self._force("grid_skill"))
 
     # bridge ------------------------------------------------------------------
     def domain(self) -> dict:
@@ -1427,19 +1488,19 @@ class HeatwaveHistory:
         stamp = self.stamp + self.cfg.stamp(*_BRIDGE_KEYS) + "|bridge1"
         return cached_table(self.data_dir / "history_bridge_members.csv",
                             lambda: bridge_table(self.cfg, self.model(), self.obs(), self.anomalies(), self.domain()),
-                            stamp, force=self.force)
+                            stamp, force=self._force("bridge_table"))
 
     def bridge_fits(self) -> pd.DataFrame:
         stamp = self.stamp + self.cfg.stamp(*_BRIDGE_KEYS) + "|bridge1"
         return cached_table(self.data_dir / "history_bridge_coefficients.csv",
-                            lambda: bridge_fits(self.cfg, self.bridge_table()), stamp, force=self.force)
+                            lambda: bridge_fits(self.cfg, self.bridge_table()), stamp, force=self._force("bridge_fits"))
 
     def compatibility(self) -> pd.DataFrame:
         p = self.cfg.paths
         return cached_table(self.data_dir / "history_compatibility.csv",
                             lambda: compatibility(self.cfg, self.model(), self.obs(), observation_root=p.observation_root,
                                                   amip_root=p.amip_root, land_support_dir=p.land_support_dir),
-                            self.stamp + self.cfg.stamp("compat_years", "amip_cases"), force=self.force)
+                            self.stamp + self.cfg.stamp("compat_years", "amip_cases"), force=self._force("compatibility"))
 
 
 # ---------------------------------------------------------------------------
@@ -1482,88 +1543,82 @@ def plot_reference(cfg, ref: xr.Dataset, compat: pd.DataFrame, labels: dict, *, 
     return fig
 
 
-REP_PANELS = (("events_per_summer", "events per summer"), ("days", "mean event duration (days)"),
-              ("onset_warming", "warming across onset, own clim (K)"),
-              ("onset_phase_anomaly", "onset-phase T2m, own clim (K)"), ("peak_anomaly", "peak T2m, own clim (K)"),
-              ("onset_phase_anomaly_detect", "onset-phase T2m, detection ref.* (K)"),
-              ("peak_anomaly_detect", "peak T2m, detection ref.* (K)"),
-              ("precip_antecedent", "antecedent rain anomaly (mm/day)"),
-              ("sm_pre", "pre-onset soil water anomaly (kg/m2)"), ("ef_pre", "pre-onset EF anomaly"),
-              ("shflx_pre", "pre-onset sensible heat anomaly (W/m2)"),
-              ("ridge_pre", "pre-onset ridge-box Z500 (m)"), ("ridge_phase", "onset-phase ridge-box Z500 (m)"),
-              ("ridge_eddy_pre", "pre-onset eddy ridge (m)"), ("ridge_eddy_phase", "onset-phase eddy ridge (m)"),
-              ("zdom_phase", "onset-phase CONUS-mean Z500 (m)"))
+_GROUPS_LABEL = "filled: model threshold, open: ERA5 threshold"
 
 
-def plot_representation(cfg, rep: pd.DataFrame, events: pd.DataFrame, info12: dict, labels: dict, *, title: str):
-    """Statistic and year-cluster 5-95 % interval of each event metric: ERA5 and each source with the model-relative
-    (filled) and observed (open) threshold; the observed 2012 event (star)."""
-    fig, axes = plt.subplots(4, 4, figsize=(21, 16))
+def _group_errorbars(ax, cfg, rows: pd.DataFrame, labels: dict, *, value="value", lo="lo", hi="hi", skip_era5=False):
+    """Estimate and interval for ERA5 and each source with the model (filled) and ERA5 (open) threshold."""
     groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
+    for k, (g, mode) in enumerate(groups):
+        r = rows[(rows.group == g) & (rows.threshold == mode)]
+        if r.empty or (skip_era5 and g == "ERA5") or not np.isfinite(r[value].iloc[0]):
+            continue
+        r, c = r.iloc[0], COLORS[g]
+        ax.errorbar(k, r[value], yerr=[[r[value] - r[lo]], [r[hi] - r[value]]], fmt="o", ms=9, color=c, capsize=4,
+                    mfc=c if mode != "observed" or g == "ERA5" else "white", mew=1.8)
+    ax.set_xticks(range(len(groups)))
+    ax.set_xticklabels(["ERA5"] + [f"{labels[g]}\n{'model thr' if m == 'model' else 'ERA5 thr'}"
+                                   for g, m in groups[1:]], fontsize="small")
+    ax.grid(axis="y", alpha=0.3)
+
+
+def plot_event_metric(cfg, summ: pd.DataFrame, events: pd.DataFrame, info12: dict, labels: dict, metric: str, *,
+                      title: str, figsize=None):
+    """One event metric (``EVENT_METRICS``), one column per variant. Top: statistic and year-cluster 5-95 % interval
+    for ERA5 and each source (filled: model threshold, open: ERA5 threshold); star: the observed target-year event.
+    Bottom: model against ERA5 (ratio or difference) with its interval from the same resampled years."""
+    cols = EVENT_METRICS[metric][1]
+    fig, axes = plt.subplots(2, len(cols), figsize=figsize or (6.5 * len(cols), 9.5), squeeze=False)
     e12 = events[(events.group == "ERA5") & (events.year == cfg.target_year) & (events.onset == info12.get("onset"))]
-    for ax, (metric, lab) in zip(axes.flat, REP_PANELS):
-        for k, (g, mode) in enumerate(groups):
-            r = rep[(rep.metric == metric) & (rep.group == g) & (rep.threshold == mode)]
-            if r.empty:
-                continue
-            r = r.iloc[0]
-            c = COLORS[g]
-            ax.errorbar(k, r.value, yerr=[[r.value - r.lo], [r.hi - r.value]], fmt="o", ms=8, color=c, capsize=4,
-                        mfc=c if mode != "observed" or g == "ERA5" else "white", mew=1.8)
-        if not e12.empty and metric in e12:
-            ax.plot(0, float(e12[metric].iloc[0]), "*", ms=16, color="gold", mec="k", zorder=5, label="ERA5 2012")
-        ax.set_xticks(range(len(groups)))
-        ax.set_xticklabels(["ERA5"] + [f"{labels[g]}\n{'model thr' if m == 'model' else 'ERA5 thr'}"
-                                       for g, m in groups[1:]], fontsize="small")
-        ax.set_title(lab)
+    for c, (col, lab) in enumerate(cols):
+        rows = summ[summ.metric == col]
+        ax = axes[0, c]
+        _group_errorbars(ax, cfg, rows, labels)
+        if not e12.empty and col in e12 and np.isfinite(e12[col].iloc[0]):
+            ax.plot(0, float(e12[col].iloc[0]), "*", ms=16, color="gold", mec="k", zorder=5,
+                    label=f"ERA5 {cfg.target_year}")
+            ax.legend(frameon=False)
         ax.axhline(0, color="0.7", lw=0.8)
-        ax.grid(axis="y", alpha=0.3)
-    for ax in axes.flat[len(REP_PANELS):]:
-        ax.set_visible(False)
-    starred = [ax for ax in axes.flat if ax.get_legend_handles_labels()[0]]
-    if starred:
-        starred[0].legend(frameon=False)
+        ax.set_title(lab)
+        ax = axes[1, c]
+        ratio = (rows["compare"] == "ratio").any()
+        _group_errorbars(ax, cfg, rows, labels, value="vs_era5", lo="vs_lo", hi="vs_hi", skip_era5=True)
+        ax.axhline(1 if ratio else 0, color="k", lw=1)
+        ax.set_title("model / ERA5 (ratio)" if ratio else "model - ERA5 (difference)")
     fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.98))
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
     return fig
 
 
-def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, title: str):
-    """Top: mean and year-cluster 5-95 % interval of each aspect for ERA5 and each source with the model (filled) and
-    ERA5 (open) threshold; star: ERA5 in the target year. Bottom: each aspect year by year, ERA5 and the
-    member mean of each source (model threshold; HWM, HWA over the members with an event)."""
-    fig, axes = plt.subplots(2, len(ASPECTS), figsize=(5.2 * len(ASPECTS), 10))
-    groups = [("ERA5", "observed")] + [(s, m) for s in cfg.sources for m in ("model", "observed")]
+def plot_aspect(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, aspect: str, *, title: str, figsize=None):
+    """One heat wave aspect (``ASPECTS``). Left: mean and year-cluster 5-95 % interval for ERA5 and each source
+    (filled: model threshold, open: ERA5 threshold); star: ERA5 in the target year. Middle: ratio to ERA5 with its
+    interval. Right: year by year, ERA5 and the member mean of each source (model threshold; HWM, HWA over the
+    members with an event)."""
+    fig, axes = plt.subplots(1, 3, figsize=figsize or (20, 6), gridspec_kw=dict(width_ratios=(1, 1, 1.6)))
+    rows = summ[summ.aspect == aspect]
+    _group_errorbars(axes[0], cfg, rows, labels)
     o12 = asp[(asp.group == "ERA5") & (asp.year == cfg.target_year)]
-    for c, (a, (lab, _)) in enumerate(ASPECTS.items()):
-        ax = axes[0, c]
-        for k, (g, mode) in enumerate(groups):
-            r = summ[(summ.aspect == a) & (summ.group == g) & (summ.threshold == mode)]
-            if r.empty:
-                continue
-            r, col = r.iloc[0], COLORS[g]
-            ax.errorbar(k, r.value, yerr=[[r.value - r.lo], [r.hi - r.value]], fmt="o", ms=8, color=col, capsize=4,
-                        mfc=col if mode != "observed" or g == "ERA5" else "white", mew=1.8)
-        if not o12.empty and np.isfinite(o12[a].iloc[0]):
-            ax.plot(0, float(o12[a].iloc[0]), "*", ms=16, color="gold", mec="k", zorder=5, label=f"ERA5 {cfg.target_year}")
-        ax.set_xticks(range(len(groups)))
-        ax.set_xticklabels(["ERA5"] + [f"{labels[g]}\n{'model thr' if m == 'model' else 'ERA5 thr'}"
-                                       for g, m in groups[1:]], fontsize="small")
-        ax.set_title(lab)
-        ax.grid(axis="y", alpha=0.3)
-        ax = axes[1, c]
-        for g, mode in [("ERA5", "observed")] + [(s, "model") for s in cfg.sources]:
-            d = asp[(asp.group == g) & (asp.threshold == mode)].groupby("year")[a].mean()
-            ax.plot(d.index, d.values, "-o" if g == "ERA5" else "-", ms=4, color=COLORS[g], lw=2 if g == "ERA5" else 1.4,
-                    label="ERA5" if g == "ERA5" else f"{labels[g]} (member mean)")
-        ax.axvline(cfg.target_year, color="0.6", ls="--", lw=1)
-        ax.set_xlabel("year")
-        ax.set_title(a)
-        ax.grid(alpha=0.3)
-    axes[0, 0].legend(frameon=False)
-    axes[1, 0].legend(frameon=False, fontsize="small")
+    if not o12.empty and np.isfinite(o12[aspect].iloc[0]):
+        axes[0].plot(0, float(o12[aspect].iloc[0]), "*", ms=16, color="gold", mec="k", zorder=5,
+                     label=f"ERA5 {cfg.target_year}")
+        axes[0].legend(frameon=False)
+    axes[0].set_title(ASPECTS[aspect][0])
+    _group_errorbars(axes[1], cfg, rows, labels, value="vs_era5", lo="vs_lo", hi="vs_hi", skip_era5=True)
+    axes[1].axhline(1, color="k", lw=1)
+    axes[1].set_title(f"{aspect}: model / ERA5")
+    ax = axes[2]
+    for g, mode in [("ERA5", "observed")] + [(s, "model") for s in cfg.sources]:
+        d = asp[(asp.group == g) & (asp.threshold == mode)].groupby("year")[aspect].mean()
+        ax.plot(d.index, d.values, "-o" if g == "ERA5" else "-", ms=4, color=COLORS[g], lw=2 if g == "ERA5" else 1.4,
+                label="ERA5" if g == "ERA5" else f"{labels[g]} (member mean)")
+    ax.axvline(cfg.target_year, color="0.6", ls="--", lw=1)
+    ax.set_xlabel("year")
+    ax.set_title(f"{aspect} by year")
+    ax.grid(alpha=0.3)
+    ax.legend(frameon=False, fontsize="small")
     fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.97))
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
     return fig
 
 
@@ -1572,12 +1627,12 @@ PHASE_PANELS = (("EF_{}_raw", "EF, absolute"), ("EF_{}", "EF anomaly"), ("SHFLX_
                 ("zdom_{}", "CONUS-mean Z500 (m)"))
 
 
-def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str = "matched", title: str):
+def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str = "matched", title: str, figsize=None):
     """Median over events of each quantity before (``pre``), during (``onset``) and after (``post``) the onset:
     ERA5 (black) and each source's model-threshold events reweighted to ERA5's onset calendar; the bar is the
     5-95 % interval of the model-minus-ERA5 difference added to ERA5's median (resampled start years). The ridge
     panels have two phases (week before, onset to peak)."""
-    fig, axes = plt.subplots(2, 3, figsize=(16, 9))
+    fig, axes = plt.subplots(2, 3, figsize=figsize or (16, 9))
     off = {"ERA5": -0.2, **{s: 0.2 * (k + 0) for k, s in enumerate(cfg.sources)}}
     for ax, (key, lab) in zip(axes.flat, PHASE_PANELS):
         phases = ("pre", "phase") if key.startswith(("ridge", "zdom")) else PHASES
@@ -1613,10 +1668,10 @@ COMP_LABELS = {"TREFHT": "TREFHT anomaly (K)", "PRECT": "rain anomaly (mm/day)",
                "Z500_eddy": "eddy ridge: ridge box - CONUS mean (m)", "Z500_dom": "CONUS-mean Z500 (m)"}
 
 
-def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = "model", title: str):
+def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = "model", title: str, figsize=None):
     """Onset-aligned mean anomalies (year-cluster 5-95 % shading): ERA5 events (black) and the member events of each
     source with ``threshold``."""
-    fig, axes = plt.subplots(2, 4, figsize=(22, 9), sharex=True)
+    fig, axes = plt.subplots(2, 4, figsize=figsize or (22, 9), sharex=True)
     lag = comp.lag.values
     for ax, v in zip(axes.flat, comp.variable.values):
         for g in ["ERA5|observed"] + [f"{s}|{threshold}" for s in cfg.sources]:
@@ -1665,7 +1720,7 @@ def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
 
 __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "event_table", "representation_summary",
            "composites", "probability_skill", "event_skill", "event_skill_summary", "placement_2012", "implication",
-           "compatibility", "plot_reference", "plot_representation", "plot_composites", "plot_onset_skill",
+           "compatibility", "plot_reference", "plot_event_metric", "plot_aspect", "plot_composites", "plot_onset_skill",
            "plot_activity_skill", "plot_2012"]
 
 

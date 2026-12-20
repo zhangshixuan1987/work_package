@@ -69,17 +69,22 @@ def write_table(table: pd.DataFrame, path: Path, *, index: bool = False) -> None
     _replace(tmp, path)
 
 
-def figure_saver(figure_dir: Path, *, dpi: int = 200, show: bool = True) -> Callable:
-    """``save(fig, name)``: write ``figure_dir/name``; close the figure unless ``show``."""
+def figure_saver(figure_dir: Path, *, dpi: int = 200, show: bool = True, formats=None) -> Callable:
+    """``save(fig, name)``: write ``figure_dir/name``; close the figure unless ``show``. ``formats`` (e.g. ``"pdf"`` or
+    ``("pdf", "png")``) replaces the suffix of ``name`` and writes one file per format; None keeps the suffix."""
+    formats = (formats,) if isinstance(formats, str) else formats
+
     def save(fig, name: str) -> Path:
         import matplotlib.pyplot as plt
 
-        out = Path(figure_dir) / name
-        fig.savefig(out, dpi=dpi, bbox_inches="tight")
-        print(f"[FIGURE] {out}")
+        base = Path(figure_dir) / name
+        outs = [base] if not formats else [base.with_suffix("." + f.lstrip(".")) for f in formats]
+        for out in outs:
+            fig.savefig(out, dpi=dpi, bbox_inches="tight")
+            print(f"[FIGURE] {out}")
         if not show:
             plt.close(fig)
-        return out
+        return outs[0]
     return save
 
 
