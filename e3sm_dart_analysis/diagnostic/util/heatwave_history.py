@@ -2630,6 +2630,7 @@ def plot_aspects(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=N
     from matplotlib.patches import Patch
     handles = [_marker("o", COLORS[g], "ERA5" if g == "ERA5" else labels.get(g, g), ms=12, mew=2.6) for g in groups]
     handles.append(Patch(facecolor="0.88", edgecolor="k", ls="--", lw=_lw(1.2), label="ERA5 mean and 5-95 % interval"))
+    ax.set_xlabel(" ", fontsize=fs("label"), labelpad=fs("label") * 0.3)   # room between the panels and the legend
     _shared_legend(fig, handles, title)
     return fig
 
@@ -2640,6 +2641,8 @@ def plot_aspect_years(cfg, asp: pd.DataFrame, labels: dict, *, title=None, figsi
     with an event, ERA5 none in a year without one). Dashed: each group's mean over the seasons; gold band: the
     target year."""
     from matplotlib.lines import Line2D
+
+    from util.fcst_init_plotting import fs
     years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
     keys = list(ASPECT_PANELS)
     width = 0.8 / len(cfg.sources)
@@ -2675,6 +2678,7 @@ def plot_aspect_years(cfg, asp: pd.DataFrame, labels: dict, *, title=None, figsi
                        label="member range (min-max)"),
                 _line("0.35", "mean over the seasons", ls="--", lw=1.4),
                 _patch((1.0, 0.84, 0.0, 0.25), f"{cfg.target_year}")]
+    ax.set_xlabel(" ", fontsize=fs("label"), labelpad=fs("label") * 0.3)   # room between the panels and the legend
     _shared_legend(fig, handles, title)
     return fig
 
