@@ -620,9 +620,11 @@ def plot_event_maps(cfg, maps: xr.Dataset, lref: xr.Dataset, labels: dict, *, ti
             ax.set_xticks([])
             ax.set_yticks([])
             d = pd.Timestamp(f"2001-{str(m.peak_date.values)}").strftime("%-d %b")
-            name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)} mean"
-            ax.set_title(f"({chr(97 + r)}{j + 1}) {name}, {d} {int(maps.attrs['year'])} (L{int(m.peak_index) + 1}d)", fontsize=fs("title") * 0.72,
-                         loc="left")
+            if g == "ERA5":
+                t = f"({chr(97 + r)}{j + 1}) ERA5, {d} {int(maps.attrs['year'])} (L{int(m.peak_index) + 1}d)"
+            else:
+                t = f"({chr(97 + r)}{j + 1}) {labels.get(g, g)} mean"
+            ax.set_title(t, fontsize=fs("title") * 0.72, loc="left")
     cb = fig.colorbar(pc, ax=axes, shrink=0.6, pad=0.01, extend="both")
     cb.set_label("Tmax anomaly (K)", fontsize=fs("label") * 0.9)
     cb.ax.tick_params(labelsize=fs("tick") * 0.9)
