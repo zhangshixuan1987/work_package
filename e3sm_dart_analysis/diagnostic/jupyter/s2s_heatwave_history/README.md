@@ -98,7 +98,7 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    Absolute context: model EF about 0.1 below ERA5's from the first days; ELM root-zone water varies less than half
    as much as ERA5-Land's (soil-water anomalies are compared in SD units).
 - `01_compute_and_plot_method_and_target.ipynb` - the method and the verification target: the definition and the
-   study adaptations, the detection step by step on ERA5 example years (2012, 1980, 2011, 1992;
+   study adaptations, the detection step by step on ERA5 example years (2012, 1980, 1988, 1995, 2006, 2011;
    `history_method_detection`), the ERA5 catalogue of
    1980-2018 (`history_method_catalogue`), why a May-1 start is judged on seasonal HWF / HWN, the threshold reference
    (own-climate against ERA5's percentile on raw model Tmax: `history_method_thresholds`,

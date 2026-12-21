@@ -254,7 +254,7 @@ class HeatwaveHistorySettings(_Settings):
     composite_lags: tuple = (-20, 10)           # days around the onset in the onset-aligned composites
     # method and verification target (s2s_heatwave_history 01): ERA5 years whose detection is drawn, and the
     # one-at-a-time changes of the event rules under which the seasonal HWN / HWF and their skill are recomputed
-    method_years: tuple = (2012, 1980, 2011, 1992)
+    method_years: tuple = (2012, 1980, 1988, 1995, 2006, 2011)
     method_percentiles: tuple = (0.85, 0.95)
     method_min_days: tuple = (2, 5)
     method_definitions: tuple = ("CTM90", "CTN90")

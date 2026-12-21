@@ -242,7 +242,7 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   `history_seasonal_rank.csv`; figures `history_seasonal_HWF.png`, `history_seasonal_HWN.png` (14),
   `history_2012_seasonal_rank.png` (30).
 * **Method checks and criteria sensitivity** (01; `detection_examples`, `criteria_seasons`, `criteria_summary`):
-  the detection drawn step by step on ERA5 2012, 1980, 2011 and 1992 and on member 0 of each source in 2012
+  the detection drawn step by step on ERA5 2012, 1980, 1988, 1995, 2006 and 2011 and on member 0 of each source in 2012
   (`history_method_detection.csv`; with both references for `history_method_thresholds.pdf`); seasonal HWN / HWF recomputed under one change at a time of the rules
   (`method_percentiles` 0.85 / 0.95, `method_min_days` 2 / 5, `method_definitions` CTM90 / CTN90; each with its own
   leave-one-year-out thresholds, own-climate for the sources; `history_method_criteria_seasons.csv`), and per rule
