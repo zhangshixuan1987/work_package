@@ -661,11 +661,11 @@ cross-validated, applied to ERA5 and the 2012 members.
   ridge; none sustains it at ERA5's strength with dry land), with the observed land preconditioning absent in every
   member. Timing among members with an event and the temperature response to a given ridge and EF are not the cause.
 * **The residual needs its selection control (section 4).** Selected events exceed the regression in ERA5 and in
-  the model alike (median +1.6 K at ERA5 events, +1.8 K at model members' own events, difference +0.2 K with an
-  interval including 0); unselected members on the observed dates exceed it by +0.4 K. The +3.3 K is to be read
+  the model alike (median +1.5 K at ERA5's isolated onsets, +1.8 K at model members' own, difference +0.3 K with an
+  interval including 0; every onset +1.6 / +1.8 K); unselected members on the observed dates exceed it by +0.4 K. The +3.3 K is to be read
   against the selected-event level, not against zero: against its own matched members ERA5 2012 is +0.6 K warmer.
   It is not evidence of missing physics. The held-out root-zone/sunshine extension (32, section 6) reduces ERA5's
-  event residuals from +1.6 to +0.7 K and the model's from +1.8 to +1.4 K.
+  event residuals from +1.4 to +0.7 K and the model's from +1.8 to +1.3 K (isolated onsets).
 * Caveats: one event, 20 members; regional means; 0-10 cm soil water only; statistical associations. The onset date
   and so the 31 windows depend on the definition (23 or 27 June); notebook 32 uses fixed windows instead.
 
@@ -757,7 +757,7 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 | 2012 residual on the fixed window (31) | +3.3 K (2.1 SD) | +2.3 K (1.7 SD) | yes |
 | 2012 members reaching 75 % of the ridge (31) | 0 | 2 | near the rule's edge |
 | circulation, land and energy on fixed windows (32) | | | identical by design |
-| held-out extension, ERA5 / model event residual (32) | +1.63 to +0.73 / +1.84 to +1.37 K | +1.04 to +0.60 / +1.44 to +1.15 K | yes |
+| held-out extension, ERA5 / model event residual, isolated onsets (32) | +1.43 to +0.72 / +1.79 to +1.33 K | +1.08 to +0.65 / +1.35 to +1.10 K | yes |
 | model own events minus ERA5 events (26) | +0.33 K (-0.29 to +0.77) isolated; +0.20 K (-0.23 to +0.65) every onset | +0.33 K (0.05 to 0.55) isolated; +0.42 K (0.10 to 0.66) every onset | same size; interval excludes 0 only for the daily mean |
 | intensity-matched minus ERA5 events (26) | +0.11 K isolated; +0.02 K (-0.39 to +0.46) every onset | +0.28 K (-0.05 to 0.47) isolated; +0.29 K every onset | yes, within intervals |
 | residual vs pre-onset EF, ERA5 / model own events (26) | -0.06 / +0.24 (isolated) | +0.12 / +0.19 (isolated) | no growth for dry onsets in either |
