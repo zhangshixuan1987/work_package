@@ -2570,6 +2570,122 @@ def _errorbar(ax, x, v, lo, hi, color, *, marker="o", mfc=None):
                 capsize=10 * _lw(1.0), mew=_lw(2.6), elinewidth=_lw(2.6), capthick=_lw(2.6), zorder=4)
 
 
+def _bar(ax, x, v, lo, hi, color, w):
+    """Bar of ``v`` with its capped ``lo``-``hi`` interval, filled and edged in shades of ``color``."""
+    fc, ec = _box_colors(color)
+    ax.bar(x, v, w, color=fc, edgecolor=ec, lw=_lw(1.6), zorder=2)
+    ax.errorbar(x, v, yerr=[[v - lo], [hi - v]], fmt="none", ecolor=ec, capsize=8 * _lw(1.0),
+                elinewidth=_lw(2.4), capthick=_lw(2.4), zorder=3)
+
+
+def _pct_panel(ax, cfg, rows: dict, keys, tick_labels, groups_text, title):
+    """Model minus ERA5 in % of ERA5 (``vs_era5`` - 1) with its interval, a pair of bars per key (``rows``:
+    key -> source -> summary row), each labelled; ``groups_text``: [(first index, last index, header or callable of
+    the values)], separated by dotted lines."""
+    from util.fcst_init_plotting import fs
+    w = 0.3
+    off = {s: (k - (len(cfg.sources) - 1) / 2) * (w + 0.04) for k, s in enumerate(cfg.sources)}
+    ext, vals = [], {}
+    for x, k in enumerate(keys):
+        for s in cfg.sources:
+            r = rows.get(k, {}).get(s)
+            if r is None:
+                continue
+            v, lo, hi = (100 * (r[c] - 1) for c in ("vs_era5", "vs_lo", "vs_hi"))
+            _bar(ax, x + off[s], v, lo, hi, COLORS[s], w)
+            up = v >= 0
+            ax.text(x + off[s], (hi if up else lo) + (2.5 if up else -2.5), f"{v:+.0f} %", ha="center",
+                    va="bottom" if up else "top", fontsize=fs("tick") * 0.85, color=_box_colors(COLORS[s])[1])
+            ext += [hi, lo]
+            vals.setdefault(x, []).append(v)
+    ax.axhline(0, color="k", lw=_lw(1.0), zorder=1)
+    _style_panel(ax, cfg, title, "%", dates=False, grid="y")
+    ax.set_xlim(-0.5, len(keys) - 0.5)
+    ax.set_xticks(range(len(keys)), tick_labels, fontsize=fs("tick"))
+    lo_, hi_ = (min(min(ext), 0), max(max(ext), 0)) if ext else (-50, 50)
+    pad = 0.12 * (hi_ - lo_)
+    ax.set_ylim(lo_ - pad, hi_ + 2.4 * pad)
+    for i0, i1, t in groups_text:
+        if i0 > 0:
+            ax.axvline(i0 - 0.5, color="0.5", lw=_lw(1.0), ls=":", zorder=1)
+        v = [u for x in range(i0, i1 + 1) for u in vals.get(x, [])]
+        text = t(v) if callable(t) else t
+        ax.text((i0 + i1) / 2, 0.97, text, transform=ax.get_xaxis_transform(), ha="center", va="top",
+                fontsize=fs("label") * 0.95, color="0.2", fontweight="bold")
+
+
+TEMPERATURE_PANELS = {   # notebook 11: key -> (events column, short title, unit, tick label)
+    "duration": ("days", "duration", "days", "duration"),
+    "event_mean_t2m": ("event_mean_anomaly", "event-mean anomaly", "K", "event-mean\nanomaly"),
+    "peak_t2m": ("peak_anomaly", "peak anomaly", "K", "peak\nanomaly"),
+    "onset_phase_t2m": ("onset_phase_anomaly", "onset-phase anomaly", "K", "onset-phase\nanomaly"),
+    "onset_warming": ("onset_warming", "warming across onset", "K", "warming\nacross onset"),
+    "exceedance": ("accumulated_exceedance", "cumulative exceedance", "K day", "cumulative\nexceedance")}
+
+
+def plot_event_temperature(cfg, summ: pd.DataFrame, events: pd.DataFrame, info12: dict, labels: dict, *,
+                           title=None, figsize=None):
+    """Notebook 11 in one figure. Top row (a)-(f): every event of ERA5 and of each source (own-climate threshold)
+    as a box plot (25-75 %, whiskers 5-95 %, black bar the median, white circle the mean; dashed: ERA5's median;
+    gold star: the observed target-year event). Bottom (g): model minus ERA5 in % of ERA5 for each metric's summary
+    statistic (duration: mean, the others: median), with its year-cluster 5-95 % interval."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
+    from util.fcst_init_plotting import fs
+    keys = list(TEMPERATURE_PANELS)
+    groups = ["ERA5"] + list(cfg.sources)
+    pt = 1 / 72
+    left = (fs("tick") * 3.2 + fs("label") * 1.6) * pt
+    pw, ph = 3.1, 3.6
+    width = len(keys) * (pw + left) + 0.25 * (len(keys) - 1) + 0.2
+    height = 1.8 * (ph + fs("title") * 1.7 * pt) + fs("tick") * 3.2 * pt + fs("legend") * 2.4 * pt + 0.8
+    fig = plt.figure(figsize=figsize or (width, height), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.06, h_pad=0.08, wspace=0.04, hspace=0.06)
+    ax_d = fig.subplot_mosaic([keys, ["pct"] * len(keys)], height_ratios=(1.0, 0.8))
+    e12 = events[(events.group == "ERA5") & (events.year == cfg.target_year) & (events.onset == info12.get("onset"))]
+    rows = {}
+    for i, k in enumerate(keys):
+        col, short, unit, _ = TEMPERATURE_PANELS[k]
+        ax = ax_d[k]
+        for j, g in enumerate(groups):
+            mode = "observed" if g == "ERA5" else PRIMARY_THRESHOLD
+            v = events.loc[(events.group == g) & (events.threshold == mode), col].dropna().values
+            if not v.size:
+                continue
+            _member_box(ax, j, v, COLORS[g] if g != "ERA5" else "0.45", 0.6, whis=(5, 95))
+            ax.plot(j, v.mean(), "o", mfc="white", mec="k", mew=_lw(1.6), ms=10 * _lw(1.0), zorder=6)
+            if g == "ERA5":
+                ax.axhline(np.median(v), color="k", ls="--", lw=_lw(1.2), zorder=1)
+            r = summ[(summ.metric == col) & (summ.group == g) & (summ.threshold == mode)]
+            if g != "ERA5" and not r.empty:
+                rows.setdefault(k, {})[g] = r.iloc[0]
+        if not e12.empty and np.isfinite(e12[col].iloc[0]):
+            ax.plot(0, float(e12[col].iloc[0]), "*", ms=20 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2), zorder=7)
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {short}", unit, dates=False, grid="y")
+        ax.set_xlim(-0.6, len(groups) - 0.4)
+        ax.set_xticks([])
+    rng = lambda v: f"{min(v):+.0f} to {max(v):+.0f} %" if v else ""
+    ax = ax_d["pct"]
+    _pct_panel(ax, cfg, rows, keys, [TEMPERATURE_PANELS[k][3] for k in keys],
+               [(0, 0, lambda v: f"duration: {rng(v)}"), (1, 4, lambda v: f"temperature anomalies: {rng(v)}"),
+                (5, 5, lambda v: f"accumulated: {rng(v)}")],
+               f"({chr(97 + len(keys))}) Model minus ERA5, % of ERA5 (duration: mean; others: median; "
+               "whiskers: 5-95 % interval)")
+    ax.set_xlabel(" ", fontsize=fs("label"), labelpad=fs("label") * 0.3)   # room between the panels and the legend
+    handles = [Patch(facecolor=_box_colors(COLORS[g] if g != "ERA5" else "0.45")[0],
+                     edgecolor=_box_colors(COLORS[g] if g != "ERA5" else "0.45")[1], lw=_lw(1.6),
+                     label="ERA5" if g == "ERA5" else labels.get(g, g)) for g in groups]
+    handles += [Patch(facecolor="white", edgecolor="0.3", lw=_lw(1.4), label="events 25-75 %, whiskers 5-95 %"),
+                Line2D([], [], color="k", lw=_lw(2.4), label="median"),
+                _marker("o", "k", "mean", mfc="white", ms=10, mew=1.6),
+                _line("k", "ERA5 median", ls="--", lw=1.2),
+                Line2D([], [], ls="none", marker="*", ms=16 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2),
+                       label=f"ERA5 {cfg.target_year} ({info12.get('onset', '')} event)")]
+    _shared_legend(fig, handles, title)
+    return fig
+
+
 def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """The five aspects on the own-climate threshold (``summ``: every aspect's ``aspect_summary`` rows). Top row
     (a)-(c), occurrence: bars of the mean over June-July seasons with its year-cluster 5-95 % interval, ERA5 and each
@@ -2596,11 +2712,7 @@ def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, ti
                  (summ.threshold == ("observed" if g == "ERA5" else PRIMARY_THRESHOLD))]
         return None if r.empty else r.iloc[0]
 
-    def bar(ax, x, v, lo, hi, color, w):
-        fc, ec = _box_colors(color)
-        ax.bar(x, v, w, color=fc, edgecolor=ec, lw=_lw(1.6), zorder=2)
-        ax.errorbar(x, v, yerr=[[v - lo], [hi - v]], fmt="none", ecolor=ec, capsize=8 * _lw(1.0),
-                    elinewidth=_lw(2.4), capthick=_lw(2.4), zorder=3)
+    bar = _bar
 
     intensity = ("HWM", "HWA")
     for i, k in enumerate(keys):
@@ -2820,7 +2932,7 @@ def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
 __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "event_table", "representation_summary",
            "composites", "probability_skill", "event_skill", "event_skill_summary", "placement_2012", "implication",
            "compatibility", "add_land_drift", "plot_reference_threshold", "plot_reference_drift",
-           "plot_reference_compatibility", "plot_absolute_climatology", "temperature_name", "plot_event_metric", "plot_aspects", "plot_aspect_years", "plot_composites", "plot_onset_skill",
+           "plot_reference_compatibility", "plot_absolute_climatology", "temperature_name", "plot_event_metric", "plot_aspects", "plot_aspect_years", "plot_event_temperature", "plot_composites", "plot_onset_skill",
            "plot_activity_skill", "plot_2012", "add_event_mean", "SOIL_VARS", "SOIL_LABELS", "soil_series",
            "soil_common_years", "soil_composites", "soil_summary", "plot_soil_composites", "run_onsets", "onset_forecast",
            "onset_forecast_summary", "plot_onset_forecast"]

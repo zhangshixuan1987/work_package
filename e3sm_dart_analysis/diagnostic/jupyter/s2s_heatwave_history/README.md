@@ -132,7 +132,8 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
      severity, not occurrence (daily mean CTM90: 16-19 %).
    - `11_compute_and_plot_event_temperature.ipynb` - event metrics, each labeled separately: mean event duration
      (distinct from HWD), event-mean T2m anomaly, peak anomaly, cumulative threshold exceedance (K day), warming
-     across the onset and onset-phase T2m (`history_metric_<name>.csv/.pdf`). *Message*: duration 4.6-4.8 against
+     across the onset and onset-phase T2m (`history_metric_<name>.csv`; one figure
+     `history_event_temperature.pdf`: box plots of every event and model minus ERA5 in %). *Message*: duration 4.6-4.8 against
      5.2 days (intervals including 1); event-mean anomaly 5.2 against 4.2 K (ratio 1.24) and peak 6.0 / 5.9 against
      4.8 K; cumulative exceedance closer (ratio 1.26 E3SM-Reanalysis, 1.09 E3SM-FOSIRL, intervals including 1 for E3SM-FOSIRL);
      onset warming 14-16 % stronger.

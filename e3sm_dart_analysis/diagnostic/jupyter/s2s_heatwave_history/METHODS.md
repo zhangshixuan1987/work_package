@@ -740,7 +740,7 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 1. *2012 among the observed events* (30 `history_2012.png`, `history_2012_seasonal_rank.png`, ranking table
    `history_2012_ranking.csv`): an exceptional event in duration, peak and land dryness, ordinary in the ridge before
    the onset; the E3SM-Reanalysis ensemble ranked the season first but every member stayed below the observed 33 days.
-2. *Model heat waves on their own dates* (11 `history_metric_onset_warming.pdf`, 23 `history_phase_fluxes.pdf`; [10 `history_aspects.pdf`,
+2. *Model heat waves on their own dates* (11 `history_event_temperature.pdf`, 23 `history_phase_fluxes.pdf`; [10 `history_aspects.pdf`,
    22 `history_composites_model.pdf`, 21 ridge]): plausible, somewhat excessive transitions; pre-onset EF anomaly as ERA5, onset
    evaporation drop larger.
 3. *Land-atmosphere coupling* (13 `history_coupling_maps.png`; [`history_coupling_regions.png`]): the soil
