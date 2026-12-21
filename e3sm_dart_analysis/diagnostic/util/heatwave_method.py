@@ -560,6 +560,86 @@ def plot_year_distributions(cfg, an: dict, labels: dict, *, title=None, figsize=
     return fig
 
 
+def year_counts(cfg, seasons: pd.DataFrame, an: dict) -> pd.DataFrame:
+    """Per (group, year, member): ``hot_days``, the days of the onset window above that day's own 90th-percentile
+    threshold (ERA5: ERA5's; each source: its own lead-dependent one), and ``HWF`` / ``HWN`` of the main rule
+    (``seasons``: the main-rule rows of ``criteria_seasons``)."""
+    k_lo, k_hi = _window(cfg)
+    y0 = int(cfg.years[0])
+    rows = []
+    o = an["obs"]["TREFHT"][:, k_lo:k_hi + 1] > an["thr_obs"][:, k_lo:k_hi + 1]
+    for i in range(o.shape[0]):
+        rows.append(dict(group="ERA5", year=y0 + i, member=-1, hot_days=int(o[i].sum())))
+    for s in cfg.sources:
+        a = an[s]["TREFHT"][:, :, k_lo:k_hi + 1]
+        th = an[(s, "thr_model")][:, None, k_lo:k_hi + 1]
+        ok = np.isfinite(a).all(2)
+        hot = (a > th).sum(2)
+        for i in range(a.shape[0]):
+            for m in range(a.shape[1]):
+                if ok[i, m]:
+                    rows.append(dict(group=s, year=y0 + i, member=m, hot_days=int(hot[i, m])))
+    out = pd.DataFrame(rows)
+    sv = seasons[["group", "year", "member", "HWN", "HWF"]]
+    return out.merge(sv, on=["group", "year", "member"], how="left")
+
+
+def plot_year_counts(cfg, counts: pd.DataFrame, labels: dict, *, stat: str = "hot_days", title=None, figsize=None):
+    """Every year's ``stat`` (``hot_days`` or ``HWF``), the companion of ``plot_year_distributions``: (a) ERA5, one
+    bar per year; one panel per source with its 10 members per year (box 25-75 %, whiskers min-max, black bar the
+    median) and the ERA5 value (white diamond). Dashed: the group's mean over the years. Colours as in the
+    catalogue."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
+
+    from util.fcst_init_plotting import fs
+    years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
+    col = _year_colors(cfg)
+    k_lo, k_hi = _window(cfg)
+    n_win = k_hi - k_lo + 1
+    names = {"hot_days": f"days above the own 90th percentile (of {n_win})", "HWF": "heat-wave days (HWF)"}
+    e = counts[counts.group == "ERA5"].set_index("year")[stat].reindex(years)
+    groups = ["ERA5"] + list(cfg.sources)
+    fig, axes = _panel_grid(len(groups), 1, figsize=figsize, sharex=True, sharey=True, panel_width=16.0,
+                            aspect=0.2, dates=False)
+    for r, g in enumerate(groups):
+        ax = axes[r, 0]
+        if g == "ERA5":
+            ax.bar(years, e.values, width=0.7, color=[col[int(y)] for y in years], edgecolor="0.25", lw=_lw(0.5),
+                   zorder=2)
+            mean = float(np.nanmean(e.values))
+        else:
+            d = counts[counts.group == g]
+            for y in years:
+                v = d.loc[d.year == y, stat].dropna().values
+                if not v.size:
+                    continue
+                q0, q25, q50, q75, q100 = np.percentile(v, [0, 25, 50, 75, 100])
+                ax.plot([y, y], [q0, q100], color="0.25", lw=_lw(1.0), zorder=2)
+                ax.add_patch(Rectangle((y - 0.35, q25), 0.7, max(q75 - q25, 0.15), facecolor=col[int(y)],
+                                       edgecolor="0.25", lw=_lw(0.6), zorder=3))
+                ax.hlines(q50, y - 0.35, y + 0.35, color="k", lw=_lw(2.0), zorder=4)
+            ax.plot(years, e.values, "D", mfc="white", mec="k", mew=_lw(1.4), ms=7 * _lw(1.0), zorder=5)
+            mean = float(d[stat].mean())
+        ax.axhline(mean, color="0.35", ls="--", lw=_lw(1.4), zorder=1)
+        name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)} (10 members)"
+        _style_panel(ax, cfg, f"({chr(97 + r)}) {name}", "days", dates=False, grid="y")
+        ax.set_ylim(bottom=0)
+    ax = axes[-1, 0]
+    ax.set_xlim(years[0] - 0.8, years[-1] + 0.8)
+    ax.set_xticks(years[::2] if years[0] % 2 == 0 else years[1::2])
+    w0 = pd.Timestamp("2001-" + cfg.search_window[0]).strftime("%-d %b")
+    w1 = pd.Timestamp("2001-" + cfg.search_window[1]).strftime("%-d %b")
+    axes[0, 0].text(1.0, 1.02, f"{names[stat]}, {w0}-{w1}", transform=axes[0, 0].transAxes, ha="right",
+                    va="bottom", fontsize=fs("title") * 0.9)
+    handles = [_patch("gold", f"{cfg.target_year}"), _patch("#d62728", "example heat summers"),
+               _patch("0.62", "other years"), Line2D([], [], color="k", lw=_lw(2.0), label="member median"),
+               _marker("D", "k", "ERA5", mfc="white", ms=7, mew=1.4),
+               _line("0.35", "mean over the years", ls="--", lw=1.4)]
+    _shared_legend(fig, handles, title)
+    return fig
+
+
 # ---------------------------------------------------------------------------
 # Threshold reference: own-climate (primary) against ERA5's percentile on raw model temperature
 # ---------------------------------------------------------------------------

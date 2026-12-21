@@ -257,7 +257,10 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   2012 peaks 77-89 % of the central-U.S. area is above its local threshold; the E3SM-Reanalysis mean is +0.9 to
   +1.8 K there (17-22 % of members above threshold), E3SM-FOSIRL near normal. 2012 is the only ERA5 summer whose
   median June-July day (3.5 K) is above the mean threshold anomaly (3.3 K); E3SM-Reanalysis's 2012 median (1.5 K)
-  ties its highest, E3SM-FOSIRL's ranks 7th.
+  ties its highest, E3SM-FOSIRL's ranks 7th. `history_method_year_hot_days.pdf` and `history_method_year_hwf.pdf`
+  count, per year and member, the days above the own 90th percentile and the heat-wave days: ERA5's 2012 (36 and 33
+  days) is above every member of both forecasts (E3SM-Reanalysis medians 11.5 and 9, second of 39 years;
+  E3SM-FOSIRL 6.5 and 4, eleventh).
 * **Threshold reference** (01; `threshold_choice`, `history_method_threshold_choice.csv/.pdf`): the five aspects of
   every source on both references against ERA5's own, with the lead-dependent drift of daily-maximum T2m; the basis
   of the decision (own-climate) taken there.

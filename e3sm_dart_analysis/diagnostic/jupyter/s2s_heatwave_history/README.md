@@ -105,7 +105,8 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    `history_method_threshold_choice`), criteria sensitivity (85th / 95th percentile, >= 2 / 5 days, CTM90, CTN90;
    `history_method_criteria`), 2012 in context for ERA5 and both forecasts (peak-day maps of its four events and every year's
    June-July distribution, after McKinnon et al. 2016 Fig. 1; `history_method_target_year_maps`,
-   `history_method_year_distributions`) and the decision every
+   `history_method_year_distributions`, with the hot-day and heat-wave-day counts per year `history_method_year_hot_days`,
+   `history_method_year_hwf`) and the decision every
    later notebook uses.
    *Message*: the detection finds the known heat summers (2012 33 days, 1980 23, 2011 14) and 2012 is first under
    every rule (24-35 days; year-ranking Spearman r 0.76-0.93); model/ERA5 HWF, HWF skill and the 2012 placement are
