@@ -23,7 +23,7 @@ import pandas as pd
 import xarray as xr
 
 from util.heatwave_case import runs
-from util.heatwave_history import (ASPECTS, COLORS, PRIMARY_THRESHOLD, lead_label, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
+from util.heatwave_history import (ASPECTS, COLORS, _box_colors, PRIMARY_THRESHOLD, lead_label, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
                                    _panel_grid, _patch, _shared_legend, _style_panel, temperature_name, _boot_years, _crps_ens,
                                    _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
                                    heatwave_aspects, loyo_mean, loyo_quantile)
@@ -575,13 +575,6 @@ def plot_event_composites(cfg, comp: xr.Dataset, lref: xr.Dataset, labels: dict,
         cb.ax.tick_params(labelsize=fs("tick") * 0.85)
     _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
     return fig
-
-
-def _box_colors(color) -> tuple:
-    """(fill, edge) of a year category's box: the colour lightened for the fill, darkened for edge and whiskers."""
-    from matplotlib.colors import to_rgb
-    c = np.array(to_rgb(color))
-    return tuple(c + (1 - c) * 0.35), tuple(c * 0.55)
 
 
 def _year_colors(cfg) -> dict:

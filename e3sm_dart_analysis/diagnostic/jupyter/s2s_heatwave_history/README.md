@@ -124,7 +124,8 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    then has one section per metric: compute and save its table (read back when saved with the same settings, unless
    `FORCE_COMPUTE`), a short figure-setup block and the plot; shared figure settings (PDF by default) come first.
    - `10_compute_and_plot_heatwave_aspects.ipynb` - the five heat wave aspects, Perkins-Alexander labels with
-     study-specific definitions (`history_aspect_<HWx>.csv/.pdf`: summary, ratio to ERA5, year by year); also builds
+     study-specific definitions (`history_aspect_<HWx>.csv`; figures `history_aspects.pdf`: the five
+     aspects and their ratio to ERA5, `history_aspect_years.pdf`: year by year); also builds
      the event table (`history_events.csv`) and the per-season aspects (`history_aspects.csv`). *Message*: HWN
      0.85-0.86 against 0.87, HWF 3.9-4.1 against 4.5 days, HWD 2.7-2.8 against 2.9 days; HWM 23-25 % and HWA 22-25 %
      larger (+1.0 to +1.3 K; anomalies against each dataset's own climatology, not exceedances above the threshold):

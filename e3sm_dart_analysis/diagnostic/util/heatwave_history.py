@@ -2532,35 +2532,123 @@ def plot_event_metric(cfg, summ: pd.DataFrame, events: pd.DataFrame, info12: dic
     return fig
 
 
-def plot_aspect(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, aspect: str, *, title: str, figsize=None):
-    """One heat wave aspect (``ASPECTS``). Left: mean and year-cluster 5-95 % interval for ERA5 and each source
-    (filled: model threshold, open: ERA5 threshold); star: ERA5 in the target year. Middle: ratio to ERA5 with its
-    interval. Right: year by year, ERA5 and the member mean of each source (model threshold; HWM, HWA over the
-    members with an event)."""
-    fig, axes = plt.subplots(1, 3, figsize=figsize or (20, 6), gridspec_kw=dict(width_ratios=(1, 1, 1.6)))
-    rows = summ[summ.aspect == aspect]
-    _group_errorbars(axes[0], cfg, rows, labels)
-    o12 = asp[(asp.group == "ERA5") & (asp.year == cfg.target_year)]
-    if not o12.empty and np.isfinite(o12[aspect].iloc[0]):
-        axes[0].plot(0, float(o12[aspect].iloc[0]), "*", ms=16, color="gold", mec="k", zorder=5,
-                     label=f"ERA5 {cfg.target_year}")
-        axes[0].legend(frameon=False)
-    axes[0].set_title(ASPECTS[aspect][0])
-    _group_errorbars(axes[1], cfg, rows, labels, value="vs_era5", lo="vs_lo", hi="vs_hi", skip_era5=True)
-    axes[1].axhline(1, color="k", lw=1)
-    axes[1].set_title(f"{aspect}: model / ERA5")
-    ax = axes[2]
-    for g, mode in [("ERA5", "observed")] + [(s, "model") for s in cfg.sources]:
-        d = asp[(asp.group == g) & (asp.threshold == mode)].groupby("year")[aspect].mean()
-        ax.plot(d.index, d.values, "-o" if g == "ERA5" else "-", ms=4, color=COLORS[g], lw=2 if g == "ERA5" else 1.4,
-                label="ERA5" if g == "ERA5" else f"{labels[g]} (member mean)")
-    ax.axvline(cfg.target_year, color="0.6", ls="--", lw=1)
-    ax.set_xlabel("year")
-    ax.set_title(f"{aspect} by year")
-    ax.grid(alpha=0.3)
-    ax.legend(frameon=False, fontsize="small")
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
+ASPECT_PANELS = {"HWN": ("HWN: number of events", "events"), "HWF": ("HWF: heat-wave days", "days"),
+                 "HWD": ("HWD: longest event", "days"), "HWM": ("HWM: mean event anomaly", "K"),
+                 "HWA": ("HWA: hottest-day anomaly", "K")}
+
+
+def _box_colors(color) -> tuple:
+    """(fill, edge) of a box: the colour lightened for the fill, darkened for edge and whiskers."""
+    from matplotlib.colors import to_rgb
+    c = np.array(to_rgb(color))
+    return tuple(c + (1 - c) * 0.35), tuple(c * 0.55)
+
+
+def _member_box(ax, x, v, color, width, *, zorder=3):
+    """Box (25-75 %), capped min-max whiskers and black median of the member values ``v`` at ``x``."""
+    from matplotlib.patches import Rectangle
+    q0, q25, q50, q75, q100 = np.percentile(v, [0, 25, 50, 75, 100])
+    fc, ec = _box_colors(color)
+    lw = _lw(1.6)
+    ax.vlines(x, q0, q25, color=ec, lw=lw, zorder=zorder - 1)
+    ax.vlines(x, q75, q100, color=ec, lw=lw, zorder=zorder - 1)
+    ax.hlines([q0, q100], x - width * 0.3, x + width * 0.3, color=ec, lw=lw, zorder=zorder - 1)
+    ax.add_patch(Rectangle((x - width / 2, q25), width, q75 - q25, facecolor=fc,
+                           edgecolor=ec, lw=_lw(1.2), zorder=zorder))
+    ax.hlines(q50, x - width / 2, x + width / 2, color="k", lw=_lw(2.4), zorder=zorder + 1)
+
+
+def _errorbar(ax, x, v, lo, hi, color, *, marker="o", mfc=None):
+    """Estimate with its interval in the error-bar style of every heat-wave figure (large marker, thick capped
+    whiskers)."""
+    ax.errorbar(x, v, yerr=[[v - lo], [hi - v]], fmt=marker, ms=14 * _lw(1.0), color=color, mfc=mfc or color,
+                capsize=10 * _lw(1.0), mew=_lw(2.6), elinewidth=_lw(2.6), capthick=_lw(2.6), zorder=4)
+
+
+def plot_aspects(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+    """The five aspects on the own-climate threshold (``summ``: every aspect's ``aspect_summary`` rows): (a)-(e) the
+    mean over June-July seasons with its year-cluster 5-95 % interval, ERA5 and each source; (f) each source's
+    ratio to ERA5 with its interval, occurrence aspects (HWN, HWF, HWD) beside intensity aspects (HWM, HWA)."""
+    from util.fcst_init_plotting import fs
+    keys = list(ASPECT_PANELS)
+    groups = ["ERA5"] + list(cfg.sources)
+    fig, axes = _panel_grid(2, 3, figsize=figsize, sharex=False, panel_width=6.6, aspect=0.72, dates=False)
+    for i, k in enumerate(keys):
+        ax = axes.flat[i]
+        for j, g in enumerate(groups):
+            r = summ[(summ.aspect == k) & (summ.group == g) &
+                     (summ.threshold == ("observed" if g == "ERA5" else PRIMARY_THRESHOLD))]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            _errorbar(ax, j, r.value, r.lo, r.hi, COLORS[g])
+        lab, unit = ASPECT_PANELS[k]
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {lab}", unit, dates=False, grid="y")
+        ax.set_xlim(-0.6, len(groups) - 0.4)
+        ax.set_xticks([])
+    ax = axes.flat[5]
+    off = {s: (k - (len(cfg.sources) - 1) / 2) * 0.28 for k, s in enumerate(cfg.sources)}
+    ax.axvspan(-0.5, 2.5, color="0.92", zorder=0)
+    for x, k in enumerate(keys):
+        for s in cfg.sources:
+            r = summ[(summ.aspect == k) & (summ.group == s) & (summ.threshold == PRIMARY_THRESHOLD)]
+            if not r.empty:
+                r = r.iloc[0]
+                _errorbar(ax, x + off[s], r.vs_era5, r.vs_lo, r.vs_hi, COLORS[s])
+    ax.axhline(1, color="k", lw=_lw(1.2), zorder=1)
+    _style_panel(ax, cfg, "(f) Model / ERA5", "ratio", dates=False, grid="y")
+    ax.set_xlim(-0.5, len(keys) - 0.5)
+    ax.set_xticks(range(len(keys)), keys)
+    for x, t in ((1.0, "occurrence"), (3.5, "intensity")):
+        ax.text(x, 0.97, t, transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=fs("tick"),
+                color="0.3", style="italic")
+    handles = [_marker("o", COLORS[g], "ERA5" if g == "ERA5" else labels.get(g, g), ms=12, mew=2.6) for g in groups]
+    _shared_legend(fig, handles, title)
+    return fig
+
+
+def plot_aspect_years(cfg, asp: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+    """Every year's five aspects: ERA5 (white diamond) and, side by side, the 10 members of each source on its
+    own-climate threshold (box 25-75 %, capped whiskers min-max, black bar the median; HWM and HWA over the members
+    with an event, ERA5 none in a year without one). Dashed: each group's mean over the seasons; gold band: the
+    target year."""
+    from matplotlib.lines import Line2D
+    years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
+    keys = list(ASPECT_PANELS)
+    width = 0.8 / len(cfg.sources)
+    off = {s: (k - (len(cfg.sources) - 1) / 2) * width for k, s in enumerate(cfg.sources)}
+    fig, axes = _panel_grid(len(keys), 1, figsize=figsize, sharex=True, panel_width=16.0, aspect=0.17, dates=False)
+    era5 = asp[(asp.group == "ERA5")].set_index("year")
+    for i, k in enumerate(keys):
+        ax = axes[i, 0]
+        ax.axvspan(cfg.target_year - 0.5, cfg.target_year + 0.5, color="gold", alpha=0.25, lw=0, zorder=0)
+        for s in cfg.sources:
+            d = asp[(asp.group == s) & (asp.threshold == PRIMARY_THRESHOLD)]
+            for y in years:
+                v = d.loc[d.year == y, k].dropna().values
+                if v.size:
+                    _member_box(ax, y + off[s], v, COLORS[s], width * 0.8)
+            ax.axhline(d[k].mean(), color=COLORS[s], ls="--", lw=_lw(1.4), zorder=1)
+        e = era5[k].reindex(years)
+        ax.plot(years, e.values, "D", mfc="white", mec="k", mew=_lw(1.6), ms=8 * _lw(1.0), zorder=6, ls="none")
+        ax.axhline(float(np.nanmean(e.values)), color="k", ls="--", lw=_lw(1.4), zorder=1)
+        lab, unit = ASPECT_PANELS[k]
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {lab}", unit, dates=False, grid="y")
+        if unit != "K":
+            ax.set_ylim(bottom=0)
+    ax = axes[-1, 0]
+    ax.set_xlim(years[0] - 0.7, years[-1] + 0.7)
+    ax.set_xticks(years[::2] if years[0] % 2 == 0 else years[1::2])
+    handles = [_marker("D", "k", "ERA5", mfc="white", ms=8, mew=1.6)]
+    for s in cfg.sources:
+        fc, ec = _box_colors(COLORS[s])
+        handles.append(_patch(fc, f"{labels.get(s, s)}, members 25-75 %", edgecolor=ec, lw=_lw(1.2)))
+    handles += [Line2D([], [], color="k", lw=_lw(2.4), label="member median"),
+                Line2D([], [], color="0.3", lw=_lw(1.6), marker="_", ms=12 * _lw(1.0), mew=_lw(1.6),
+                       label="member range (min-max)"),
+                _line("0.35", "mean over the seasons", ls="--", lw=1.4),
+                _patch((1.0, 0.84, 0.0, 0.25), f"{cfg.target_year}")]
+    _shared_legend(fig, handles, title)
     return fig
 
 
@@ -2663,7 +2751,7 @@ def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
 __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "event_table", "representation_summary",
            "composites", "probability_skill", "event_skill", "event_skill_summary", "placement_2012", "implication",
            "compatibility", "add_land_drift", "plot_reference_threshold", "plot_reference_drift",
-           "plot_reference_compatibility", "plot_absolute_climatology", "temperature_name", "plot_event_metric", "plot_aspect", "plot_composites", "plot_onset_skill",
+           "plot_reference_compatibility", "plot_absolute_climatology", "temperature_name", "plot_event_metric", "plot_aspects", "plot_aspect_years", "plot_composites", "plot_onset_skill",
            "plot_activity_skill", "plot_2012", "add_event_mean", "SOIL_VARS", "SOIL_LABELS", "soil_series",
            "soil_common_years", "soil_composites", "soil_summary", "plot_soil_composites", "run_onsets", "onset_forecast",
            "onset_forecast_summary", "plot_onset_forecast"]

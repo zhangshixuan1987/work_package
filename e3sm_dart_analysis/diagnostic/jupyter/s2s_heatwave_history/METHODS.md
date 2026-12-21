@@ -223,8 +223,8 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   series' own climatology, not absolute temperatures; HWN, HWF and HWD average every season (zero if there is no
   event), while HWM and HWA average seasons with an event. Ratios to ERA5 use the same resampled years. The
   cumulative threshold exceedance (K days) used to rank the 2012 event is separate from HWM. Products:
-  `history_aspects.csv` (per season, 10), `history_aspect_<HWx>.csv` and figure `history_aspect_<HWx>.pdf` (10, one
-  per aspect).
+  `history_aspects.csv` (per season, 10), `history_aspect_<HWx>.csv` (10, one per aspect) and figures
+  `history_aspects.pdf` (all five with the ratio to ERA5) and `history_aspect_years.pdf` (year by year).
 * **Verification target** (01; since 2026-12-20): from a 1 May start June-July is a 1-3-month lead, beyond the
   memory of the initial atmosphere; what slow boundary forcing (soil moisture, SST, the seasonal circulation) can
   carry is a shift in the odds of a heat-wave-prone season, not the calendar dates of its events. The primary forecast
@@ -740,7 +740,7 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 1. *2012 among the observed events* (30 `history_2012.png`, `history_2012_seasonal_rank.png`, ranking table
    `history_2012_ranking.csv`): an exceptional event in duration, peak and land dryness, ordinary in the ridge before
    the onset; the E3SM-Reanalysis ensemble ranked the season first but every member stayed below the observed 33 days.
-2. *Model heat waves on their own dates* (11 `history_metric_onset_warming.pdf`, 23 `history_phase_fluxes.pdf`; [10 `history_aspect_HWM.pdf`,
+2. *Model heat waves on their own dates* (11 `history_metric_onset_warming.pdf`, 23 `history_phase_fluxes.pdf`; [10 `history_aspects.pdf`,
    22 `history_composites_model.pdf`, 21 ridge]): plausible, somewhat excessive transitions; pre-onset EF anomaly as ERA5, onset
    evaporation drop larger.
 3. *Land-atmosphere coupling* (13 `history_coupling_maps.png`; [`history_coupling_regions.png`]): the soil
