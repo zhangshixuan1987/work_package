@@ -28,7 +28,7 @@ from util.heatwave_history import (ASPECTS, COLORS, THRESHOLD_LABELS, THRESHOLD_
                                    _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
                                    heatwave_aspects, loyo_mean, loyo_quantile)
 
-SEASON_STATS = {"HWF": "HWF: heat-wave days per summer", "HWN": "HWN: heat waves per summer"}
+SEASON_STATS = {"HWF": "HWF: heat-wave days in June-July", "HWN": "HWN: heat waves in June-July"}
 SKILL_SCORES = ("ACC", "ACC detrended", "MSSS", "CRPSS", "ROC area (upper tercile)")
 
 
@@ -353,39 +353,205 @@ def plot_two_thresholds(cfg, ex: pd.DataFrame, labels: dict, *, title=None, figs
     return fig
 
 
-def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, title=None, n_label: int = 5,
-                        figsize=None):
-    """ERA5 heat waves 1980-2018. (a) every event with onset in ``search_window`` from onset to end (gold: the target
-    year); (b) HWF per summer with HWN at the bar; the ``n_label`` summers with most heat-wave days named."""
+def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, title=None, figsize=None):
+    """ERA5 heat waves 1980-2018, one row per year, coloured alike in both panels (gold: the target year; red: the
+    other ``method_years``; grey: every other summer; the target-year row shaded). (a) every event with onset in
+    ``search_window``, from onset to end, on the onset window's dates; (b) the June-July total of heat-wave days (HWF),
+    one segment per event (HWN = number of segments), total at the bar, and the mean HWF (dashed)."""
     from util.fcst_init_plotting import fs
+    from util.heatwave_history import _date_ticks
     years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
     e = events[events.group == "ERA5"]
     if "change" in seasons:
         seasons = seasons[seasons.change == "main"]
     s = seasons[seasons.group == "ERA5"].set_index("year").reindex(years)
+    ty, red, grey = cfg.target_year, "#d62728", "0.62"
+    examples = [y for y in cfg.method_years if y != ty]
+    color = {y: "gold" if y == ty else (red if y in examples else grey) for y in years}
     fig, axes = _panel_grid(1, 2, figsize=figsize, sharex=False, sharey=True, aspect=1.0, panel_width=8.0,
-                            width_ratios=(2.0, 1.0))
+                            width_ratios=(1.6, 1.0))
     ax, bx = axes[0]
+    for a in (ax, bx):
+        a.axhspan(ty - 0.5, ty + 0.5, color="#fff3b0", zorder=0)
     for r in e.itertuples():
-        c = "gold" if r.year == cfg.target_year else "tab:red"
-        ax.barh(r.year, r.days, left=r.onset_index + 0.5, height=0.7, color=c, edgecolor="k", lw=_lw(0.6))
-    k_lo, k_hi = _window(cfg)
-    ax.axvspan(k_lo + 0.5, k_hi + 1.5, color="0.93", zorder=0)
-    ax.set_xlim(0.5, cfg.n_days + 0.5)
-    _style_panel(ax, cfg, "(a) ERA5 heat waves, onset to end", "year", grid="x")
-    top = s.HWF.sort_values(ascending=False).index[:n_label]
-    colors = ["gold" if y == cfg.target_year else ("tab:red" if y in top else "0.6") for y in years]
-    bx.barh(years, s.HWF.values, color=colors, edgecolor="k", lw=_lw(0.5), height=0.7)
-    for y in years:
-        if s.HWN[y] > 0:
-            bx.text(s.HWF[y] + 0.4, y, f"{int(s.HWN[y])}" + (f"  ({y})" if y in top else ""), va="center",
-                    fontsize=fs("tick") * 0.8)
-    bx.set_xlim(0, np.nanmax(s.HWF.values) * 1.45)
-    _style_panel(bx, cfg, "(b) Heat-wave days per summer", dates=False, xlabel="HWF (days); number: HWN", grid="x")
-    ax.set_ylim(years[0] - 0.8, years[-1] + 0.8)
+        ax.barh(r.year, r.days, left=r.onset_index + 0.5, height=0.72, color=color[r.year], edgecolor="k",
+                lw=_lw(0.6), zorder=2)
+    k_lo, _ = _window(cfg)
+    ax.set_xlim(k_lo + 0.5, cfg.n_days + 0.5)
+    _style_panel(ax, cfg, "(a) ERA5 heat waves, onset to end", "", dates=False, grid="x")
+    _date_ticks(ax, cfg, every=("06-01", "06-16", "07-01", "07-16", "07-31"))
+    for y in years:                                   # one segment per event: the bar is the June-July total
+        left = 0.0
+        for r in e[e.year == y].sort_values("onset_index").itertuples():
+            bx.barh(y, r.days, left=left, height=0.72, color=color[y], edgecolor="k", lw=_lw(0.6), zorder=2)
+            left += r.days
+        if left > 0:
+            bx.text(left + 0.5, y, f"{left:.0f}", va="center", fontsize=fs("tick") * 0.75, zorder=3)
+    mean = float(np.nanmean(s.HWF.values))
+    bx.axvline(mean, color="k", ls="--", lw=_lw(1.2), zorder=1)
+    bx.set_xlim(0, np.nanmax(s.HWF.values) * 1.15)
+    _style_panel(bx, cfg, "(b) Total heat-wave days, June-July", dates=False,
+                 xlabel="HWF (days); one segment per event", grid="x")
+    ax.set_yticks(years, [str(y) for y in years], fontsize=fs("tick") * 0.7)
+    for lab in ax.get_yticklabels():
+        y = int(lab.get_text())
+        if y == ty or y in examples:
+            lab.set_color("#8a6d00" if y == ty else red)
+            lab.set_fontweight("bold")
+    ax.set_ylim(years[0] - 0.6, years[-1] + 0.6)
     ax.invert_yaxis()
-    _shared_legend(fig, [_patch("gold", f"{cfg.target_year}"), _patch("tab:red", "other events / most active summers"),
-                         _patch("0.6", "other summers"), _patch("0.93", "onset window")], title)
+    _shared_legend(fig, [_patch("gold", f"{ty}"), _patch(red, "example heat summers (" + ", ".join(map(str, examples))
+                                                          + ")"), _patch(grey, "other summers"),
+                         _line("k", f"mean HWF ({mean:.1f} days)", ls="--", lw=1.2)], title)
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# The target year in context (after McKinnon et al. 2016, Fig. 1): peak-day maps, the season, every year
+# ---------------------------------------------------------------------------
+def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Dataset) -> xr.Dataset:
+    """For every counted ERA5 event of the target year (onset order): the ERA5 Tmax anomaly of every analysed cell
+    (``lref``: the local reference of ``heatwave_local``) on the event's peak day, against the cell's
+    leave-one-year-out calendar-day climatology, and whether the cell is above its own ``percentile`` threshold
+    that day. (event, cell); ``heatwave_local.to_map`` puts the cells on the map grid."""
+    from util.heatwave_local import _flat
+    ty = int(cfg.target_year)
+    e = events[(events.group == "ERA5") & (events.year == ty)].sort_values("onset_index")
+    i = int(np.nonzero(lref.year.values == ty)[0][0])
+    f = lref.cell_flat.values
+    days = calendar_days(cfg)
+    anom, exc = [], []
+    for r in e.itertuples():
+        kp = int(r.peak_index)
+        t = _flat(obs_grid["T"].values[i, kp].astype("float64")[None], f)[0]
+        clim, thr = lref.obs_clim.values[i, kp], lref.obs_thr.values[i, kp]
+        anom.append(t - clim)
+        exc.append((t > thr).astype("int8"))
+    n = len(e)
+    return xr.Dataset({"anomaly": (("event", "cell"), np.array(anom).reshape(n, -1), dict(units="K")),
+                       "exceed": (("event", "cell"), np.array(exc, "int8").reshape(n, -1))},
+                      coords=dict(event=np.arange(1, n + 1), cell=lref.cell.values,
+                                  onset=("event", np.array([str(o) for o in e.onset], dtype="U5")), days=("event", e.days.values.astype(int)),
+                                  peak_index=("event", e.peak_index.values.astype(int)),
+                                  peak_date=("event", np.array([days[int(k)].strftime("%m-%d") for k in e.peak_index], dtype="U5")),
+                                  peak_anomaly=("event", e.peak_anomaly.values.astype(float))),
+                      attrs=dict(year=ty, note="anomaly: ERA5 Tmax minus the cell's LOYO calendar-day climatology "
+                                               "on the regional event's peak day; exceed: above the cell's own "
+                                               "LOYO percentile threshold"))
+
+
+def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict, *, title=None, figsize=None,
+                              map_lim: float = 10.0):
+    """The target year in context, after McKinnon et al. (2016, Fig. 1). (a) one map per counted ERA5 event: Tmax
+    anomaly on its peak day, cells above their own percentile outlined black, the central-U.S. region magenta;
+    (b) the regional-mean Tmax anomaly through the season against its threshold anomaly, counted heat-wave days
+    filled, events numbered at their peak as in (a); (c) every year's distribution of the daily regional Tmax
+    anomaly in the onset window (median: black line; dashed: the mean threshold anomaly of the window); colours as
+    in the catalogue (gold target year, red the other ``method_years``, grey the rest)."""
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    from util.fcst_init_plotting import fs
+    from util.heatwave_grid_skill import _states
+    from util.heatwave_history import _date_ticks
+    from util.heatwave_local import grid_coords, to_map
+    ty, red, grey = int(cfg.target_year), "#d62728", "0.62"
+    y0 = int(cfg.years[0])
+    years = np.arange(y0, int(cfg.years[1]) + 1)
+    examples = [y for y in cfg.method_years if y != ty]
+    k_lo, k_hi = _window(cfg)
+    a_all, th_all = an["obs"]["TREFHT"], an["thr_obs"]
+    nev = int(maps.event.size)
+    ncol = max(nev, 1)
+    W = 2 * (8.0 + (fs("tick") * 3.2 + fs("label") * 1.6) / 72) + 0.45
+    map_h = (W - 1.2) / ncol * 0.62
+    fig = plt.figure(figsize=figsize or (W, map_h + 2 * 0.3 * W + 3.2), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.02, hspace=0.03)
+    gs = fig.add_gridspec(3, ncol, height_ratios=(map_h, 0.3 * W, 0.3 * W))
+    # (a) peak-day maps
+    st = _states()
+    lon, lat = grid_coords(lref)
+    mx = []
+    for j in range(nev):
+        ax = fig.add_subplot(gs[0, j])
+        m = maps.isel(event=j)
+        pc = ax.pcolormesh(lon, lat, to_map(lref, m.anomaly.values), cmap="RdBu_r", vmin=-map_lim, vmax=map_lim,
+                           shading="nearest")
+        st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
+        ax.set_xlim(-125.5, -66.5)
+        ax.set_ylim(24.0, 50.0)
+        ax.set_aspect(1.25)
+        ax.contour(lon, lat, np.nan_to_num(to_map(lref, m.exceed.values.astype(float))), levels=[0.5], colors="k",
+                   linewidths=_lw(1.4))
+        c = to_map(lref, (lref.cell_weight.values > 0).astype(float))
+        ax.contour(lon, lat, np.nan_to_num(c), levels=[0.5], colors="m", linewidths=_lw(1.6))
+        d = pd.Timestamp(f"2001-{str(m.peak_date.values)}").strftime("%-d %b")
+        ax.set_title(f"(a{j + 1}) event {j + 1}, peak {d}", fontsize=fs("title") * 0.85, loc="left")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        mx.append(ax)
+    if nev:
+        cb = fig.colorbar(pc, ax=mx, shrink=0.9, pad=0.01, extend="both")
+        cb.set_label("Tmax anomaly (K)", fontsize=fs("label") * 0.85)
+        cb.ax.tick_params(labelsize=fs("tick") * 0.85)
+    # (b) the target-year season
+    ax = fig.add_subplot(gs[1, :])
+    i = ty - y0
+    a, th = a_all[i], th_all[i]
+    x = np.arange(1, a.size + 1)
+    cls, _ = _flags(a, th, k_lo, k_hi, cfg.min_event_days)
+    ax.axvspan(k_lo + 0.5, k_hi + 1.5, color="0.94", zorder=0)
+    ax.fill_between(x, th, a, where=(a > th) & (cls == 2), interpolate=True, color=red, alpha=0.85, lw=0, zorder=2)
+    ax.fill_between(x, th, a, where=(a > th) & (cls != 2), interpolate=True, color="#f4a9a8", lw=0, zorder=2)
+    ax.plot(x, a, color="k", lw=_lw(1.6), zorder=3)
+    ax.plot(x, th, "--", color="0.35", lw=_lw(1.4), zorder=3)
+    for j in range(nev):
+        kp = int(maps.peak_index.values[j])
+        ax.plot(kp + 1, a[kp] + 0.9, "o", color="k", ms=7 * _lw(1.0), zorder=4)
+        ax.text(kp + 1.8, a[kp] + 0.9, str(j + 1), fontsize=fs("tick"), va="center", zorder=4)
+    ax.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
+    ax.set_xlim(0.5, a.size + 0.5)
+    ax.set_ylim(top=np.nanmax(a) + 2.2)
+    ax.set_title(f"(b) ERA5 {ty}: central-U.S. Tmax anomaly (leave-one-year-out climatology)", fontsize=fs("title"),
+                 loc="left")
+    ax.set_ylabel("K", fontsize=fs("label"))
+    ax.grid(alpha=0.3, lw=_lw(0.6))
+    ax.tick_params(labelsize=fs("tick"))
+    _date_ticks(ax, cfg)
+    # (c) every year
+    bx = fig.add_subplot(gs[2, :])
+    data = [a_all[k][k_lo:k_hi + 1] for k in range(years.size)]
+    parts = bx.violinplot(data, positions=years, widths=0.85, showextrema=False, bw_method=0.35)
+    for y, body in zip(years, parts["bodies"]):
+        c = "gold" if y == ty else (red if y in examples else grey)
+        body.set_facecolor(c)
+        body.set_edgecolor("0.25")
+        body.set_linewidth(_lw(0.5))
+        body.set_alpha(0.85)
+    med = np.array([np.nanmedian(d) for d in data])
+    bx.hlines(med, years - 0.3, years + 0.3, color="k", lw=_lw(2.0), zorder=3)
+    thr_mean = float(np.nanmean(th_all[:, k_lo:k_hi + 1]))
+    bx.axhline(thr_mean, color="0.35", ls="--", lw=_lw(1.4), zorder=1)
+    bx.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
+    bx.set_xlim(years[0] - 0.8, years[-1] + 0.8)
+    bx.set_xticks(years[::2] if years[0] % 2 == 0 else years[1::2])
+    bx.tick_params(labelsize=fs("tick"))
+    bx.set_title(f"(c) ERA5 daily central-U.S. Tmax anomaly, "
+                 f"{pd.Timestamp('2001-' + cfg.search_window[0]).strftime('%-d %b')}-"
+                 f"{pd.Timestamp('2001-' + cfg.search_window[1]).strftime('%-d %b')}, every year",
+                 fontsize=fs("title"), loc="left")
+    bx.set_ylabel("K", fontsize=fs("label"))
+    bx.grid(alpha=0.3, lw=_lw(0.6), axis="y")
+    for z in (ax, bx):
+        for sp in z.spines.values():
+            sp.set_visible(True)
+    handles = [_line("k", "daily Tmax anomaly"), _line("0.35", "90th-percentile threshold (anomaly)", ls="--", lw=1.4),
+               _patch(red, "counted heat-wave days"), _patch("#f4a9a8", "other days above the threshold"),
+               Line2D([], [], color="k", lw=_lw(1.4), label="(a) cells above their own 90th percentile"),
+               Line2D([], [], color="m", lw=_lw(2.2), label="(a) central-U.S. region"),
+               _patch("gold", f"(c) {ty}"), _patch(red, "(c) example heat summers"), _patch(grey, "(c) other years"),
+               Line2D([], [], color="k", lw=_lw(2.0), label="(c) median")]
+    _shared_legend(fig, handles, title)
     return fig
 
 
@@ -484,7 +650,7 @@ def plot_criteria(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=
     for s in srcs:
         d = summ[summ.group == s].set_index("change")
         ax.plot(d.mean_HWF.reindex(changes), [pos[c] + off[s] for c in changes], "o", color=COLORS[s], ms=ms, zorder=3)
-    _style_panel(ax, cfg, "(a) Heat-wave days per summer", dates=False, xlabel="mean HWF (days)", grid="x")
+    _style_panel(ax, cfg, "(a) Heat-wave days in June-July", dates=False, xlabel="mean HWF (days)", grid="x")
     ax = axes[0, 1]
     for c in changes:
         r = e[e.change == c].iloc[0]

@@ -703,9 +703,9 @@ def calendar_matched_summary(cfg, pf: pd.DataFrame, bin_days: int = 10) -> pd.Da
 # The study's seasonal versions of the five heat-wave aspects, using their published labels.
 # ---------------------------------------------------------------------------
 ASPECTS = {   # aspect: (label, statistic over seasons)
-    "HWN": ("HWN: number of events per summer", np.mean),
-    "HWF": ("HWF: total heat-wave days per summer", np.mean),
-    "HWD": ("HWD: longest event duration per summer (days)", np.mean),
+    "HWN": ("HWN: number of events in June-July", np.mean),
+    "HWF": ("HWF: total heat-wave days in June-July", np.mean),
+    "HWD": ("HWD: longest event in June-July (days)", np.mean),
     "HWM": ("HWM: mean event-mean daily anomaly (K)", np.mean),
     "HWA": ("HWA: hottest-day anomaly in the highest-mean event (K)", np.mean)}
 
@@ -1948,14 +1948,33 @@ class HeatwaveHistory:
         """Gridded model temperature, ERA5 / ERA5-Land inputs and the region index (``history_grid_*.nc``)."""
         if not hasattr(self, "_grid_in"):
             from util import heatwave_grid_skill as G
-            cfg, p = self.cfg, self.cfg.paths
+            cfg = self.cfg
             istamp = self.input_stamp + cfg.stamp("map_box") + G._INPUT_VERSION
             model = {s: cached_dataset(self.data_dir / f"history_grid_T_{s}.nc", lambda s=s: G.read_model_grid(cfg, s),
                                        istamp, force=self.force_inputs) for s in cfg.sources}
-            obs = cached_dataset(self.data_dir / "history_grid_obs.nc", lambda: G.read_obs_grid(cfg, p.observation_root),
-                                 istamp, force=self.force_inputs)
+            obs = self._obs_grid()
             self._grid_in = model, obs, G.region_grid(obs.lat.values, obs.lon.values)
         return self._grid_in
+
+    def _obs_grid(self) -> xr.Dataset:
+        """ERA5 / ERA5-Land gridded inputs of the map box alone (``history_grid_obs.nc``), without the model grids."""
+        if not hasattr(self, "_grid_obs"):
+            from util import heatwave_grid_skill as G
+            cfg, p = self.cfg, self.cfg.paths
+            istamp = self.input_stamp + cfg.stamp("map_box") + G._INPUT_VERSION
+            self._grid_obs = cached_dataset(self.data_dir / "history_grid_obs.nc",
+                                            lambda: G.read_obs_grid(cfg, p.observation_root), istamp,
+                                            force=self.force_inputs)
+        return self._grid_obs
+
+    def event_maps(self) -> xr.Dataset:
+        """ERA5 Tmax anomaly and local exceedance at the peak day of every counted target-year event
+        (``heatwave_method.event_peak_maps``): ``history_method_event_maps.nc``."""
+        from util import heatwave_method as M
+        return cached_dataset(self.data_dir / "history_method_event_maps.nc",
+                              lambda: M.event_peak_maps(self.cfg, self.events(), self._obs_grid(),
+                                                        self.local_reference()),
+                              self.local_stamp + self.event_stamp + "|evmaps1", force=self._force("event_maps"))
 
     def grid_coupling(self) -> xr.Dataset:
         """ERA5 and model (member and member-mean) land-atmosphere coupling per cell, June-July

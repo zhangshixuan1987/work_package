@@ -39,7 +39,7 @@ observed events with unconditioned members can inflate an apparent response defi
 | System | fully coupled May-1 E3SMv3 hindcasts (WCYCL20TR), 1980-2018, E3SM-Reanalysis (BruteForce) and E3SM-FOSIRL x 10 members |
 | Target | central-US (land of 35-45N, 105-85W) June-July extreme heat |
 | Event | regional CTX90pct: at least 3 consecutive days with the regional daily maximum T2m above its threshold; onset 1 June-31 July |
-| Forecast target | seasonal HWF (heat-wave days) and HWN (heat waves) per summer from the 10-member distribution (01, 14, 30); onset dates are composite anchors, verified only against chance (24) |
+| Forecast target | seasonal HWF (heat-wave days) and HWN (heat waves) per June-July season from the 10-member distribution (01, 14, 30); onset dates are composite anchors, verified only against chance (24) |
 | Threshold | calendar-day 90th percentile of the raw regional temperature, pooled over a centred 15-day window (+-7 days) and, for the model, over members |
 | Reference | source-specific, lead-dependent (a calendar day is a lead day: one start date), leave-one-year-out |
 | Temperature sensitivity | CTM90 (daily mean), analysed separately (`CTM90/` outputs) |
@@ -249,7 +249,12 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   ERA5's mean, year-ranking Spearman r with the main rule and 2012 rank, the model/ERA5 HWF ratio, the seasonal skill
   and 2012's place in the ensemble (`history_method_criteria.csv`). The main rule reproduces `history_aspects.csv`
   exactly. Figures `history_method_detection.pdf`, `history_method_thresholds.pdf`, `history_method_catalogue.pdf`,
-  `history_method_criteria.pdf`.
+  `history_method_criteria.pdf`, and `history_method_target_year.pdf` (after McKinnon et al. 2016, Fig. 1): the
+  ERA5 Tmax anomaly on the peak day of each counted 2012 event with the cells above their own 90th percentile
+  (`history_method_event_maps.nc`, from the local reference of 12), the 2012 regional series against its threshold,
+  and the daily June-July regional anomaly of every year. At the three largest 2012 peaks 77-89 % of the central-U.S.
+  area is above its local threshold; 2012 is the only summer whose median June-July day (3.5 K) is above the mean
+  threshold anomaly (3.3 K).
 * **Threshold reference** (01; `threshold_choice`, `history_method_threshold_choice.csv/.pdf`): the five aspects of
   every source on both references against ERA5's own, with the lead-dependent drift of daily-maximum T2m; the basis
   of the decision (own-climate) taken there.
@@ -306,7 +311,7 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
 
 | Aspect | ERA5 | E3SM-Reanalysis | E3SM-FOSIRL | Reading | CTM90 |
 |---|---|---|---|---|---|
-| events per summer | 0.87 | 0.85 | 0.86 | realistic frequency | ERA5 0.80; 0.85 / 0.85 |
+| events per June-July season | 0.87 | 0.85 | 0.86 | realistic frequency | ERA5 0.80; 0.85 / 0.85 |
 | mean event duration (days) | 5.2 | 4.8 (ratio 0.92, 0.78-1.11) | 4.6 (0.88, 0.74-1.06) | realistic | ERA5 4.8; 5.0 / 4.8 |
 | warming across the onset (K, median) | 3.14 | 3.63 (ratio 1.16, 1.04-1.33) | 3.58 (1.14, 1.02-1.33) | **14-16 % too strong** | 2.83; 3.02 (1.07, 0.91-1.21) / 3.09 (1.09, 0.92-1.23): realistic |
 | onset-phase / peak anomaly (K, median) | 4.27 / 4.83 | 5.29 / 6.03 | 5.30 / 5.91 | 22-25 % too strong | 3.84 / 4.46; 15-20 % too strong |

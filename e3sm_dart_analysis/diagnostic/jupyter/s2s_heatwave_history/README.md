@@ -12,7 +12,7 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
    lead-dependent threshold. Applied to ERA5 the detection ranks 2012, 1980 and 2011 as the most active summers, and
    2012 stays first under every change of percentile, duration and temperature. From a 1 May start June-July is a
    1-3-month lead, so the forecast target is the season's heat wave statistics (HWF: heat-wave days, HWN: heat waves
-   per summer) judged from the ensemble distribution, not the calendar dates of individual events; onset dates anchor
+   per June-July season) judged from the ensemble distribution, not the calendar dates of individual events; onset dates anchor
    the composites and are verified only against chance.
 1. **Heat-wave representation (00, 10-13).** Does E3SMv3 reproduce the clustering, persistence and severity of
    locally unusual central-U.S. heat, after accounting for its evolving climatological temperature distribution?
@@ -21,7 +21,7 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
    counts and durations is a narrower achievement than matching observed absolute extremes.
    - *Temperature drift* (00): the model's daily-maximum climatology drifts warm with lead (+2.4 to +3.0 K by 27
      June); absolute exceedance of observed heat levels is a mean-state result and stays there and in 01.
-   - *Occurrence and persistence* (10, 11): HWN 0.85-0.86 against ERA5's 0.87 events per summer, HWF 3.9-4.1 against
+   - *Occurrence and persistence* (10, 11): HWN 0.85-0.86 against ERA5's 0.87 events per June-July season, HWF 3.9-4.1 against
      4.5 days, HWD 2.7-2.8 against 2.9 days, mean event duration 4.6-4.8 against 5.2 days (intervals including 1).
    - *Severity* (10, 11), as temperature anomalies against each dataset's own climatology: peak magnitude is too large
      (per-event peak anomaly 5.9-6.0 against 4.8 K, ratio 1.23-1.25; HWA 6.3-6.4 against 5.2 K; HWM, the mean event
@@ -103,7 +103,9 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    1980-2018 (`history_method_catalogue`), why a May-1 start is judged on seasonal HWF / HWN, the threshold reference
    (own-climate against ERA5's percentile on raw model Tmax: `history_method_thresholds`,
    `history_method_threshold_choice`), criteria sensitivity (85th / 95th percentile, >= 2 / 5 days, CTM90, CTN90;
-   `history_method_criteria`) and the decision every later notebook uses.
+   `history_method_criteria`), 2012 in context (peak-day maps of its four events, the season and every year's
+   June-July distribution, after McKinnon et al. 2016 Fig. 1; `history_method_target_year`) and the decision every
+   later notebook uses.
    *Message*: the detection finds the known heat summers (2012 33 days, 1980 23, 2011 14) and 2012 is first under
    every rule (24-35 days; year-ranking Spearman r 0.76-0.93); model/ERA5 HWF, HWF skill and the 2012 placement are
    about the same under every rule. On ERA5's threshold the drifting model would have 3.5-3.7 times ERA5's events
