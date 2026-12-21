@@ -2537,6 +2537,10 @@ ASPECT_PANELS = {"HWN": ("HWN: number of events", "events"), "HWF": ("HWF: heat-
                  "HWA": ("HWA: hottest-day anomaly", "K")}
 
 
+ASPECT_SHORT = {"HWN": "HWN: events", "HWF": "HWF: heat-wave days", "HWD": "HWD: longest event",
+                "HWM": "HWM: mean anomaly", "HWA": "HWA: peak anomaly"}
+
+
 def _box_colors(color) -> tuple:
     """(fill, edge) of a box: the colour lightened for the fill, darkened for edge and whiskers."""
     from matplotlib.colors import to_rgb
@@ -2566,43 +2570,66 @@ def _errorbar(ax, x, v, lo, hi, color, *, marker="o", mfc=None):
 
 
 def plot_aspects(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
-    """The five aspects on the own-climate threshold (``summ``: every aspect's ``aspect_summary`` rows): (a)-(e) the
-    mean over June-July seasons with its year-cluster 5-95 % interval, ERA5 and each source; (f) each source's
-    ratio to ERA5 with its interval, occurrence aspects (HWN, HWF, HWD) beside intensity aspects (HWM, HWA)."""
+    """The five aspects on the own-climate threshold (``summ``: every aspect's ``aspect_summary`` rows). Top row
+    (a)-(e): the mean over June-July seasons with its year-cluster 5-95 % interval, ERA5 and each source; grey band
+    and dashed line: ERA5's interval and mean across the panel. Bottom (f): each source's ratio to ERA5 with its
+    interval, occurrence aspects (HWN, HWF, HWD) beside intensity aspects (HWM, HWA, labelled with the excess)."""
     from util.fcst_init_plotting import fs
     keys = list(ASPECT_PANELS)
     groups = ["ERA5"] + list(cfg.sources)
-    fig, axes = _panel_grid(2, 3, figsize=figsize, sharex=False, panel_width=6.6, aspect=0.72, dates=False)
+    pt = 1 / 72
+    left = (fs("tick") * 3.2 + fs("label") * 1.6) * pt
+    pw, ph = 3.6, 3.6
+    width = len(keys) * (pw + left) + 0.25 * (len(keys) - 1) + 0.2
+    height = 1.8 * (ph + fs("title") * 1.7 * pt) + fs("tick") * 1.6 * pt + fs("legend") * 2.4 * pt + 0.6
+    fig = plt.figure(figsize=figsize or (width, height), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.06, h_pad=0.08, wspace=0.04, hspace=0.06)
+    mosaic = [keys, ["ratio"] * len(keys)]
+    ax_d = fig.subplot_mosaic(mosaic, height_ratios=(1.0, 0.8))
+
+    def row(k, g):
+        r = summ[(summ.aspect == k) & (summ.group == g) &
+                 (summ.threshold == ("observed" if g == "ERA5" else PRIMARY_THRESHOLD))]
+        return None if r.empty else r.iloc[0]
+
     for i, k in enumerate(keys):
-        ax = axes.flat[i]
+        ax = ax_d[k]
+        e = row(k, "ERA5")
+        if e is not None:
+            ax.axhspan(e.lo, e.hi, color="0.88", lw=0, zorder=0)
+            ax.axhline(e.value, color="k", ls="--", lw=_lw(1.2), zorder=1)
         for j, g in enumerate(groups):
-            r = summ[(summ.aspect == k) & (summ.group == g) &
-                     (summ.threshold == ("observed" if g == "ERA5" else PRIMARY_THRESHOLD))]
-            if r.empty:
-                continue
-            r = r.iloc[0]
-            _errorbar(ax, j, r.value, r.lo, r.hi, COLORS[g])
-        lab, unit = ASPECT_PANELS[k]
-        _style_panel(ax, cfg, f"({chr(97 + i)}) {lab}", unit, dates=False, grid="y")
+            r = row(k, g)
+            if r is not None:
+                _errorbar(ax, j, r.value, r.lo, r.hi, COLORS[g])
+        unit = ASPECT_PANELS[k][1]
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {ASPECT_SHORT[k]}", unit, dates=False, grid="y")
         ax.set_xlim(-0.6, len(groups) - 0.4)
         ax.set_xticks([])
-    ax = axes.flat[5]
-    off = {s: (k - (len(cfg.sources) - 1) / 2) * 0.28 for k, s in enumerate(cfg.sources)}
-    ax.axvspan(-0.5, 2.5, color="0.92", zorder=0)
+    ax = ax_d["ratio"]
+    off = {s: (k - (len(cfg.sources) - 1) / 2) * 0.3 for k, s in enumerate(cfg.sources)}
+    ax.axvspan(-0.5, 2.5, color="0.93", lw=0, zorder=0)
     for x, k in enumerate(keys):
         for s in cfg.sources:
-            r = summ[(summ.aspect == k) & (summ.group == s) & (summ.threshold == PRIMARY_THRESHOLD)]
-            if not r.empty:
-                r = r.iloc[0]
-                _errorbar(ax, x + off[s], r.vs_era5, r.vs_lo, r.vs_hi, COLORS[s])
+            r = row(k, s)
+            if r is None:
+                continue
+            _errorbar(ax, x + off[s], r.vs_era5, r.vs_lo, r.vs_hi, COLORS[s])
+            if k in ("HWM", "HWA"):
+                ax.text(x + off[s] + 0.05, r.vs_hi + 0.03, f"{100 * (r.vs_era5 - 1):+.0f} %", ha="center", va="bottom",
+                        fontsize=fs("tick") * 0.9, color=COLORS[s])
     ax.axhline(1, color="k", lw=_lw(1.2), zorder=1)
-    _style_panel(ax, cfg, "(f) Model / ERA5", "ratio", dates=False, grid="y")
+    _style_panel(ax, cfg, "(f) Model / ERA5, with the 5-95 % interval", "ratio", dates=False, grid="y")
     ax.set_xlim(-0.5, len(keys) - 0.5)
-    ax.set_xticks(range(len(keys)), keys)
-    for x, t in ((1.0, "occurrence"), (3.5, "intensity")):
-        ax.text(x, 0.97, t, transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=fs("tick"),
-                color="0.3", style="italic")
+    ax.set_xticks(range(len(keys)), [ASPECT_PANELS[k][0] for k in keys], fontsize=fs("tick"))
+    for x, t in ((1.0, "occurrence: as observed"), (3.5, "intensity: too warm")):
+        ax.text(x, 0.96, t, transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=fs("label"),
+                color="0.25", style="italic")
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, hi + 0.12 * (hi - lo))
+    from matplotlib.patches import Patch
     handles = [_marker("o", COLORS[g], "ERA5" if g == "ERA5" else labels.get(g, g), ms=12, mew=2.6) for g in groups]
+    handles.append(Patch(facecolor="0.88", edgecolor="k", ls="--", lw=_lw(1.2), label="ERA5 mean and 5-95 % interval"))
     _shared_legend(fig, handles, title)
     return fig
 
