@@ -23,7 +23,7 @@ import pandas as pd
 import xarray as xr
 
 from util.heatwave_case import runs
-from util.heatwave_history import (ASPECTS, COLORS, PRIMARY_THRESHOLD, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
+from util.heatwave_history import (ASPECTS, COLORS, PRIMARY_THRESHOLD, lead_label, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
                                    _panel_grid, _patch, _shared_legend, _style_panel, temperature_name, _boot_years, _crps_ens,
                                    _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
                                    heatwave_aspects, loyo_mean, loyo_quantile)
@@ -621,7 +621,7 @@ def plot_event_maps(cfg, maps: xr.Dataset, lref: xr.Dataset, labels: dict, *, ti
             ax.set_yticks([])
             d = pd.Timestamp(f"2001-{str(m.peak_date.values)}").strftime("%-d %b")
             if g == "ERA5":
-                t = f"({chr(97 + r)}{j + 1}) ERA5, {d} {int(maps.attrs['year'])} (L{int(m.peak_index) + 1}d)"
+                t = f"({chr(97 + r)}{j + 1}) ERA5, {d} {int(maps.attrs['year'])} ({lead_label(int(m.peak_index) + 1)})"
             else:
                 t = f"({chr(97 + r)}{j + 1}) {labels.get(g, g)} mean"
             ax.set_title(t, fontsize=fs("title") * 0.72, loc="left")

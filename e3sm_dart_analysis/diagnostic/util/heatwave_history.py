@@ -2203,9 +2203,14 @@ class HeatwaveHistory:
 # ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------
+def lead_label(day: int) -> str:
+    """Lead of forecast day ``day`` (1 = the start day) in weeks: week 1 is days 1-7 ("wk 1")."""
+    return f"wk {(int(day) - 1) // 7 + 1}"
+
+
 def _date_ticks(ax, cfg, every=("05-01", "05-16", "06-01", "06-16", "07-01", "07-16", "07-31"), lead=True):
-    """Calendar-date ticks; with ``lead`` a second, lighter row below them gives the lead day of the 1 May start
-    (the start day is L1d). The lead row is drawn only where the date labels are shown (not on inner panels of
+    """Calendar-date ticks; with ``lead`` a second, lighter row below them gives the lead week of the 1 May start
+    (``lead_label``: days 1-7 are week 1). The lead row is drawn only where the date labels are shown (not on inner panels of
     shared axes): enable ``labelbottom`` before calling this."""
     fig = ax.get_figure()
     width_pt = ax.get_position().width * fig.get_figwidth() * 72 * 0.85
@@ -2222,7 +2227,7 @@ def _date_ticks(ax, cfg, every=("05-01", "05-16", "06-01", "06-16", "07-01", "07
     from util.fcst_init_plotting import fs
     size = ax.xaxis.get_ticklabels()[0].get_fontsize() if ax.xaxis.get_ticklabels() else fs("tick")
     sec = ax.secondary_xaxis("bottom")
-    sec.set_xticks(days, labels=[f"(L{k}d)" for k in days])
+    sec.set_xticks(days, labels=[f"({lead_label(k)})" for k in days])
     sec.tick_params(length=0, pad=size * 1.25 + 4, labelsize=size * 0.9, labelcolor="0.4")
     sec.spines["bottom"].set_visible(False)
     ax.set_xlabel(" ", fontsize=size * 0.9, labelpad=size * 0.6)    # holds the lead-day row's space in the layout
