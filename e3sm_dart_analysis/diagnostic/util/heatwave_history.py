@@ -1919,9 +1919,11 @@ class HeatwaveHistory:
         return summ, onset_distribution(self.cfg, pf)
 
     def composites(self) -> xr.Dataset:
+        """``composites`` of the onset sample (``onset_sample``): ``history_composites.nc``."""
         return cached_dataset(self.data_dir / "history_composites.nc",
-                              lambda: composites(self.cfg, self.events(), self.anomalies_eddy()), self.product_stamp,
-                              force=self._force("composites"))
+                              lambda: composites(self.cfg, onset_sample(self.events(), self.cfg),
+                                                 self.anomalies_eddy()),
+                              self.onset_stamp, force=self._force("composites"))
 
     def soil_composites(self) -> tuple[xr.Dataset, pd.DataFrame]:
         """``soil_composites`` (history_soil_composites.nc, history_soil_preonset.csv): 0-100 cm (root-zone proxy)
@@ -2261,6 +2263,22 @@ class HeatwaveHistory:
                               lambda: L.onset_lags(self.cfg, self.local(), self.events()),
                               self.local_stamp + self.event_stamp + self.cfg.stamp("local_lag_window"),
                               force=self._force("local_lags"))
+
+    def onset_evolution(self) -> xr.Dataset:
+        """The spatial evolution of every regional event around its onset (``heatwave_local.onset_evolution``:
+        overlap-rule lags, onset-aligned area, track, timing and maps): ``history_onset_evolution.nc``. Holds every
+        event; select the onset sample with ``heatwave_local.evolution_select``."""
+        from util import heatwave_local as L
+        if not hasattr(self, "_evolution"):
+            def build():
+                model, obs, _ = self._grid_inputs()
+                ref = self.local_reference()
+                return L.onset_evolution(self.cfg, self.local(), ref, self.events(),
+                                         lambda g: L.group_inputs(model, obs, ref, g))
+            self._evolution = cached_dataset(self.data_dir / "history_onset_evolution.nc", build,
+                                             self.local_stamp + self.event_stamp + self.cfg.stamp("composite_lags")
+                                             + L._EVOLUTION_VERSION, force=self._force("onset_evolution"))
+        return self._evolution
 
     # bridge ------------------------------------------------------------------
     def domain(self) -> dict:
@@ -2984,30 +3002,40 @@ def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str =
     return fig
 
 
-COMP_LABELS = {"TREFHT": "TREFHT anomaly (K)", "PRECT": "rain anomaly (mm/day)", "SOILWATER_10CM": "0-10 cm surface soil water (kg/m2)",
-               "EF": "evaporative fraction", "SHFLX": "sensible heat (W/m2)", "Z500": "ridge-box Z500 (m)",
-               "Z500_eddy": "eddy ridge: ridge box - CONUS mean (m)", "Z500_dom": "CONUS-mean Z500 (m)"}
+COMP_LABELS = {"TREFHT": ("T2m", "K"), "PRECT": ("Rain", "mm/day"), "SOILWATER_10CM": ("0-10 cm soil water", "kg/m²"),
+               "EF": ("Evaporative fraction", ""), "SHFLX": ("Sensible heat flux", "W/m²"),
+               "Z500": ("Ridge-box Z500", "m"), "Z500_eddy": ("Eddy ridge (box − CONUS mean)", "m"),
+               "Z500_dom": ("CONUS-mean Z500", "m")}
 
 
-def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = PRIMARY_THRESHOLD, title: str, figsize=None):
-    """Onset-aligned mean anomalies (year-cluster 5-95 % shading): ERA5 events (black) and the member events of each
-    source with ``threshold``."""
-    fig, axes = plt.subplots(2, 4, figsize=figsize or (22, 9), sharex=True)
+def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = PRIMARY_THRESHOLD, n_events=None,
+                    title=None, figsize=None):
+    """Onset-aligned mean anomalies (own climatology; year-cluster 5-95 % shading) of every ``COMPOSITE_VARS``:
+    ERA5 events and the member events of each source with ``threshold``. ``n_events``: {group: events} for the
+    legend."""
+    groups = ["ERA5|observed"] + [f"{s}|{threshold}" for s in cfg.sources]
+    fig, axes = _panel_grid(2, 4, figsize=figsize, sharex=True, panel_width=5.0, aspect=0.7, dates=False)
     lag = comp.lag.values
-    for ax, v in zip(axes.flat, comp.variable.values):
-        for g in ["ERA5|observed"] + [f"{s}|{threshold}" for s in cfg.sources]:
+    for i, (ax, v) in enumerate(zip(axes.flat, comp.variable.values)):
+        for g in groups:
             src = g.split("|")[0]
             c = comp.composite.sel(group=g, variable=v)
-            ax.fill_between(lag, c.sel(stat="lo"), c.sel(stat="hi"), color=COLORS[src], alpha=0.18, lw=0)
-            ax.plot(lag, c.sel(stat="mean"), color=COLORS[src], lw=2, label="ERA5" if src == "ERA5" else labels[src])
-        ax.axvline(0, color="0.4", ls="--", lw=1)
-        ax.axhline(0, color="0.7", lw=0.8)
-        ax.set_title(COMP_LABELS.get(v, v))
-    for ax in axes[1]:
-        ax.set_xlabel("days from onset")
-    axes.flat[0].legend(frameon=False)
-    fig.suptitle(title)
-    fig.tight_layout()
+            ax.fill_between(lag, c.sel(stat="lo"), c.sel(stat="hi"), color=COLORS[src], alpha=0.15, lw=0)
+            ax.plot(lag, c.sel(stat="mean"), color=COLORS[src], lw=_lw(2.6))
+        ax.axvline(0, color="0.45", ls="--", lw=_lw(1.2))
+        name, unit = COMP_LABELS.get(str(v), (str(v), ""))
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {name}", unit, zero=True, dates=False,
+                     xlabel="days from the regional onset" if i >= 4 else "")
+    handles = []
+    for g in groups:
+        src = g.split("|")[0]
+        lab = "ERA5" if src == "ERA5" else labels.get(src, src)
+        if n_events is not None and src in n_events:
+            n = n_events[src]
+            lab += f" ({n} events)" if src == "ERA5" else f" ({n / cfg.members:.1f} events per member)"
+        handles.append(_line(COLORS[src], lab, lw=2.6))
+    handles.append(_line("0.45", "regional onset", ls="--", lw=1.2))
+    _shared_legend(fig, handles, title)
     return fig
 
 

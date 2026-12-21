@@ -76,7 +76,7 @@ needs.
 
 The notebooks are numbered by part and share the event definitions and the leave-one-year-out reference. **Shared**:
 00 (reference and drift), 01 (method and verification target). **Part 1, heat-wave representation and seasonal
-prediction**: 10-14. **Part 2, onset and physical development (all events)**: A, conditional onset representation
+prediction**: 10-14. **Part 2, onset and physical development (isolated onsets)**: A, conditional onset representation
 (each series on its own onset): 20-23; B, observed-onset forecast assessment (observed onsets as fixed anchors, all
 members kept): 24; C, onset response and member diagnosis with selection controls: 25-26. **Part 3, the 2012
 case**: 30-32. Heat-wave activity (HWF, HWN) and onset are separate targets. The regional-mean event catalogue is
@@ -162,18 +162,26 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    cell-mean local HWF ACC 0.28 / 0.13, local HWN 0.26 / 0.25, seasonal maximum coverage 0.07 / 0.10 with MSSS < 0;
    per-cell skill is highest in the Southwest and southern Plains.
 
-### Part 2. Onset and physical development, all events (20-26)
+### Part 2. Onset and physical development, isolated onsets (20-26)
+
+Day 0 of every Part 2 analysis is the regional onset. The main sample is the *isolated* onsets: no regional
+heat-wave day in the `onset_isolation_days` (7) days before (`heatwave_history.onset_sample`; about 80 % of the
+events in ERA5 and the model). The robustness variants are every onset, 1-day gaps bridged, June and July onsets,
+and events ending by 31 July (`onset_robustness`).
 
 *A. Conditional onset representation (20-23).*
 
 - `20`-`23`: onset development on each series' own onsets (dates ignored, the same events, thresholds and per-metric
    layout as 10-12: one section per metric with its cached table, figure-setup block and plot).
-   - `20_compute_and_plot_onset_evolution.ipynb` - onset-aligned evolution: the heat-wave area and local onsets around
-     the regional onset (the local heat waves of 12), and the onset composites (each series on its own threshold).
-     *Message*: model soil dries later than ERA5's, and the CONUS-mean height grows through model events. Spatial
-     development around the regional onset (`history_local_coverage_composite`, `history_local_onset_lags`):
-     coverage jumps from about 0.1 to 0.29-0.32 at the regional onset in ERA5 and the model, peaks higher in the
-     model (0.44 against 0.38) and decays faster; local onsets progress west to east in both.
+   - `20_compute_and_plot_onset_evolution.ipynb` - onset-aligned evolution: how the local heat waves of 12 build
+     toward the regional onset (overlap rule: a local heat wave linked to a regional event covers one of its days),
+     the area, centre and warmth of the heated area, per-event timing, onset-aligned maps, local-onset lags, the
+     onset composites and the onset robustness table (`history_onset_evolution`, `history_onset_buildup`,
+     `history_onset_timing`, `history_onset_maps_*`, `history_local_onset_lags`, `history_composites_model`).
+     *Message*: the build-up is near-synchronous and the model times it like ERA5 (coverage 0.05 two days before,
+     0.29-0.32 at onset, largest 1-2 days later), but ERA5's heated area arrives from the west (centre 102°W two
+     days before, 99°W at onset) while the model's sits 2.3-2.6° further east at onset and about 1 K warmer
+     throughout; model soil dries later and the ridge is stronger.
    - `21_compute_and_plot_preonset_land.ipynb` - 30-day antecedent rain, 0-10 cm surface soil water,
      0-100 cm soil water (root-zone proxy) with its LOYO percentile (full and common samples), EF and sensible heat.
      *Message*: rain deficit and EF anomaly realistic; pre-onset week root-zone percentiles comparable (ERA5 34th,

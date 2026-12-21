@@ -78,7 +78,7 @@ observed events with unconditioned members can inflate an apparent response defi
   (11: duration, event-mean anomaly = mean of the daily T - climatology over event days, peak anomaly, cumulative
   threshold exceedance, each labeled separately), local heat waves and coverage (12), seasonal HWF / HWN
   verification against ERA5 with the leave-one-year-out climatology as reference (14). *Part 2, onset and physical
-  development (all events)*: (A) conditional onset representation, each series aligned to its own onset (20-23);
+  development (isolated onsets)*: (A) conditional onset representation, each series aligned to its own onset (20-23);
   (B) observed-onset forecast assessment (24); (C) onset response and member diagnosis: the onset sensitivity (25)
   and every observed event member by member with selection controls (26). *Part 3, the 2012 case* (30-32): 2012
   in its seasonal forecast and among the observed events (30), its members one by one (31), its circulation and
@@ -95,6 +95,20 @@ observed events with unconditioned members can inflate an apparent response defi
   not pooled as independent events; no event is defined by a coverage threshold (that would be a separate
   regional-expansion criterion, not approved). The regional-mean catalogue stays the primary event set and the
   regional onset the anchor of the circulation and land composites.
+* **Onset sample and its robustness** (Part 2; `onset_sample`, `onset_robustness`). Day 0 is the regional onset. The
+  main sample is the *isolated* onsets: no regional heat-wave day (a run of at least 3 days above the threshold, any
+  onset date, May included) in the `onset_isolation_days` = 7 days before, so the pre-onset window is not the tail
+  of an earlier event (ERA5 27 of 34, models 268 of 332 and 265 of 336). Variants (`onset_variant_events`): every
+  onset; the event table with 1-day cool spells bridged (`onset_gap_merge` = 1); June and July onsets; events ending
+  by 31 July. A model-minus-ERA5 verdict is *robust* when a variant gives the same one (interval excluding no
+  difference with the same sign, or including it). CTM90 is the definition sensitivity.
+* **Onset-aligned spatial evolution** (20; `heatwave_local.onset_evolution`). The local heat waves above, followed
+  from 20 days before to 10 days after each regional onset; no new tracking. *Overlap rule*: a cell's local heat
+  wave is linked to a regional event when it covers at least one event day; its *lag* is its onset minus the
+  regional onset and its *participation* the share of event days in a local heat wave. Each day: central-U.S.
+  coverage and onset coverage; over CONUS (cos-lat) the heat-wave area, its centre and its mean T anomaly (own
+  climatology). Per event: the build-up (the run of coverage >= 0.10 containing the onset day: start, largest
+  coverage and its day) and the area-weighted 10th and 50th percentiles of the linked lags over the central U.S.
 * **Soil water layers** (21). 0-10 cm (surface soil water) and 0-100 cm, labeled a root-zone proxy (ERA5-Land
   layers 1-3 weighted to 100 cm; ELM `H2OSOI` levels to 100 cm), as anomaly (kg m-2) and as leave-one-year-out
   percentile of the same calendar days; the full sample (every event with data) and the common sample (years with
@@ -458,10 +472,13 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
 * **Local seasonal skill (14).** Cell-mean local HWF ACC 0.28 / 0.13 and HWN 0.26 / 0.25 (regional HWF 0.27 / 0.11,
   HWN 0.21 / 0.21); `COVERAGE_MAX` 0.07 / 0.10 with MSSS < 0: the season's largest heat-wave area is not predicted.
   Per-cell skill is highest in the Southwest and southern Plains (in part the warming trend).
-* **Coverage around the regional onset (20).** Coverage rises from about 0.1 to 0.29 (ERA5) / 0.32 (models) at
-  lag 0, peaks at +2 days (0.38 against 0.42-0.44) and falls faster in the model (+5 days: 0.25 against 0.18-0.21).
-  Local onsets start in the West and northern Plains and progress east and south in both, with smaller lags in the
-  model.
+* **Onset-aligned evolution (20; isolated onsets).** Coverage is 0.04-0.07 from day -7 to -2, 0.29 (ERA5) /
+  0.31-0.32 (models) at onset and largest 1-2 days later (0.38 against 0.41-0.43). The build-up starts 1.0 / 1.3-1.4
+  days before onset; the first 10 % of the linked area 1.7 / 1.5-1.6 days before; the median linked local onset falls
+  on the regional onset. ERA5's heated area moves east from 101-102°W (days -5 to -2) to 99.3°W at onset and
+  93-94°W at +3 to +5. The model's is at 96.7-97.0°W at onset (+2.3-2.6°, 5-95 % 0.4-4.5) and about 1 K warmer on
+  every day. Linked local onsets go from west and north to east and south in all three. Robust in every variant
+  except June onsets alone (track offset).
 * **Soil layers (21; pre-onset week, lags -7..-1, median).** ERA5-Land 0-100 cm -9.9 kg m-2 (34th percentile; 34
   events) against -5.0 / -5.8 (30th / 26th); 0-10 cm -2.5 (24th) against -1.1 / -1.3 (29th / 23rd). Percentiles are
   comparable; the kg m-2 anomalies are about half (ELM's root zone varies less). Common sample: ERA5 -9.3 kg m-2.

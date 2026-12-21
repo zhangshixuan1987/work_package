@@ -727,6 +727,423 @@ def plot_year_local(cfg, local: dict, ref: xr.Dataset, coverage: pd.DataFrame, l
     return fig
 
 
+# ---------------------------------------------------------------------------
+# Onset-aligned spatial evolution (notebook 20): the overlap rule, area, track, timing and maps
+# ---------------------------------------------------------------------------
+EVOLUTION_MAP_LAGS = (-10, -5, 0, 5)     # days from the regional onset of the onset-aligned maps
+BUILDUP_COVERAGE = 0.10                  # central-U.S. coverage that starts the build-up of an event
+EVOLUTION_SERIES = {   # onset-aligned series per event: (label, unit)
+    "coverage": ("central-U.S. area in a local heat wave", "area fraction"),
+    "onset_coverage": ("central-U.S. area at a local onset", "area fraction"),
+    "conus_area": ("CONUS area in a local heat wave", "area fraction"),
+    "heated_anomaly": ("mean T anomaly of the CONUS heat-wave area", "K"),
+    "centroid_lon": ("longitude of the CONUS heat-wave area", "°E"),
+    "centroid_lat": ("latitude of the CONUS heat-wave area", "°N")}
+EVOLUTION_TIMING = {   # per-event timing: (label, unit)
+    "buildup_start": ("start of the build-up", "days from onset"),
+    "lead_lag": ("first linked local onsets (10 % of the area)", "days from onset"),
+    "median_lag": ("median linked local onset", "days from onset"),
+    "linked_share": ("central-U.S. area with a linked local heat wave", "area fraction"),
+    "peak_coverage": ("largest central-U.S. coverage", "area fraction"),
+    "peak_day": ("day of the largest coverage", "days from onset")}
+_EVOLUTION_VERSION = "|evo1"
+
+
+def _weighted_quantile(v: np.ndarray, w: np.ndarray, q: float) -> float:
+    ok = np.isfinite(v) & (w > 0)
+    if not ok.any():
+        return np.nan
+    o = np.argsort(v[ok])
+    c = np.cumsum(w[ok][o])
+    return float(v[ok][o][np.searchsorted(c, q * c[-1])])
+
+
+def onset_evolution(cfg, local: dict, ref: xr.Dataset, events: pd.DataFrame, inputs) -> xr.Dataset:
+    """The spatial evolution of every regional event (ERA5; members with the model threshold) around its regional
+    onset, from the local heat waves of the same definition (``local``) on the cells of ``ref``. ``inputs(group)``:
+    ``group_inputs`` of the group (temperature and climatology of the anomalies).
+
+    *Overlap rule*: a cell's local heat wave is linked to the regional event when it covers at least one day of the
+    event; ``local_lag`` is the onset of the first linked local heat wave minus the regional onset (NaN: none),
+    ``participation`` the share of the event's days the cell is in a local heat wave. Per event and day from
+    onset (``composite_lags``): ``EVOLUTION_SERIES`` (central-U.S. land fraction in a local heat wave and at a local
+    onset; CONUS (all cells, cos-lat) area fraction, the cos-lat centre of that area and its mean T anomaly against
+    the group's own climatology). Per event, ``EVOLUTION_TIMING``: the build-up is the run of central-U.S. coverage
+    >= ``BUILDUP_COVERAGE`` containing the onset day (its first day; NaN when the onset day is below), its largest
+    coverage and that day; the area-weighted 10th and 50th percentile of the linked lags over the central-U.S. cells
+    with one and their area share. Maps at ``EVOLUTION_MAP_LAGS``: local heat-wave state and T anomaly per cell."""
+    l0, l1 = cfg.composite_lags
+    lags = np.arange(l0, l1 + 1)
+    mlags = np.array(EVOLUTION_MAP_LAGS)
+    ev = events[((events.group == "ERA5") & (events.threshold == "observed"))
+                | ((events.group != "ERA5") & (events.threshold == "model"))].reset_index(drop=True)
+    nc = ref.cell.size
+    wc = ref.cell_weight.values > 0
+    wcen = np.where(wc, ref.cell_weight.values, 0.0)
+    wcen = wcen / wcen.sum()
+    wcon = np.cos(np.deg2rad(ref.cell_lat.values))
+    lon = np.where(ref.cell_lon.values > 180, ref.cell_lon.values - 360, ref.cell_lon.values)
+    lat = ref.cell_lat.values
+    ne, nl = len(ev), lags.size
+    out = {k: np.full((ne, nl), np.nan, "float32") for k in EVOLUTION_SERIES}
+    tim = {k: np.full(ne, np.nan) for k in EVOLUTION_TIMING}
+    llag = np.full((ne, nc), np.nan, "float32")
+    part = np.full((ne, nc), np.nan, "float32")
+    mhw = np.zeros((ne, mlags.size, nc), "int8")
+    man = np.full((ne, mlags.size, nc), np.nan, "float32")
+    for g, rows in ev.groupby("group", sort=False):
+        ds = local[g]
+        temp, clim, _, members = inputs(g)
+        yi = {int(y): i for i, y in enumerate(ds.year.values)}
+        mi = {int(m): i for i, m in enumerate(members)}
+        st_all, on_all = ds.state.values, ds.onset.values
+        nd = st_all.shape[2]
+        days = np.arange(nd)
+        print(f"[COMPUTE] {g}: onset evolution of {len(rows)} events", flush=True)
+        for e, r in rows.iterrows():
+            i, j, k0, L = yi[int(r.year)], mi[int(r.member)], int(r.onset_index), int(r.days)
+            st = st_all[i, j] > 0                                                  # (day, cell)
+            an = (temp[i, j] - clim[i]).astype("float32")                          # (day, cell)
+            k1 = min(k0 + L, nd)
+            hit = st[k0:k1]
+            linked = hit.any(0)
+            first = k0 + np.argmax(hit, 0)
+            last_start = np.maximum.accumulate(np.where(on_all[i, j] > 0, days[:, None], -1), axis=0)
+            llag[e] = np.where(linked, last_start[first, np.arange(nc)] - k0, np.nan)
+            part[e] = hit.mean(0)
+            idx = k0 + lags
+            ok = (idx >= 0) & (idx < nd)
+            s = st[idx[ok]]
+            a = an[idx[ok]]
+            cov = (s[:, wc] * wcen[wc]).sum(-1)
+            out["coverage"][e, ok] = cov
+            out["onset_coverage"][e, ok] = ((on_all[i, j][idx[ok]][:, wc] > 0) * wcen[wc]).sum(-1)
+            w = s * wcon
+            sw = w.sum(-1)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                out["conus_area"][e, ok] = sw / wcon.sum()
+                out["centroid_lon"][e, ok] = np.where(sw > 0, (w * lon).sum(-1) / sw, np.nan)
+                out["centroid_lat"][e, ok] = np.where(sw > 0, (w * lat).sum(-1) / sw, np.nan)
+                out["heated_anomaly"][e, ok] = np.where(sw > 0, np.nansum(w * a, -1) / sw, np.nan)
+            mi_ = k0 + mlags
+            mok = (mi_ >= 0) & (mi_ < nd)
+            mhw[e, mok] = st[mi_[mok]]
+            man[e, mok] = an[mi_[mok]]
+            cfull = (st[:, wc] * wcen[wc]).sum(-1)                                 # whole-season coverage
+            if cfull[k0] >= BUILDUP_COVERAGE:
+                a0 = k0
+                while a0 > 0 and cfull[a0 - 1] >= BUILDUP_COVERAGE:
+                    a0 -= 1
+                b0 = k0
+                while b0 < nd - 1 and cfull[b0 + 1] >= BUILDUP_COVERAGE:
+                    b0 += 1
+                tim["buildup_start"][e] = a0 - k0
+                p = a0 + int(np.argmax(cfull[a0:b0 + 1]))
+                tim["peak_coverage"][e], tim["peak_day"][e] = cfull[p], p - k0
+            lc = llag[e].astype("float64")
+            tim["linked_share"][e] = float(wcen[wc & linked].sum())
+            tim["lead_lag"][e] = _weighted_quantile(np.where(wc, lc, np.nan), wcen, 0.10)
+            tim["median_lag"][e] = _weighted_quantile(np.where(wc, lc, np.nan), wcen, 0.50)
+    data = {k: (("event", "lag"), v, dict(long_name=EVOLUTION_SERIES[k][0], units=EVOLUTION_SERIES[k][1]))
+            for k, v in out.items()}
+    data |= {k: ("event", v, dict(long_name=EVOLUTION_TIMING[k][0], units=EVOLUTION_TIMING[k][1]))
+             for k, v in tim.items()}
+    data |= {"local_lag": (("event", "cell"), llag, dict(units="days",
+                                                          long_name="onset of the first linked local heat wave "
+                                                                    "minus the regional onset")),
+             "participation": (("event", "cell"), part),
+             "map_hw": (("event", "map_lag", "cell"), mhw), "map_anomaly": (("event", "map_lag", "cell"), man),
+             "group": ("event", np.array(ev.group.tolist(), dtype=str))}
+    data |= {c: ("event", ev[c].to_numpy("int64")) for c in ("year", "member", "onset_index", "days")}
+    return xr.Dataset(data, coords=dict(event=np.arange(ne), lag=lags, map_lag=mlags, cell=np.arange(nc)),
+                      attrs=dict(rule="overlap: a local heat wave covering at least one day of the regional event",
+                                 buildup_coverage=BUILDUP_COVERAGE,
+                                 note="all regional events (ERA5; model-threshold members); select the onset sample "
+                                      "with evolution_select"))
+
+
+def evolution_select(evo: xr.Dataset, events: pd.DataFrame) -> xr.Dataset:
+    """The events of ``evo`` that are in ``events`` (e.g. ``heatwave_history.onset_sample``), matched on group,
+    year, member and onset."""
+    key = lambda g, y, m, k: f"{g}|{int(y)}|{int(m)}|{int(k)}"
+    want = {key(*r) for r in events[["group", "year", "member", "onset_index"]].itertuples(index=False)}
+    have = [key(*r) for r in zip(evo.group.values, evo.year.values, evo.member.values, evo.onset_index.values)]
+    return evo.isel(event=np.array([h in want for h in have]))
+
+
+def evolution_composite(cfg, evo: xr.Dataset) -> xr.Dataset:
+    """Per group, ``EVOLUTION_SERIES`` and day from onset: the mean over the events of ``evo`` and its year-cluster
+    5-95 % interval; ``n_events``."""
+    from util.heatwave_history import _boot_years, _year_groups
+    groups = list(dict.fromkeys(evo.group.values.tolist()))
+    var = list(EVOLUTION_SERIES)
+    out = np.full((len(groups), len(var), evo.lag.size, 3), np.nan)
+    n = np.zeros(len(groups), int)
+    for gi, g in enumerate(groups):
+        sel = evo.group.values == g
+        yrs = evo.year.values[sel]
+        by = _boot_years(yrs, cfg.n_boot, seed=gi)
+        gidx = _year_groups(yrs)
+        for vi, v in enumerate(var):
+            seg = evo[v].values[sel].astype("float64")
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                boot = np.stack([np.nanmean(seg[np.concatenate([gidx[y] for y in ys])], 0) for ys in by])
+                out[gi, vi, :, 0] = np.nanmean(seg, 0)
+                out[gi, vi, :, 1:] = np.nanquantile(boot, [0.05, 0.95], axis=0).T
+        n[gi] = sel.sum()
+    return xr.Dataset(dict(composite=(("group", "variable", "lag", "stat"), out), n_events=(("group",), n)),
+                      coords=dict(group=groups, variable=var, lag=evo.lag.values, stat=["mean", "lo", "hi"]))
+
+
+def evolution_maps(evo: xr.Dataset) -> xr.Dataset:
+    """Per group, map lag and cell: ``hw_share``, the share of the events with the cell in a local heat wave, and
+    ``anomaly``, the mean T anomaly (own climatology), over the events of ``evo``."""
+    groups = list(dict.fromkeys(evo.group.values.tolist()))
+    hw = np.stack([evo.map_hw.values[evo.group.values == g].mean(0) for g in groups])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        an = np.stack([np.nanmean(evo.map_anomaly.values[evo.group.values == g], 0) for g in groups])
+    return xr.Dataset(dict(hw_share=(("group", "map_lag", "cell"), hw), anomaly=(("group", "map_lag", "cell"), an)),
+                      coords=dict(group=groups, map_lag=evo.map_lag.values, cell=evo.cell.values))
+
+
+def evolution_lags(evo: xr.Dataset) -> xr.Dataset:
+    """``lag_summary`` input from the overlap-rule lags of ``evo``."""
+    return xr.Dataset({"lag": evo.local_lag, "participation": evo.participation, "group": evo.group})
+
+
+def evolution_timing(evo: xr.Dataset) -> pd.DataFrame:
+    """One row per event of ``evo``: group, year, member, onset_index, days and ``EVOLUTION_TIMING``, plus the
+    ``EVOLUTION_SERIES`` at the onset day (``<series>_0``)."""
+    d = {c: evo[c].values for c in ("group", "year", "member", "onset_index", "days", *EVOLUTION_TIMING)}
+    d |= {f"{v}_0": evo[v].sel(lag=0).values for v in EVOLUTION_SERIES}
+    return pd.DataFrame(d)
+
+
+EVOLUTION_SUMMARY = {   # per-event value: (statistic, label); means throughout: the day counts are too coarse for medians
+    "coverage_0": (np.mean, "central-U.S. coverage at onset"), "peak_coverage": (np.mean, "largest coverage"),
+    "peak_day": (np.mean, "day of the largest coverage"), "buildup_start": (np.mean, "start of the build-up"),
+    "lead_lag": (np.mean, "first linked local onsets"), "median_lag": (np.mean, "median linked local onset"),
+    "linked_share": (np.mean, "area with a linked local heat wave"),
+    "heated_anomaly_0": (np.mean, "heat-wave-area T anomaly at onset"),
+    "centroid_lon_0": (np.mean, "centre longitude at onset")}
+
+
+def evolution_summary(cfg, timing: pd.DataFrame, years=None) -> pd.DataFrame:
+    """``EVOLUTION_SUMMARY`` of ``timing`` (``evolution_timing``) per group with year-cluster 5-95 % intervals, and
+    each source minus ERA5 on the same resampled years."""
+    from util.heatwave_history import _boot_years, cluster_stat
+    by = _boot_years(years if years is not None else np.arange(cfg.years[0], cfg.years[1] + 1), cfg.n_boot)
+    rows = []
+    for metric, (stat, label) in EVOLUTION_SUMMARY.items():
+        ob = None
+        for g in dict.fromkeys(["ERA5", *timing.group]):
+            t = timing[timing.group == g]
+            est, lo, hi, boot = cluster_stat(t[metric].values, t.year.values, stat, n_boot=cfg.n_boot, boot_years=by)
+            row = dict(metric=metric, label=label, group=g, n=int(t[metric].notna().sum()), value=est, lo=lo, hi=hi)
+            if g == "ERA5":
+                ob = (est, boot)
+            elif ob is not None:
+                d = boot - ob[1]
+                row.update(vs_era5=est - ob[0], vs_lo=float(np.nanquantile(d, 0.05)),
+                           vs_hi=float(np.nanquantile(d, 0.95)))
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def evolution_robustness(cfg, evo: xr.Dataset, variants: dict, skip=("1-day gaps bridged",)) -> pd.DataFrame:
+    """``evolution_summary`` in every onset variant ({name: events}, ``heatwave_history.onset_variant_events``)
+    but ``skip`` (the gap-bridged events: their onsets and days differ from those ``evo`` is built on), with
+    ``robust``: the variant's verdict (model minus ERA5 interval excluding 0 with the same sign, or including it)
+    is the main sample's."""
+    rows = []
+    for name, ev in variants.items():
+        if name in skip:
+            continue
+        sub = evolution_select(evo, ev)
+        if sub.event.size == 0:
+            continue
+        rows.append(evolution_summary(cfg, evolution_timing(sub)).assign(variant=name))
+    out = pd.concat(rows, ignore_index=True)
+    m = out[out.group != "ERA5"].copy()
+    m["excludes_null"] = (m.vs_lo > 0) | (m.vs_hi < 0)
+    m["sign"] = np.sign(m.vs_era5)
+    ref = m[m.variant == "main"].set_index(["metric", "group"])[["excludes_null", "sign"]]
+    j = m.join(ref, on=["metric", "group"], rsuffix="_main")
+    m["robust"] = (j.excludes_null == j.excludes_null_main) & (~j.excludes_null_main | (j.sign == j.sign_main))
+    out = pd.concat([out[out.group == "ERA5"], m.drop(columns="sign")], ignore_index=True)
+    return out[["variant", *[c for c in out if c != "variant"]]]
+
+
+def _group_handles(groups, labels, n: dict, members: int, lw=2.6):
+    from util.heatwave_history import COLORS, _line
+    return [_line(COLORS.get(g, "0.4"), f"ERA5 ({n[g]} events)" if g == "ERA5" else
+                  f"{labels.get(g, g)} ({n[g] / members:.1f} events per member)", lw=lw) for g in groups]
+
+
+def plot_onset_buildup(cfg, comp: xr.Dataset, labels: dict, *, variables=tuple(EVOLUTION_SERIES), title=None,
+                       figsize=None):
+    """``EVOLUTION_SERIES`` around the regional onset (each event on its own onset; mean and year-cluster 5-95 %):
+    one panel each."""
+    from util.heatwave_history import COLORS, _line, _lw, _panel_grid, _shared_legend, _style_panel
+    ncol = 3
+    nrow = int(np.ceil(len(variables) / ncol))
+    fig, axes = _panel_grid(nrow, ncol, figsize=figsize, sharex=True, panel_width=6.2, aspect=0.62, dates=False)
+    groups = list(comp.group.values)
+    for i, v in enumerate(variables):
+        ax = axes.flat[i]
+        for g in groups:
+            d = comp.composite.sel(group=g, variable=v)
+            col = COLORS.get(g, "0.4")
+            ax.fill_between(comp.lag, d.sel(stat="lo"), d.sel(stat="hi"), color=col, alpha=0.15, lw=0)
+            ax.plot(comp.lag, d.sel(stat="mean"), color=col, lw=_lw(2.6))
+        ax.axvline(0, color="0.45", ls="--", lw=_lw(1.2))
+        label, unit = EVOLUTION_SERIES[v]
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {label[0].upper() + label[1:]}", unit, dates=False,
+                     xlabel="days from the regional onset" if i >= len(variables) - ncol else "")
+    for ax in axes.flat[len(variables):]:
+        ax.set_visible(False)
+    n = {g: int(comp.n_events.sel(group=g)) for g in groups}
+    handles = _group_handles(groups, labels, n, cfg.members)
+    handles.append(_line("0.45", "regional onset", ls="--", lw=1.2))
+    _shared_legend(fig, handles, title)
+    return fig
+
+
+def plot_onset_timing(cfg, timing: pd.DataFrame, labels: dict, *, metrics=tuple(EVOLUTION_TIMING), title=None,
+                      figsize=None):
+    """Box plots of the per-event timing (``EVOLUTION_TIMING``; 25-75 %, whiskers 5-95 %, black bar the median,
+    white circle the mean; dashed: ERA5's median; gold star: the ERA5 target-year event)."""
+    from util.heatwave_history import (COLORS, _line, _lw, _marker, _member_box, _panel_grid, _shared_legend,
+                                       _style_panel)
+    from matplotlib.lines import Line2D
+    ncol = 3
+    nrow = int(np.ceil(len(metrics) / ncol))
+    fig, axes = _panel_grid(nrow, ncol, figsize=figsize, sharex=False, panel_width=5.0, aspect=0.8, dates=False)
+    groups = list(dict.fromkeys(["ERA5", *timing.group]))
+    for i, m in enumerate(metrics):
+        ax = axes.flat[i]
+        for j, g in enumerate(groups):
+            v = timing.loc[timing.group == g, m].dropna().values
+            if not v.size:
+                continue
+            _member_box(ax, j, v, COLORS.get(g, "0.4") if g != "ERA5" else "0.45", 0.6, whis=(5, 95))
+            ax.plot(j, v.mean(), "o", mfc="white", mec="k", mew=_lw(1.6), ms=10 * _lw(1.0), zorder=6)
+            if g == "ERA5":
+                ax.axhline(np.median(v), color="k", ls="--", lw=_lw(1.2), zorder=1)
+                y = timing.loc[(timing.group == "ERA5") & (timing.year == cfg.target_year), m].dropna()
+                if not y.empty:
+                    ax.plot(j, float(y.iloc[0]), "*", ms=20 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2), zorder=7)
+        if "lag" in m or "day" in m or "start" in m:
+            ax.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
+        ax.set_xlim(-0.6, len(groups) - 0.4)
+        label, unit = EVOLUTION_TIMING[m]
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {label[0].upper() + label[1:]}", unit, dates=False, grid="y")
+        ax.set_xticks([])
+    for ax in axes.flat[len(metrics):]:
+        ax.set_visible(False)
+    axes.flat[len(metrics) - 1].set_xlabel(" ", fontsize=11)
+    n = {g: int((timing.group == g).sum()) for g in groups}
+    handles = _group_handles(groups, labels, n, cfg.members)
+    handles[0].set_color("0.45")
+    handles += [_marker("o", "k", "mean", mfc="white", ms=10, mew=1.6),
+                Line2D([], [], ls="none", marker="*", ms=16 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2),
+                       label=f"ERA5 {cfg.target_year}")]
+    _shared_legend(fig, handles, title)
+    return fig
+
+
+def _map_figure(nrow, ncol, figsize):
+    import matplotlib.pyplot as plt
+    from util.fcst_init_plotting import fs
+    pt = 1 / 72
+    mw = 4.3
+    mh = mw * 26.0 / 59.0 * 1.25
+    width = ncol * mw + (fs("tick") * 3.0 + fs("label") * 1.4) * pt + fs("label") * 2.0 * pt + 0.6
+    height = nrow * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6
+    fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (width, height), squeeze=False, layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.03)
+    return fig, axes
+
+
+def _map_panel(ax, st, ref, vals, cmap, lim, title, note):
+    from util.fcst_init_plotting import fs
+    from util.heatwave_history import _lw
+    lon, lat = grid_coords(ref)
+    cen = np.nan_to_num(to_map(ref, (ref.cell_weight.values > 0).astype(float)))
+    pc = ax.pcolormesh(lon, lat, to_map(ref, vals), cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
+    st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
+    ax.contour(lon, lat, cen, levels=[0.5], colors="m", linewidths=_lw(1.6))
+    _conus(ax)
+    ax.set_title(title, fontsize=fs("title") * 0.8, loc="left")
+    if note:
+        ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.2))
+    return pc
+
+
+def plot_onset_maps(maps: xr.Dataset, ref: xr.Dataset, labels: dict, *, variable="hw_share", lim=None, title=None,
+                    figsize=None):
+    """Rows: ERA5 and each source; columns: days from the regional onset (``EVOLUTION_MAP_LAGS``); ``variable``
+    ``hw_share`` (share of the events with the cell in a local heat wave) or ``anomaly`` (mean T anomaly, own
+    climatology). Each panel gives its central-U.S. mean (magenta outline)."""
+    from matplotlib.lines import Line2D
+    from util.fcst_init_plotting import fs
+    from util.heatwave_grid_skill import _states
+    from util.heatwave_history import _lw, _shared_legend
+    groups, ml = list(maps.group.values), list(maps.map_lag.values)
+    fig, axes = _map_figure(len(groups), len(ml), figsize)
+    st = _states()
+    v = maps[variable]
+    if variable == "hw_share":
+        cmap, lim, unit = "YlOrRd", lim or (0, float(np.ceil(np.nanmax(v.values) * 10) / 10)), "share of events"
+    else:
+        m = lim or float(np.ceil(np.nanquantile(np.abs(v.values), 0.99)))
+        cmap, lim, unit = "RdBu_r", (-m, m) if np.isscalar(m) else m, "T anomaly (K)"
+    for r, g in enumerate(groups):
+        for c, k in enumerate(ml):
+            vals = v.sel(group=g, map_lag=k).values
+            pc = _map_panel(axes[r, c], st, ref, vals, cmap, lim,
+                            f"({chr(97 + r)}{c + 1}) day {int(k):+d}" if k else f"({chr(97 + r)}{c + 1}) onset day",
+                            f"central U.S. {_cmean(ref, vals):.2f}")
+        axes[r, 0].set_ylabel("ERA5" if g == "ERA5" else labels.get(g, g), fontsize=fs("label") * 0.8)
+    cb = fig.colorbar(pc, ax=axes.ravel().tolist(), shrink=0.8, pad=0.01, aspect=25)
+    cb.set_label(unit, fontsize=fs("label") * 0.8)
+    cb.ax.tick_params(labelsize=fs("tick") * 0.8)
+    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    return fig
+
+
+def plot_onset_lag_maps(ls: xr.Dataset, ref: xr.Dataset, labels: dict, *, lag_lim: float = 6, title=None,
+                        figsize=None):
+    """Rows: median overlap-rule lag (local minus regional onset; negative: the cell starts first; shown where at
+    least ``ls.min_share`` of the events have a linked local heat wave) and mean participation; columns: ERA5 and
+    each source."""
+    from matplotlib.lines import Line2D
+    from util.fcst_init_plotting import fs
+    from util.heatwave_grid_skill import _states
+    from util.heatwave_history import _lw, _shared_legend
+    groups = list(ls.group.values)
+    fig, axes = _map_figure(2, len(groups), figsize)
+    st = _states()
+    rows = (("median_lag", "PuOr_r", (-lag_lim, lag_lim), "median lag (days)", "{:+.1f} d"),
+            ("participation", "viridis", (0, 1), "participation", "{:.2f}"))
+    for r, (v, cmap, lim, unit, fmt) in enumerate(rows):
+        for c, g in enumerate(groups):
+            vals = ls[v].sel(group=g).values
+            pc = _map_panel(axes[r, c], st, ref, vals, cmap, lim,
+                            f"({chr(97 + r)}{c + 1}) {'ERA5' if g == 'ERA5' else labels.get(g, g)}",
+                            "central U.S. " + fmt.format(_cmean(ref, vals)))
+        cb = fig.colorbar(pc, ax=axes[r].tolist(), shrink=0.9, pad=0.01, aspect=12)
+        cb.set_label(unit, fontsize=fs("label") * 0.75)
+        cb.ax.tick_params(labelsize=fs("tick") * 0.75)
+    axes[0, 0].set_ylabel("local − regional onset", fontsize=fs("label") * 0.8)
+    axes[1, 0].set_ylabel("share of event days\nin a local heat wave", fontsize=fs("label") * 0.8)
+    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    return fig
+
+
 def to_map(ref: xr.Dataset, values: np.ndarray) -> np.ndarray:
     """(..., cell) -> (..., lat, lon), NaN outside the analysed cells."""
     out = np.full(values.shape[:-1] + (int(ref.attrs["nlat"]) * int(ref.attrs["nlon"]),), np.nan)
@@ -738,4 +1155,8 @@ __all__ = ["LOCAL_STATS", "CENTRAL_INDICES", "CELL_SKILL_STATS", "CELL_SCORES", 
            "cell_index", "detect", "local_group", "group_inputs", "coverage_table", "central_indices", "onset_lags",
            "cell_skill", "to_map", "MAP_STATS", "climatology", "coverage_composite", "first_onset", "grid_coords",
            "plot_climatology_maps", "plot_distributions", "plot_coverage_climatology", "plot_cell_skill",
-           "plot_coverage_composite", "lag_summary", "plot_lag_maps", "plot_year_local"]
+           "plot_coverage_composite", "lag_summary", "plot_lag_maps", "plot_year_local", "EVOLUTION_MAP_LAGS",
+           "BUILDUP_COVERAGE", "EVOLUTION_SERIES", "EVOLUTION_TIMING", "EVOLUTION_SUMMARY", "onset_evolution",
+           "evolution_select", "evolution_composite", "evolution_maps", "evolution_lags", "evolution_timing",
+           "evolution_summary", "evolution_robustness", "plot_onset_buildup", "plot_onset_timing", "plot_onset_maps",
+           "plot_onset_lag_maps"]
