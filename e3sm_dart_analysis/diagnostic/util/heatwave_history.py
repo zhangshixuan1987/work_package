@@ -1948,13 +1948,21 @@ class HeatwaveHistory:
         """Gridded model temperature, ERA5 / ERA5-Land inputs and the region index (``history_grid_*.nc``)."""
         if not hasattr(self, "_grid_in"):
             from util import heatwave_grid_skill as G
-            cfg = self.cfg
-            istamp = self.input_stamp + cfg.stamp("map_box") + G._INPUT_VERSION
-            model = {s: cached_dataset(self.data_dir / f"history_grid_T_{s}.nc", lambda s=s: G.read_model_grid(cfg, s),
-                                       istamp, force=self.force_inputs) for s in cfg.sources}
+            model = self._model_grids()
             obs = self._obs_grid()
             self._grid_in = model, obs, G.region_grid(obs.lat.values, obs.lon.values)
         return self._grid_in
+
+    def _model_grids(self) -> dict:
+        """Gridded daily model temperature of the map box per source (``history_grid_T_<source>.nc``)."""
+        if not hasattr(self, "_grid_model"):
+            from util import heatwave_grid_skill as G
+            cfg = self.cfg
+            istamp = self.input_stamp + cfg.stamp("map_box") + G._INPUT_VERSION
+            self._grid_model = {s: cached_dataset(self.data_dir / f"history_grid_T_{s}.nc",
+                                                  lambda s=s: G.read_model_grid(cfg, s), istamp,
+                                                  force=self.force_inputs) for s in cfg.sources}
+        return self._grid_model
 
     def _obs_grid(self) -> xr.Dataset:
         """ERA5 / ERA5-Land gridded inputs of the map box alone (``history_grid_obs.nc``), without the model grids."""
@@ -1968,13 +1976,13 @@ class HeatwaveHistory:
         return self._grid_obs
 
     def event_maps(self) -> xr.Dataset:
-        """ERA5 Tmax anomaly and local exceedance at the peak day of every counted target-year event
-        (``heatwave_method.event_peak_maps``): ``history_method_event_maps.nc``."""
+        """Tmax anomaly and local exceedance of ERA5 and every source at the peak day of every counted ERA5
+        target-year event (``heatwave_method.event_peak_maps``): ``history_method_event_maps.nc``."""
         from util import heatwave_method as M
         return cached_dataset(self.data_dir / "history_method_event_maps.nc",
                               lambda: M.event_peak_maps(self.cfg, self.events(), self._obs_grid(),
-                                                        self.local_reference()),
-                              self.local_stamp + self.event_stamp + "|evmaps1", force=self._force("event_maps"))
+                                                        self.local_reference(), self._model_grids()),
+                              self.local_stamp + self.event_stamp + "|evmaps2", force=self._force("event_maps"))
 
     def grid_coupling(self) -> xr.Dataset:
         """ERA5 and model (member and member-mean) land-atmosphere coupling per cell, June-July

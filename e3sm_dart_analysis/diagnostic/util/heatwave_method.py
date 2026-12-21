@@ -409,121 +409,154 @@ def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, tit
 # ---------------------------------------------------------------------------
 # The target year in context (after McKinnon et al. 2016, Fig. 1): peak-day maps, the season, every year
 # ---------------------------------------------------------------------------
-def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Dataset) -> xr.Dataset:
-    """For every counted ERA5 event of the target year (onset order): the ERA5 Tmax anomaly of every analysed cell
-    (``lref``: the local reference of ``heatwave_local``) on the event's peak day, against the cell's
-    leave-one-year-out calendar-day climatology, and whether the cell is above its own ``percentile`` threshold
-    that day. (event, cell); ``heatwave_local.to_map`` puts the cells on the map grid."""
+def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Dataset, model_grids: dict) -> xr.Dataset:
+    """At the peak day of every counted ERA5 event of the target year (onset order), every analysed cell
+    (``lref``: the local reference of ``heatwave_local``): ``anomaly``, the Tmax anomaly against the cell's
+    leave-one-year-out calendar-day climatology (ERA5) or lead-day climatology (each source, its own; member mean),
+    and ``exceed``, the share above the cell's own ``percentile`` threshold (ERA5 0 or 1; each source the share of
+    members). (group, event, cell); ``heatwave_local.to_map`` puts the cells on the map grid."""
     from util.heatwave_local import _flat
     ty = int(cfg.target_year)
     e = events[(events.group == "ERA5") & (events.year == ty)].sort_values("onset_index")
     i = int(np.nonzero(lref.year.values == ty)[0][0])
     f = lref.cell_flat.values
     days = calendar_days(cfg)
-    anom, exc = [], []
-    for r in e.itertuples():
-        kp = int(r.peak_index)
+    groups = ["ERA5"] + list(model_grids)
+    anom = np.full((len(groups), len(e), f.size), np.nan)
+    exc = np.full_like(anom, np.nan)
+    for j, kp in enumerate(e.peak_index.astype(int)):
         t = _flat(obs_grid["T"].values[i, kp].astype("float64")[None], f)[0]
-        clim, thr = lref.obs_clim.values[i, kp], lref.obs_thr.values[i, kp]
-        anom.append(t - clim)
-        exc.append((t > thr).astype("int8"))
-    n = len(e)
-    return xr.Dataset({"anomaly": (("event", "cell"), np.array(anom).reshape(n, -1), dict(units="K")),
-                       "exceed": (("event", "cell"), np.array(exc, "int8").reshape(n, -1))},
-                      coords=dict(event=np.arange(1, n + 1), cell=lref.cell.values,
-                                  onset=("event", np.array([str(o) for o in e.onset], dtype="U5")), days=("event", e.days.values.astype(int)),
+        anom[0, j] = t - lref.obs_clim.values[i, kp]
+        exc[0, j] = t > lref.obs_thr.values[i, kp]
+        for g, s in enumerate(model_grids, start=1):
+            r = lref.sel(source=s)
+            yi = int(np.nonzero(model_grids[s].year.values == ty)[0][0])
+            t = _flat(model_grids[s]["T"].values[yi, :, kp].astype("float64"), f)           # (member, cell)
+            ok = np.isfinite(t).all(1)
+            anom[g, j] = np.nanmean(t[ok] - r.model_clim.values[i, kp], 0)
+            exc[g, j] = np.mean(t[ok] > r.model_thr.values[i, kp], 0)
+    return xr.Dataset({"anomaly": (("group", "event", "cell"), anom, dict(units="K")),
+                       "exceed": (("group", "event", "cell"), exc)},
+                      coords=dict(group=groups, event=np.arange(1, len(e) + 1), cell=lref.cell.values,
+                                  onset=("event", np.array([str(o) for o in e.onset], dtype="U5")),
+                                  days=("event", e.days.values.astype(int)),
                                   peak_index=("event", e.peak_index.values.astype(int)),
-                                  peak_date=("event", np.array([days[int(k)].strftime("%m-%d") for k in e.peak_index], dtype="U5")),
+                                  peak_date=("event", np.array([days[int(k)].strftime("%m-%d") for k in e.peak_index],
+                                                               dtype="U5")),
                                   peak_anomaly=("event", e.peak_anomaly.values.astype(float))),
-                      attrs=dict(year=ty, note="anomaly: ERA5 Tmax minus the cell's LOYO calendar-day climatology "
-                                               "on the regional event's peak day; exceed: above the cell's own "
-                                               "LOYO percentile threshold"))
+                      attrs=dict(year=ty, note="ERA5 event peak days; anomaly: ERA5 against its LOYO calendar-day "
+                                               "climatology, each source the member mean against its own LOYO "
+                                               "lead-day climatology; exceed: share above the cell's own LOYO "
+                                               "percentile threshold (ERA5 0/1, sources share of members)"))
 
 
-def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict, *, title=None, figsize=None,
-                              map_lim: float = 10.0):
-    """The target year in context, after McKinnon et al. (2016, Fig. 1). (a) one map per counted ERA5 event: Tmax
-    anomaly on its peak day, cells above their own percentile outlined black, the central-U.S. region magenta (the
-    season itself is the target-year panel of ``plot_detection``); (b) every year's distribution of the daily regional Tmax
-    anomaly in the onset window (median: black line; dashed: the mean threshold anomaly of the window); colours as
-    in the catalogue (gold target year, red the other ``method_years``, grey the rest)."""
+def _year_colors(cfg) -> dict:
+    """Catalogue colours per year: gold the target year, red the other ``method_years``, grey the rest."""
+    ty = int(cfg.target_year)
+    examples = [y for y in cfg.method_years if y != ty]
+    return {y: "gold" if y == ty else ("#d62728" if y in examples else "0.62")
+            for y in range(int(cfg.years[0]), int(cfg.years[1]) + 1)}
+
+
+def plot_event_maps(cfg, maps: xr.Dataset, lref: xr.Dataset, labels: dict, *, title=None, figsize=None,
+                    map_lim: float = 10.0, member_share: float = 0.3):
+    """The target year's events on the map, after McKinnon et al. (2016, Fig. 1a): one column per counted ERA5 event
+    (its peak day), one row per group. Shading: Tmax anomaly (ERA5; each source its member mean against its own
+    lead-day climatology). Black outline: ERA5 cells above their own 90th percentile; for a source, cells where at
+    least ``member_share`` of the members are (chance: 1 - ``percentile``). Magenta: the central-U.S. region."""
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
 
     from util.fcst_init_plotting import fs
     from util.heatwave_grid_skill import _states
     from util.heatwave_local import grid_coords, to_map
-    ty, red, grey = int(cfg.target_year), "#d62728", "0.62"
-    y0 = int(cfg.years[0])
-    years = np.arange(y0, int(cfg.years[1]) + 1)
-    examples = [y for y in cfg.method_years if y != ty]
-    k_lo, k_hi = _window(cfg)
-    a_all, th_all = an["obs"]["TREFHT"], an["thr_obs"]
-    nev = int(maps.event.size)
-    ncol = max(nev, 1)
+    groups, nev = list(maps.group.values), int(maps.event.size)
     W = 2 * (8.0 + (fs("tick") * 3.2 + fs("label") * 1.6) / 72) + 0.45
-    map_h = (W - 1.2) / ncol * 0.62
-    fig = plt.figure(figsize=figsize or (W, map_h + 0.3 * W + 2.6), layout="constrained")
-    fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.02, hspace=0.03)
-    gs = fig.add_gridspec(2, ncol, height_ratios=(map_h, 0.3 * W))
-    # (a) peak-day maps
+    map_h = (W - 1.6) / nev * 0.6
+    fig, axes = plt.subplots(len(groups), nev, figsize=figsize or (W, len(groups) * (map_h + 0.45) + 1.4),
+                             squeeze=False, layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.02)
     st = _states()
     lon, lat = grid_coords(lref)
-    mx = []
-    for j in range(nev):
-        ax = fig.add_subplot(gs[0, j])
-        m = maps.isel(event=j)
-        pc = ax.pcolormesh(lon, lat, to_map(lref, m.anomaly.values), cmap="RdBu_r", vmin=-map_lim, vmax=map_lim,
-                           shading="nearest")
-        st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
-        ax.set_xlim(-125.5, -66.5)
-        ax.set_ylim(24.0, 50.0)
-        ax.set_aspect(1.25)
-        ax.contour(lon, lat, np.nan_to_num(to_map(lref, m.exceed.values.astype(float))), levels=[0.5], colors="k",
-                   linewidths=_lw(1.4))
-        c = to_map(lref, (lref.cell_weight.values > 0).astype(float))
-        ax.contour(lon, lat, np.nan_to_num(c), levels=[0.5], colors="m", linewidths=_lw(1.6))
-        d = pd.Timestamp(f"2001-{str(m.peak_date.values)}").strftime("%-d %b")
-        ax.set_title(f"(a{j + 1}) event {j + 1}, peak {d}", fontsize=fs("title") * 0.85, loc="left")
-        ax.set_xticks([])
-        ax.set_yticks([])
-        mx.append(ax)
-    if nev:
-        cb = fig.colorbar(pc, ax=mx, shrink=0.9, pad=0.01, extend="both")
-        cb.set_label("Tmax anomaly (K)", fontsize=fs("label") * 0.85)
-        cb.ax.tick_params(labelsize=fs("tick") * 0.85)
-    # (b) every year
-    bx = fig.add_subplot(gs[1, :])
-    data = [a_all[k][k_lo:k_hi + 1] for k in range(years.size)]
-    parts = bx.violinplot(data, positions=years, widths=0.85, showextrema=False, bw_method=0.35)
-    for y, body in zip(years, parts["bodies"]):
-        c = "gold" if y == ty else (red if y in examples else grey)
-        body.set_facecolor(c)
-        body.set_edgecolor("0.25")
-        body.set_linewidth(_lw(0.5))
-        body.set_alpha(0.85)
-    med = np.array([np.nanmedian(d) for d in data])
-    bx.hlines(med, years - 0.3, years + 0.3, color="k", lw=_lw(2.0), zorder=3)
-    thr_mean = float(np.nanmean(th_all[:, k_lo:k_hi + 1]))
-    bx.axhline(thr_mean, color="0.35", ls="--", lw=_lw(1.4), zorder=1)
-    bx.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
-    bx.set_xlim(years[0] - 0.8, years[-1] + 0.8)
-    bx.set_xticks(years[::2] if years[0] % 2 == 0 else years[1::2])
-    bx.tick_params(labelsize=fs("tick"))
-    bx.set_title(f"(b) ERA5 daily central-U.S. Tmax anomaly, "
-                 f"{pd.Timestamp('2001-' + cfg.search_window[0]).strftime('%-d %b')}-"
-                 f"{pd.Timestamp('2001-' + cfg.search_window[1]).strftime('%-d %b')}, every year",
-                 fontsize=fs("title"), loc="left")
-    bx.set_ylabel("K", fontsize=fs("label"))
-    bx.grid(alpha=0.3, lw=_lw(0.6), axis="y")
-    for sp in bx.spines.values():
-        sp.set_visible(True)
-    handles = [Line2D([], [], color="k", lw=_lw(1.4), label="(a) cells above their own 90th percentile"),
-               Line2D([], [], color="m", lw=_lw(2.2), label="(a) central-U.S. region"),
-               _patch("gold", f"(b) {ty}"), _patch(red, "(b) example heat summers"), _patch(grey, "(b) other years"),
-               Line2D([], [], color="k", lw=_lw(2.0), label="(b) median"),
-               _line("0.35", "(b) mean 90th-percentile threshold anomaly", ls="--", lw=1.4)]
+    central = to_map(lref, (lref.cell_weight.values > 0).astype(float))
+    for r, g in enumerate(groups):
+        for j in range(nev):
+            ax = axes[r, j]
+            m = maps.sel(group=g).isel(event=j)
+            pc = ax.pcolormesh(lon, lat, to_map(lref, m.anomaly.values), cmap="RdBu_r", vmin=-map_lim, vmax=map_lim,
+                               shading="nearest")
+            st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
+            lev = 0.5 if g == "ERA5" else member_share
+            ax.contour(lon, lat, np.nan_to_num(to_map(lref, m.exceed.values)), levels=[lev], colors="k",
+                       linewidths=_lw(1.4))
+            ax.contour(lon, lat, np.nan_to_num(central), levels=[0.5], colors="m", linewidths=_lw(1.6))
+            ax.set_xlim(-125.5, -66.5)
+            ax.set_ylim(24.0, 50.0)
+            ax.set_aspect(1.25)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            d = pd.Timestamp(f"2001-{str(m.peak_date.values)}").strftime("%-d %b")
+            name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)} mean"
+            ax.set_title(f"({chr(97 + r)}{j + 1}) {name}, {d} (L{int(m.peak_index) + 1}d)", fontsize=fs("title") * 0.72,
+                         loc="left")
+    cb = fig.colorbar(pc, ax=axes, shrink=0.6, pad=0.01, extend="both")
+    cb.set_label("Tmax anomaly (K)", fontsize=fs("label") * 0.9)
+    cb.ax.tick_params(labelsize=fs("tick") * 0.9)
+    handles = [Line2D([], [], color="k", lw=_lw(1.4),
+                      label=f"above own 90th percentile (ERA5: the cell; E3SM: >= {member_share:.0%} of members, "
+                            f"chance {1 - cfg.percentile:.0%})"),
+               Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")]
     _shared_legend(fig, handles, title)
+    return fig
+
+
+def plot_year_distributions(cfg, an: dict, labels: dict, *, title=None, figsize=None):
+    """Every year's distribution of the daily regional Tmax anomaly in the onset window, after McKinnon et al.
+    (2016, Fig. 1b): one panel per group (ERA5 against its own climatology; each source all members pooled, against
+    its own lead-day climatology). Black bar: median; dashed: the group's mean threshold anomaly over the window;
+    on the model panels the ERA5 median (black diamond). Colours as in the catalogue."""
+    from matplotlib.lines import Line2D
+
+    from util.fcst_init_plotting import fs
+    y0 = int(cfg.years[0])
+    years = np.arange(y0, int(cfg.years[1]) + 1)
+    k_lo, k_hi = _window(cfg)
+    col = _year_colors(cfg)
+    obs = an["obs"]["TREFHT"][:, k_lo:k_hi + 1]
+    obs_med = np.nanmedian(obs, 1)
+    groups = [("ERA5", obs, an["thr_obs"])] + [(s, an[s]["TREFHT"][:, :, k_lo:k_hi + 1], an[(s, "thr_model")])
+                                               for s in cfg.sources]
+    fig, axes = _panel_grid(len(groups), 1, figsize=figsize, sharex=True, sharey=True, panel_width=16.0,
+                            aspect=0.2, dates=False)
+    for r, (g, a, th) in enumerate(groups):
+        ax = axes[r, 0]
+        data = [x[np.isfinite(x)] for x in (a.reshape(a.shape[0], -1))]
+        parts = ax.violinplot(data, positions=years, widths=0.85, showextrema=False, bw_method=0.35)
+        for y, body in zip(years, parts["bodies"]):
+            body.set_facecolor(col[int(y)])
+            body.set_edgecolor("0.25")
+            body.set_linewidth(_lw(0.5))
+            body.set_alpha(0.85)
+        med = np.array([np.median(d) for d in data])
+        ax.hlines(med, years - 0.3, years + 0.3, color="k", lw=_lw(2.0), zorder=3)
+        if g != "ERA5":
+            ax.plot(years, obs_med, "D", mfc="white", mec="k", mew=_lw(1.4), ms=7 * _lw(1.0), zorder=4)
+        ax.axhline(float(np.nanmean(th[:, k_lo:k_hi + 1])), color="0.35", ls="--", lw=_lw(1.4), zorder=1)
+        name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)} (10 members)"
+        _style_panel(ax, cfg, f"({chr(97 + r)}) {name}", "K", zero=True, dates=False, grid="y")
+    ax = axes[-1, 0]
+    ax.set_xlim(years[0] - 0.8, years[-1] + 0.8)
+    ax.set_xticks(years[::2] if years[0] % 2 == 0 else years[1::2])
+    ax.tick_params(labelsize=fs("tick"))
+    w0 = pd.Timestamp("2001-" + cfg.search_window[0]).strftime("%-d %b")
+    w1 = pd.Timestamp("2001-" + cfg.search_window[1]).strftime("%-d %b")
+    handles = [_patch("gold", f"{cfg.target_year}"), _patch("#d62728", "example heat summers"),
+               _patch("0.62", "other years"), Line2D([], [], color="k", lw=_lw(2.0), label="median"),
+               _marker("D", "k", "ERA5 median", mfc="white", ms=7, mew=1.4),
+               _line("0.35", "mean 90th-percentile threshold anomaly (own)", ls="--", lw=1.4)]
+    _shared_legend(fig, handles, title or None)
+    axes[0, 0].text(1.0, 1.02, f"daily central-U.S. Tmax anomaly, {w0}-{w1}", transform=axes[0, 0].transAxes,
+                    ha="right", va="bottom", fontsize=fs("title") * 0.9)
     return fig
 
 

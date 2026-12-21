@@ -249,12 +249,15 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   ERA5's mean, year-ranking Spearman r with the main rule and 2012 rank, the model/ERA5 HWF ratio, the seasonal skill
   and 2012's place in the ensemble (`history_method_criteria.csv`). The main rule reproduces `history_aspects.csv`
   exactly. Figures `history_method_detection.pdf`, `history_method_thresholds.pdf`, `history_method_catalogue.pdf`,
-  `history_method_criteria.pdf`, and `history_method_target_year.pdf` (after McKinnon et al. 2016, Fig. 1): the
-  ERA5 Tmax anomaly on the peak day of each counted 2012 event with the cells above their own 90th percentile
-  (`history_method_event_maps.nc`, from the local reference of 12),
-  and the daily June-July regional anomaly of every year. At the three largest 2012 peaks 77-89 % of the central-U.S.
-  area is above its local threshold; 2012 is the only summer whose median June-July day (3.5 K) is above the mean
-  threshold anomaly (3.3 K).
+  `history_method_criteria.pdf`, and, after McKinnon et al. (2016, Fig. 1), `history_method_target_year_maps.pdf`
+  (Tmax anomaly of ERA5 and of each source's member mean on the peak day of each counted 2012 ERA5 event, outlined
+  where ERA5 is above its own 90th percentile or at least 30 % of the members are above theirs;
+  `history_method_event_maps.nc`, from the local reference of 12) and `history_method_year_distributions.pdf` (the
+  daily June-July regional anomaly of every year, ERA5 and each source with members pooled). At the three largest
+  2012 peaks 77-89 % of the central-U.S. area is above its local threshold; the E3SM-Reanalysis mean is +0.9 to
+  +1.8 K there (17-22 % of members above threshold), E3SM-FOSIRL near normal. 2012 is the only ERA5 summer whose
+  median June-July day (3.5 K) is above the mean threshold anomaly (3.3 K); E3SM-Reanalysis's 2012 median (1.5 K)
+  ties its highest, E3SM-FOSIRL's ranks 7th.
 * **Threshold reference** (01; `threshold_choice`, `history_method_threshold_choice.csv/.pdf`): the five aspects of
   every source on both references against ERA5's own, with the lead-dependent drift of daily-maximum T2m; the basis
   of the decision (own-climate) taken there.
