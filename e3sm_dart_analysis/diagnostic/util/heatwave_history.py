@@ -1743,6 +1743,172 @@ def compatibility(cfg, model: dict, obs: xr.Dataset, *, observation_root, amip_r
 
 
 # ---------------------------------------------------------------------------
+# Symmetric reference test: the 2012 study's reference (AMIP climatology, ERA5 threshold) on the coupled runs
+# ---------------------------------------------------------------------------
+REFERENCE_CONSTRUCTIONS = {
+    "own": "own climate and threshold (this study)",
+    "ERA5 margin": "own climate, ERA5 threshold height",
+    "amip": "AMIP climatology, ERA5 threshold (2012 study, main)",
+    "none": "ERA5 climatology and threshold (2012 study, sensitivity)",
+}
+
+
+def _overlap_years(cfg, obs) -> list:
+    have = set(int(y) for y in obs.year.values)
+    return [y for y in range(cfg.compat_years[0], cfg.compat_years[1] + 1) if y != cfg.target_year and y in have]
+
+
+def reference_drift_by_lead(cfg, compat: pd.DataFrame) -> pd.DataFrame:
+    """May-1 drift D (each source minus ERA5, overlap years, ``history_compatibility.csv``) against the AMIP bias B
+    the 2012 study removes, by lead week (lead day 1 = 1 May) and on the 2012 onset phase of the definition
+    (``bridge_event_onset`` + ``bridge_onset_days`` - 1): ``excess`` = D - B is the drift an AMIP reference leaves in
+    the coupled runs' anomalies (negative: it removes more than they carry)."""
+    rows = []
+    lead = np.arange(1, len(compat) + 1)
+    eo = bridge_event_onset(cfg)
+    i0 = _mmdd_index(cfg, eo) if eo else None
+    for var in ("TREFHT", "Z500"):
+        bcol = f"{var}: AMIP - ERA5 (monthly clim)"
+        if bcol not in compat:
+            continue
+        B = compat[bcol].to_numpy(float)
+        for s in cfg.sources:
+            D = compat[f"{var}: {s} - ERA5 (daily)"].to_numpy(float)
+            sets = [(f"wk {w}", (lead - 1) // 7 + 1 == w) for w in range(1, int(np.ceil(lead.size / 7)) + 1)]
+            if i0 is not None:
+                sel = np.zeros(lead.size, bool)
+                sel[i0:i0 + cfg.bridge_onset_days] = True
+                sets.append((f"2012 onset phase ({eo}, lead {i0 + 1}-{i0 + cfg.bridge_onset_days})", sel))
+            for name, sel in sets:
+                rows.append(dict(variable=var, source=s, window=name, lead_first=int(lead[sel].min()),
+                                 lead_last=int(lead[sel].max()), D=np.nanmean(D[sel]), B=np.nanmean(B[sel]),
+                                 excess=np.nanmean(D[sel] - B[sel])))
+    return pd.DataFrame(rows)
+
+
+def reference_events(cfg, obs, an: dict, compat: pd.DataFrame, years=None) -> pd.DataFrame:
+    """Events of every source re-scored with each construction (``REFERENCE_CONSTRUCTIONS``) over ``years`` (default
+    every start year; the AMIP bias B, an overlap-year climatology, is applied as the model's mean bias), whole season
+    (every run of at least ``min_event_days`` days), against ERA5's own (ERA5 climatology and threshold): mean HWN
+    (events) and HWF (event days) per member-season and their ratios to ERA5. ``amip``: model minus (ERA5
+    climatology + AMIP - ERA5), the anomaly the 2012 study forms; ``none``: model minus the ERA5 climatology; both
+    against ERA5's threshold."""
+    years = [int(y) for y in obs.year.values] if years is None else list(years)
+    iy = [int(np.flatnonzero(obs.year.values == y)[0]) for y in years]
+    md = cfg.min_event_days
+    B = compat["TREFHT: AMIP - ERA5 (monthly clim)"].to_numpy(float)
+    o_a, o_t = an["obs"]["TREFHT"][iy], an["thr_obs"][iy]
+    era = dict(HWN=run_onsets(o_a, o_t, md).sum(-1).mean(), HWF=_event_days(o_a, o_t, md).sum(-1).mean())
+    rows = [dict(group="ERA5", construction="own", **era, HWN_ratio=1.0, HWF_ratio=1.0)]
+    for s in cfg.sources:
+        thr_obs = an[(s, "thr_obs")][iy][:, None, :]
+        cons = {"own": (an[s]["TREFHT"][iy], an[(s, "thr_model")][iy][:, None, :]),
+                "ERA5 margin": (an[s]["TREFHT"][iy], thr_obs),
+                "amip": (an[(s, "obsclim")][iy] - B, thr_obs),
+                "none": (an[(s, "obsclim")][iy], thr_obs)}
+        for c, (a, t) in cons.items():
+            n = run_onsets(a, t, md).sum(-1).mean()
+            f = _event_days(a, t, md).sum(-1).mean()
+            rows.append(dict(group=s, construction=c, HWN=n, HWF=f, HWN_ratio=n / era["HWN"], HWF_ratio=f / era["HWF"]))
+    return pd.DataFrame(rows)
+
+
+def reference_decomposition(cfg, obs, ref: xr.Dataset, compat: pd.DataFrame, tab: pd.DataFrame,
+                            fits: pd.DataFrame, ridge: str = "ridge_eddy") -> pd.DataFrame:
+    """The 2012 study's bridge 2 on the coupled runs, on the 2012 onset window of the definition: ensemble-mean
+    onset-phase T2m error against ERA5 = a x (ridge error) / 10 + b x (pre-onset EF error) / 0.1 + residual (a, b:
+    pooled ``within`` fit of that window), with the T2m anomaly under three references. ``own`` (lead-dependent
+    model climatology, drift removed), ``amip`` (own + D - B: the AMIP bias removed instead of the drift) and
+    ``none`` (own + D). The ridge and EF parts stay on the own reference (in the 2012 study they do not change
+    between ``amip`` and ``none``). Rows: 2012 per source and pooled, and the mean of the other overlap years."""
+    eo = bridge_event_onset(cfg)
+    if eo is None:
+        return pd.DataFrame()
+    coef = fits[(fits.group == "pooled") & (fits.spec == "within") & (fits.windows == "2012 onset window")
+                & (fits.ridge_index == ridge)].iloc[0]
+    i0, L = _mmdd_index(cfg, eo), cfg.bridge_onset_days
+    Bw = float(np.nanmean(compat["TREFHT: AMIP - ERA5 (monthly clim)"].to_numpy(float)[i0:i0 + L]))
+    rc = f"{ridge}_onset"
+    w = tab[tab.onset == eo]
+    years = _overlap_years(cfg, obs)
+    rows = []
+    for y in [cfg.target_year] + years:
+        e = w[(w.group == "ERA5") & (w.year == y)]
+        if e.empty:
+            continue
+        e = e.iloc[0]
+        for g in list(cfg.sources) + ["pooled"]:
+            m = w[(w.group.isin(cfg.sources) if g == "pooled" else w.group == g) & (w.year == y)]
+            if m.empty:
+                continue
+            srcs = cfg.sources if g == "pooled" else [g]
+            Dw = float(np.mean([np.nanmean(ref["drift_TREFHT"].sel(source=s, year=y).values[i0:i0 + L]) for s in srcs]))
+            err_own = m.T_onset.mean() - e.T_onset
+            dR, dEF = m[rc].mean() - e[rc], m.EF_pre.mean() - e.EF_pre
+            rp, ep = coef.a * dR / 10.0, coef.b * dEF / 0.1
+            for refname, shift in (("own", 0.0), ("amip", Dw - Bw), ("none", Dw)):
+                err = err_own + shift
+                rows.append(dict(year=y, group=g, reference=refname, D=Dw, B=Bw, error=err, ridge_error=dR,
+                                 EF_error=dEF, ridge_part=rp, EF_part=ep, residual=err - rp - ep,
+                                 ridge_share=rp / err if err else np.nan))
+    out = pd.DataFrame(rows)
+    other = (out[out.year != cfg.target_year].groupby(["group", "reference"], sort=False).mean(numeric_only=True)
+             .reset_index().assign(year=-1))
+    other["ridge_share"] = np.nan                     # a share of a mean error near zero means nothing
+    out = pd.concat([out[out.year == cfg.target_year], other], ignore_index=True)
+    out.insert(0, "years", np.where(out.year == cfg.target_year, str(cfg.target_year),
+                                    f"{years[0]}-{years[-1]} without {cfg.target_year}, mean"))
+    return out.drop(columns="year")
+
+
+def plot_reference_test(cfg, drift: pd.DataFrame, dec: pd.DataFrame, labels: dict, *, hind_leads=None, title=None,
+                        figsize=None):
+    """(a) Definition-temperature drift of each source and the AMIP bias by lead week, the 2012 study's onset leads
+    shaded (``hind_leads``: first, last lead day); (b) the coupled 2012 onset-phase error split into ridge part,
+    EF part and residual under the three references (pooled sources), with the overlap-year mean as open markers."""
+    fig, axes = _panel_grid(1, 2, figsize=figsize, sharex=False, dates=False, aspect=0.6)
+    ax = axes[0, 0]
+    t = drift[(drift.variable == "TREFHT") & drift.window.str.startswith("wk ")]
+    wk = None
+    for s in cfg.sources:
+        r = t[t.source == s]
+        wk = r.window.str[3:].astype(int).to_numpy()
+        ax.plot(wk, r.D, "o-", color=COLORS[s], lw=_lw(2.0), ms=9 * _lw(1.0), mec="k", mew=_lw(0.8), zorder=3)
+    b = t[t.source == cfg.sources[0]]
+    ax.plot(wk, b.B, "D:", color="0.15", mfc="w", lw=_lw(2.5), ms=9 * _lw(1.0), mew=_lw(1.6), zorder=4)
+    if hind_leads is not None:
+        ax.axvspan((hind_leads[0] - 1) / 7 + 0.5, (hind_leads[1] - 1) / 7 + 1.5, color="#f2c14e", alpha=0.3, zorder=0)
+    ax.set_xticks(wk)
+    ax.set_xticklabels([f"wk {w}" if w % 2 else "" for w in wk])
+    _style_panel(ax, cfg, f"(a) {temperature_name(cfg)}: model minus ERA5", "K", zero=True, dates=False,
+                 xlabel="lead week (1 May starts)")
+    ax = axes[0, 1]
+    d = dec[dec.group == "pooled"]
+    refs = ["own", "amip", "none"]
+    parts = [("error", "k", "o"), ("ridge_part", "#7b3294", "s"), ("EF_part", "#4d9221", "^"),
+             ("residual", "#e08214", "D")]
+    x = np.arange(len(refs))
+    for k, (col, c, mk) in enumerate(parts):
+        off = (k - 1.5) * 0.17
+        for target, mfc in ((True, c), (False, "w")):
+            r = d[(d.years == str(cfg.target_year)) == target].set_index("reference").reindex(refs)
+            ax.plot(x + off, r[col], mk, color=c, mfc=mfc, mec=c, ms=12 * _lw(1.0), mew=_lw(1.8), zorder=3)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["own\n(drift removed)", "amip\n(AMIP bias removed)", "none\n(nothing removed)"])
+    _style_panel(ax, cfg, "(b) Coupled 2012 onset-phase error, pooled", "K", zero=True, dates=False,
+                 xlabel="T2m reference")
+    handles = [_line(COLORS[s], f"{labels[s]} drift") for s in cfg.sources]
+    handles.append(_line("0.15", "E3SM AMIP bias (2012 reference)", ls=":", lw=2.5))
+    if hind_leads is not None:
+        handles.append(_patch("#f2c14e", "2012 study onset leads", alpha=0.3))
+    handles += [_marker(mk, c, n, ms=11) for (col, c, mk), n in
+                zip(parts, ("error", "ridge part", "EF part", "residual"))]
+    handles.append(_marker("o", "0.3", "overlap-year mean", mfc="w", ms=11))
+    _shared_legend(fig, handles, title)
+    return fig
+
+
+# ---------------------------------------------------------------------------
 # Workflow: cached products
 # ---------------------------------------------------------------------------
 def _definition_stamp(cfg) -> str:

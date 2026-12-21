@@ -155,6 +155,53 @@ def error_decomposition(tab: pd.DataFrame, obs_ef: float, coef: pd.Series, *, ri
     return pd.DataFrame(rows)
 
 
+def s2s_compatibility(output_root, definition: str) -> pd.DataFrame:
+    """``history_compatibility.csv`` of ``s2s_heatwave_history`` (notebook 00) for ``definition``: the May-1 coupled
+    drift D of each source by calendar day (row = lead day - 1 from 1 May) and the AMIP bias B removed here."""
+    f = _s2s_data_dir(output_root, definition) / "history_compatibility.csv"
+    if not f.is_file():
+        raise FileNotFoundError(f"{f}: run jupyter/s2s_heatwave_history/00 first")
+    return pd.read_csv(f)
+
+
+def reference_bracket(dec: pd.DataFrame, compat: pd.DataFrame, onset_phase, *, variable: str = "TREFHT") -> pd.DataFrame:
+    """The symmetric reference test (``s2s_heatwave_history`` 25, section 5c) applied to bridge 2. The 2012 anomalies
+    are against the AMIP climatology (``amip``: the runs assumed to carry the whole AMIP bias B) or the ERA5 one
+    (``none``: none of it). The coupled May-1 runs, at the same lead days, carry the excess X = D - B on top of B
+    (drift beyond the AMIP bias: interactive ocean, initialization). Per configuration and start (and the mean of the
+    starts): B on the onset-phase dates, X at that start's onset-phase lead days (mean of the coupled sources), and
+    the bridge-2 error, ridge share and residual with D = 0 (``none``), D = B (``amip``) and D = B + X
+    (``coupled-like``: if the runs drifted as the coupled ones do at these leads). Only the T2m anomaly changes; the
+    ridge and EF parts are those of ``dec``."""
+    B = compat[f"{variable}: AMIP - ERA5 (monthly clim)"].to_numpy(float)
+    D = np.nanmean([compat[c].to_numpy(float) for c in compat.columns
+                    if c.startswith(f"{variable}: ") and c.endswith(" - ERA5 (daily)")], 0)
+    dates = pd.date_range(*onset_phase, freq="D")
+    rows_cal = compat.date.isin(dates.strftime("%m-%d")).to_numpy()
+    b_on = float(np.nanmean(B[rows_cal]))
+    per_start = {}
+    for init in dec.init.unique():
+        if init == "mean of starts":
+            continue
+        lead = (dates - pd.Timestamp(init)).days.to_numpy()          # 0-based: row of the coupled lead day
+        lead = lead[(lead >= 0) & (lead < len(D))]
+        per_start[init] = (int(lead.min()) + 1, int(lead.max()) + 1, float(np.nanmean(D[lead] - B[lead])))
+    rows = []
+    for r in dec.itertuples():
+        if r.init == "mean of starts":
+            l0 = min(v[0] for v in per_start.values()); l1 = max(v[1] for v in per_start.values())
+            x = float(np.mean([v[2] for v in per_start.values()]))
+        else:
+            l0, l1, x = per_start[r.init]
+        parts = r.ridge_part + r.EF_part
+        for ref, shift in (("none", b_on), ("amip", 0.0), ("coupled-like", -x)):
+            err = r.error + shift
+            rows.append(dict(config=r.config, init=r.init, onset_leads=f"{l0}-{l1}", B=b_on, X=x, reference=ref,
+                             error=err, ridge_part=r.ridge_part, EF_part=r.EF_part, residual=err - parts,
+                             ridge_share=r.ridge_part / err if err else np.nan))
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------

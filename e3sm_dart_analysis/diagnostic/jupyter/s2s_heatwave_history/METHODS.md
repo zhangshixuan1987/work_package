@@ -456,6 +456,25 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
 * **What cannot be matched.** The AMIP output has no daily Tmax or Z500, so it has no own 90th percentile: the 2012
   study keeps the observed threshold on AMIP-referenced anomalies, while the model's upper tail is wider (June-July
   threshold height 3.9-4.0 against 3.2 K). Its anomalies keep whatever F20TR drift exceeds the AMIP bias.
+* **Symmetric reference test** (25 section 5c; `history_reference_test_*.csv`, `history_reference_test.png`). The
+  2012 study's construction (AMIP climatology, ERA5 threshold; `none`: ERA5 climatology) applied to the coupled runs,
+  whose drift D is known. *Drift by lead*: from week 1 the Tmax drift is at or above the AMIP bias B; at the 2012
+  study's onset leads (weeks 4-7) the excess D - B is -0.2 to +0.6 K by week and source, by late June (2012 onset
+  phase, lead 54-61) +1.3 / +1.0 K (D +2.8 / +2.5 against B +1.5 K) [daily mean, 27 Jun window: +2.2 / +2.1 K
+  against B +1.2 K]. *Events*, all 39 years, against ERA5's (HWN / HWF ratio): own 0.94-0.98 / 0.90-0.91, ERA5 margin
+  1.28-1.38 / 1.33-1.37, `amip` 1.85-1.96 / 2.0-2.2, `none` 2.75-2.79 / 4.0-4.2 [own 1.02-1.04 / 1.05-1.08, `amip`
+  2.4-2.5 / 3.0-3.2, `none` 3.1 / 4.9-5.1]: the 2012 construction doubles the model's events and triples its
+  heat-wave days, which is why the 2012 study reads its rates against the members' own chance rate. *2012 bridge 2 on
+  the coupled members* (23 June window, pooled within a and b; ridge part -2.7 K, EF part -0.5 K on every
+  reference): error -4.8 K own, -3.9 K `amip`, -2.4 K `none`; residual -1.7, -0.75, +0.7 K; ridge share 55, 69,
+  111 % [daily mean, 27 June: -4.4 / -2.9 / -1.75 K; residual -1.85 / -0.4 / +0.8 K; ridge 51 / 76 / 127 %]. Over
+  the other overlap years the mean error is +0.3 K own, +1.2 K `amip`, +2.6 K `none` [+0.8 / +2.2 / +3.3 K]. Reading:
+  in the coupled runs the drift-free answer lies beyond the `amip` end of the 2012 study's bracket, and the
+  `amip` reference leaves about 1 K of drift at late-June leads. At the 2012 study's onset leads the coupled runs
+  already carry the full AMIP bias plus +0.28 K on average [+0.80 K]; applied there (`hind_heatwave_2012` 15
+  section 5b) this supports its `amip` end (ridge about 60 % [40 %], residual 1.3-2.0 K [2.0-3.2 K]) and rules
+  out its `none` end, under the assumption that the F20TR runs adjust at least as fast as the coupled ones (without
+  the ocean part of the excess). Results of this directory are unaffected (own reference).
 * **Caveats**: 34 observed events (31 with the daily mean) in 39 years; E3SM-FOSIRL soil water missing in 9 years; no
   detrending.
 
@@ -757,6 +776,7 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 | 2012 residual on the fixed window (31) | +3.3 K (2.1 SD) | +2.3 K (1.7 SD) | yes |
 | 2012 members reaching 75 % of the ridge (31) | 0 | 2 | near the rule's edge |
 | circulation, land and energy on fixed windows (32) | | | identical by design |
+| symmetric reference test: coupled 2012 residual own / `amip` / `none` (25) | -1.7 / -0.75 / +0.7 K | -1.85 / -0.4 / +0.8 K | yes: beyond the `amip` end under both |
 | held-out extension, ERA5 / model event residual, isolated onsets (32) | +1.43 to +0.72 / +1.79 to +1.33 K | +1.08 to +0.65 / +1.35 to +1.10 K | yes |
 | model own events minus ERA5 events (26) | +0.33 K (-0.29 to +0.77) isolated; +0.20 K (-0.23 to +0.65) every onset | +0.33 K (0.05 to 0.55) isolated; +0.42 K (0.10 to 0.66) every onset | same size; interval excludes 0 only for the daily mean |
 | intensity-matched minus ERA5 events (26) | +0.11 K isolated; +0.02 K (-0.39 to +0.46) every onset | +0.28 K (-0.05 to 0.47) isolated; +0.29 K every onset | yes, within intervals |

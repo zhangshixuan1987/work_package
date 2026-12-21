@@ -217,7 +217,10 @@ and events ending by 31 July (`onset_robustness`).
    -0.30), close to ERA5; out of sample the model's slopes predict ERA5 as well as ERA5's own, in the dry tail too
    (RMSE 1.49 against 1.54 K), which members populate (19 % of windows). `../hind_heatwave_2012` notebook 15 reads the coefficients of its own heat wave definition
    (main CTX90, Tmax; CTM90 as the sensitivity) on the window at the definition's detected 2012 onset ("2012 onset
-   window": 23 June, a = 0.65, b = -0.49 for Tmax; 27 June, 0.62 / -0.29 for the daily mean).
+   window": 23 June, a = 0.65, b = -0.49 for Tmax; 27 June, 0.62 / -0.29 for the daily mean). Symmetric reference
+   test (5c, `history_reference_test.png`): the 2012 study's construction on the coupled runs doubles their events,
+   and their own 2012 residual (-1.7 K drift-free) becomes -0.75 K (`amip`) / +0.7 K (`none`); at that study's onset
+   leads the coupled runs already carry the AMIP bias plus +0.28 K [+0.8 K], which places its bracket at the `amip` end.
 - `26_compute_and_plot_event_member_diagnosis.ipynb` - the member diagnosis of 31 (begun as step 5 of the 2012 diagnosis) and its
    regression without the event's year for every observed event 1980-2018, with a selection control (members
    matched to the event). *Message*: timing is at chance in general (2012 at the 88th percentile); 2012 stands out
