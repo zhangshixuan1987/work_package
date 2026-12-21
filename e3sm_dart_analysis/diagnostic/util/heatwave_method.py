@@ -577,6 +577,13 @@ def plot_event_composites(cfg, comp: xr.Dataset, lref: xr.Dataset, labels: dict,
     return fig
 
 
+def _box_colors(color) -> tuple:
+    """(fill, edge) of a year category's box: the colour lightened for the fill, darkened for edge and whiskers."""
+    from matplotlib.colors import to_rgb
+    c = np.array(to_rgb(color))
+    return tuple(c + (1 - c) * 0.35), tuple(c * 0.55)
+
+
 def _year_colors(cfg) -> dict:
     """Catalogue colours per year: gold the target year, red the other ``method_years``, grey the rest."""
     ty = int(cfg.target_year)
@@ -715,8 +722,8 @@ def year_counts(cfg, seasons: pd.DataFrame, an: dict) -> pd.DataFrame:
 
 def plot_year_counts(cfg, counts: pd.DataFrame, labels: dict, *, stat: str = "hot_days", title=None, figsize=None):
     """Every year's ``stat`` (``hot_days`` or ``HWF``), the companion of ``plot_year_distributions``: (a) ERA5, one
-    bar per year; one panel per source with its 10 members per year (box 25-75 %, whiskers min-max, black bar the
-    median) and the ERA5 value (white diamond). Dashed: the group's mean over the years. Colours as in the
+    bar per year; one panel per source with its 10 members per year (box 25-75 %, capped whiskers min-max,
+    black bar the median) and the ERA5 value (white diamond). Dashed: the group's mean over the years. Colours as in the
     catalogue."""
     from matplotlib.lines import Line2D
     from matplotlib.patches import Rectangle
@@ -734,8 +741,8 @@ def plot_year_counts(cfg, counts: pd.DataFrame, labels: dict, *, stat: str = "ho
     for r, g in enumerate(groups):
         ax = axes[r, 0]
         if g == "ERA5":
-            ax.bar(years, e.values, width=0.7, color=[col[int(y)] for y in years], edgecolor="0.25", lw=_lw(0.5),
-                   zorder=2)
+            ax.bar(years, e.values, width=0.6, color=[_box_colors(col[int(y)])[0] for y in years],
+                   edgecolor=[_box_colors(col[int(y)])[1] for y in years], lw=_lw(1.4), zorder=2)
             mean = float(np.nanmean(e.values))
         else:
             d = counts[counts.group == g]
@@ -744,10 +751,13 @@ def plot_year_counts(cfg, counts: pd.DataFrame, labels: dict, *, stat: str = "ho
                 if not v.size:
                     continue
                 q0, q25, q50, q75, q100 = np.percentile(v, [0, 25, 50, 75, 100])
-                ax.plot([y, y], [q0, q100], color="0.25", lw=_lw(1.0), zorder=2)
-                ax.add_patch(Rectangle((y - 0.35, q25), 0.7, max(q75 - q25, 0.15), facecolor=col[int(y)],
-                                       edgecolor="0.25", lw=_lw(0.6), zorder=3))
-                ax.hlines(q50, y - 0.35, y + 0.35, color="k", lw=_lw(2.0), zorder=4)
+                fc, ec = _box_colors(col[int(y)])
+                ax.vlines(y, q0, q25, color=ec, lw=_lw(1.8), zorder=2)
+                ax.vlines(y, q75, q100, color=ec, lw=_lw(1.8), zorder=2)
+                ax.hlines([q0, q100], y - 0.18, y + 0.18, color=ec, lw=_lw(1.8), zorder=2)
+                ax.add_patch(Rectangle((y - 0.3, q25), 0.6, max(q75 - q25, 0.15), facecolor=fc, edgecolor=ec,
+                                       lw=_lw(1.4), zorder=3))
+                ax.hlines(q50, y - 0.3, y + 0.3, color="k", lw=_lw(2.6), zorder=4)
             ax.plot(years, e.values, "D", mfc="white", mec="k", mew=_lw(1.4), ms=7 * _lw(1.0), zorder=5)
             mean = float(d[stat].mean())
         ax.axhline(mean, color="0.35", ls="--", lw=_lw(1.4), zorder=1)
@@ -761,8 +771,14 @@ def plot_year_counts(cfg, counts: pd.DataFrame, labels: dict, *, stat: str = "ho
     w1 = pd.Timestamp("2001-" + cfg.search_window[1]).strftime("%-d %b")
     axes[0, 0].text(1.0, 1.02, f"{names[stat]}, {w0}-{w1}", transform=axes[0, 0].transAxes, ha="right",
                     va="bottom", fontsize=fs("title") * 0.9)
-    handles = [_patch("gold", f"{cfg.target_year}"), _patch("#d62728", "example heat summers"),
-               _patch("0.62", "other years"), Line2D([], [], color="k", lw=_lw(2.0), label="member median"),
+    def _cat(c, label):
+        fc, ec = _box_colors(c)
+        return _patch(fc, label, edgecolor=ec, lw=_lw(1.4))
+    handles = [_cat("gold", f"{cfg.target_year}"), _cat("#d62728", "example heat summers"), _cat("0.62", "other years"),
+               _patch("white", "members 25-75 %", edgecolor="0.3", lw=_lw(1.4)),
+               Line2D([], [], color="k", lw=_lw(2.6), label="member median"),
+               Line2D([], [], color="0.3", lw=_lw(1.8), marker="_", ms=12 * _lw(1.0), mew=_lw(1.8),
+                      label="member range (min-max)"),
                _marker("D", "k", "ERA5", mfc="white", ms=7, mew=1.4),
                _line("0.35", "mean over the years", ls="--", lw=1.4)]
     _shared_legend(fig, handles, title)
