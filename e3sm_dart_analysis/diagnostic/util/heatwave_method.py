@@ -447,9 +447,21 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
     return fig
 
 
+def _criterion_label(cfg, change: str) -> str:
+    """Readable row label of a criterion change (``criteria`` rows)."""
+    names = {"CTX90": "daily max", "CTM90": "daily mean", "CTN90": "daily min"}
+    if change == "main":
+        return f"main ({names.get(cfg.heatwave_definition, cfg.heatwave_definition)})"
+    if change.startswith(">= "):
+        return "\u2265 " + change[3:]
+    if change in names:
+        return f"{names[change]} ({change})"
+    return change
+
+
 def plot_criteria(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
-    """One row per rule (main on top), 2 x 2 panels. (a) mean HWF of ERA5 and each source (model threshold); (b) rank
-    correlation of ERA5's year-by-year HWF with the main rule's, and the target year's rank; (c) ACC of the
+    """One row per rule (main on top, shaded), 2 x 2 panels. (a) mean HWF of ERA5 and each source (model threshold);
+    (b) rank correlation of ERA5's year-by-year HWF with the main rule's, and the target year's rank; (c) ACC of the
     ensemble-mean HWF with its 5-95 % interval; (d) target year: share of members below ERA5's HWF (filled) and the
     forecast's rank among the years (open)."""
     from util.fcst_init_plotting import fs
@@ -457,47 +469,57 @@ def plot_criteria(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=
     y = np.arange(len(changes))[::-1]
     pos = dict(zip(changes, y))
     srcs = list(cfg.sources)
-    off = dict(zip(srcs, np.linspace(-0.15, 0.15, len(srcs))))
-    ms = 10 * _lw(1.0)
+    off = dict(zip(srcs, np.linspace(-0.17, 0.17, len(srcs))))
+    ms, ty = 12 * _lw(1.0), cfg.target_year
+    bar = dict(capsize=8, elinewidth=_lw(2.4), capthick=_lw(2.4), mew=_lw(2.4))
     fig, axes = _panel_grid(2, 2, figsize=figsize, sharex=False, sharey=True, aspect=0.09 * len(changes) + 0.1)
+    for ax in axes.flat:
+        ax.axhspan(pos["main"] - 0.5, pos["main"] + 0.5, color="0.93", zorder=0)
+        for yb in y[:-1] - 0.5:
+            ax.axhline(yb, color="0.85", lw=_lw(0.6), zorder=0)
     e = summ[summ.group == "ERA5"]
     ax = axes[0, 0]
-    ax.plot([e.mean_HWF[e.change == c].iloc[0] for c in changes], [pos[c] for c in changes], "D", color="k", ms=ms)
+    ax.plot([e.mean_HWF[e.change == c].iloc[0] for c in changes], [pos[c] for c in changes], "D", color="k",
+            ms=ms * 1.05, zorder=4)
     for s in srcs:
         d = summ[summ.group == s].set_index("change")
-        ax.plot(d.mean_HWF.reindex(changes), [pos[c] + off[s] for c in changes], "o", color=COLORS[s], ms=ms)
+        ax.plot(d.mean_HWF.reindex(changes), [pos[c] + off[s] for c in changes], "o", color=COLORS[s], ms=ms, zorder=3)
     _style_panel(ax, cfg, "(a) Heat-wave days per summer", dates=False, xlabel="mean HWF (days)", grid="x")
     ax = axes[0, 1]
-    ax.barh([pos[c] for c in changes], [e.hwf_rank_corr_with_main[e.change == c].iloc[0] for c in changes], color="0.7",
-            height=0.5)
     for c in changes:
         r = e[e.change == c].iloc[0]
-        ax.text(0.03, pos[c], f"{cfg.target_year}: rank {int(r.target_HWF_rank)}, {r.target_HWF:.0f} d",
-                fontsize=fs("tick") * 0.8, va="center")
-    ax.set_xlim(0, 1.05)
-    _style_panel(ax, cfg, "(b) ERA5: same heat-wave summers?", dates=False, xlabel="Spearman r with the main rule",
-                 grid="x")
+        rho = float(r.hwf_rank_corr_with_main)
+        ax.barh(pos[c], rho, color="0.75", height=0.55, zorder=2)
+        ax.text(0.03, pos[c], f"{ty}: rank {int(r.target_HWF_rank)}, {r.target_HWF:.0f} d",
+                fontsize=fs("tick") * 0.85, va="center", zorder=3)
+        ax.text(rho + 0.02, pos[c], f"{rho:.2f}", fontsize=fs("tick") * 0.85, va="center", zorder=3)
+    ax.set_xlim(0, 1.15)
+    _style_panel(ax, cfg, "(b) ERA5 summers: agreement with the main rule", dates=False,
+                 xlabel="Spearman r of year-to-year HWF", grid="x")
     ax = axes[1, 0]
     for s in srcs:
         d = summ[summ.group == s].set_index("change").reindex(changes)
         yy = np.array([pos[c] + off[s] for c in changes])
         ax.errorbar(d.HWF_ACC, yy, xerr=[d.HWF_ACC - d.HWF_ACC_lo, d.HWF_ACC_hi - d.HWF_ACC], fmt="o", color=COLORS[s],
-                    ms=ms, capsize=4, elinewidth=_lw(1.6))
+                    ms=ms, zorder=3, **bar)
     ax.axvline(0, color="k", lw=_lw(1.0))
-    _style_panel(ax, cfg, "(c) ACC of ensemble-mean HWF", dates=False, xlabel="ACC (5-95 %)", grid="x")
+    _style_panel(ax, cfg, "(c) Skill: ACC of ensemble-mean HWF", dates=False, xlabel="ACC (bar: 5-95 %)", grid="x")
     ax = axes[1, 1]
     for s in srcs:
         d = summ[summ.group == s].set_index("change").reindex(changes)
         yy = np.array([pos[c] + off[s] for c in changes])
-        ax.plot(d.target_obs_in_ensemble, yy, "o", color=COLORS[s], ms=ms)
-        ax.plot(d.target_forecast_rank, yy, "s", mfc="white", color=COLORS[s], ms=ms, mew=_lw(2.0))
+        ax.plot(d.target_obs_in_ensemble, yy, "o", color=COLORS[s], ms=ms, zorder=3)
+        ax.plot(d.target_forecast_rank, yy, "s", mfc="white", color=COLORS[s], ms=ms, mew=_lw(2.4), zorder=3)
     ax.axvline(0.5, color="0.5", ls="--", lw=_lw(1.0))
-    ax.set_xlim(-0.03, 1.03)
-    _style_panel(ax, cfg, f"(d) {cfg.target_year} HWF", dates=False, xlabel="share below", grid="x")
-    axes[0, 0].set_yticks(y, changes)
-    handles = [_marker("D", "k", "ERA5")] + [_line(COLORS[s], labels[s]) for s in srcs]
-    handles += [_marker("o", "0.3", f"(d) ERA5 {cfg.target_year} within the ensemble"),
-                _marker("s", "0.3", "(d) the forecast among the years", mfc="white")]
+    ax.text(0.5, 1.0, " median", transform=ax.get_xaxis_transform(), color="0.4", fontsize=fs("tick") * 0.8,
+            va="bottom", ha="center")
+    ax.set_xlim(-0.03, 1.07)
+    _style_panel(ax, cfg, f"(d) Where {ty} falls", dates=False,
+                 xlabel="fraction below (0 = lowest, 1 = highest)", grid="x")
+    axes[0, 0].set_yticks(y, [_criterion_label(cfg, c) for c in changes])
+    handles = [_marker("D", "k", "ERA5")] + [_marker("o", COLORS[s], labels[s]) for s in srcs]
+    handles += [_marker("o", "0.3", f"(d) ERA5 {ty} HWF among the {ty} members"),
+                _marker("s", "0.3", f"(d) {ty} ensemble-mean HWF among all years", mfc="white", mew=2.4)]
     _shared_legend(fig, handles, title)
     return fig
 
