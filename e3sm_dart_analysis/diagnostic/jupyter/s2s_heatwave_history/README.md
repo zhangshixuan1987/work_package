@@ -168,19 +168,20 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
 
 - `20`-`23`: onset development on each series' own onsets (dates ignored, the same events, thresholds and per-metric
    layout as 10-12: one section per metric with its cached table, figure-setup block and plot).
-   - `20_compute_and_plot_preonset_land.ipynb` - 30-day antecedent rain, 0-10 cm surface soil water,
-     0-100 cm soil water (root-zone proxy) with its LOYO percentile (full and common samples), EF and sensible heat.
-     *Message*: rain deficit and EF anomaly realistic; pre-onset week root-zone percentiles comparable (ERA5 34th,
-     models 26th-30th) while kg m-2 anomalies are about half ERA5-Land's; absolute EF about 0.1 lower, sensible heat
-     weaker (within the interval).
-   - `21_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: box +13.5-14.6 m too
-     strong in the onset phase; the wave (eddy ridge) +4.6-5.5 m, about a third, the CONUS mean +5.6-7.0 m, about
-     half: a warmer, thicker column rather than a much stronger wave.
-   - `22_compute_and_plot_onset_composites.ipynb` - onset-aligned composites (each series on its own threshold).
+   - `20_compute_and_plot_onset_evolution.ipynb` - onset-aligned evolution: the heat-wave area and local onsets around
+     the regional onset (the local heat waves of 12), and the onset composites (each series on its own threshold).
      *Message*: model soil dries later than ERA5's, and the CONUS-mean height grows through model events. Spatial
      development around the regional onset (`history_local_coverage_composite`, `history_local_onset_lags`):
      coverage jumps from about 0.1 to 0.29-0.32 at the regional onset in ERA5 and the model, peaks higher in the
      model (0.44 against 0.38) and decays faster; local onsets progress west to east in both.
+   - `21_compute_and_plot_preonset_land.ipynb` - 30-day antecedent rain, 0-10 cm surface soil water,
+     0-100 cm soil water (root-zone proxy) with its LOYO percentile (full and common samples), EF and sensible heat.
+     *Message*: rain deficit and EF anomaly realistic; pre-onset week root-zone percentiles comparable (ERA5 34th,
+     models 26th-30th) while kg m-2 anomalies are about half ERA5-Land's; absolute EF about 0.1 lower, sensible heat
+     weaker (within the interval).
+   - `22_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: box +13.5-14.6 m too
+     strong in the onset phase; the wave (eddy ridge) +4.6-5.5 m, about a third, the CONUS mean +5.6-7.0 m, about
+     half: a warmer, thicker column rather than a much stronger wave.
    - `23_compute_and_plot_phase_fluxes.ipynb` - calendar-matched comparison and EF / sensible / latent heat before,
      during and after the onset. *Message*: no difference is a seasonal shift of the onsets; absolute EF is about 0.1
      lower throughout and the onset-week evaporation drop is larger.

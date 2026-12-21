@@ -290,7 +290,7 @@ class HeatwaveHistorySettings(_Settings):
     circ_min_lag: int = 3                       # |lag| from which a better match counts as mistimed
     circ_misplaced_km: float = 1000.0           # ridge maximum this far from ERA5's counts as misplaced
     circ_smooth_points: int = 5                 # 1-degree points of the running mean before locating the ridge maximum
-    # local (grid-point) CTX90pct heat waves on map_box (s2s_heatwave_history 12, 14, 22, 32; util.heatwave_local):
+    # local (grid-point) CTX90pct heat waves on map_box (s2s_heatwave_history 12, 14, 20, 32; util.heatwave_local):
     # the regional event rules applied to each cell's own daily series and LOYO threshold; no regional events built
     local_lag_window: int = 15                  # local onset searched within +- this many days of a regional onset
     # observed-onset forecast (s2s_heatwave_history 24): onset-match tolerances (days), primary onset_tolerance_days

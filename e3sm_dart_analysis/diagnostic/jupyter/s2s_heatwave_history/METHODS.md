@@ -95,7 +95,7 @@ observed events with unconditioned members can inflate an apparent response defi
   not pooled as independent events; no event is defined by a coverage threshold (that would be a separate
   regional-expansion criterion, not approved). The regional-mean catalogue stays the primary event set and the
   regional onset the anchor of the circulation and land composites.
-* **Soil water layers** (20). 0-10 cm (surface soil water) and 0-100 cm, labeled a root-zone proxy (ERA5-Land
+* **Soil water layers** (21). 0-10 cm (surface soil water) and 0-100 cm, labeled a root-zone proxy (ERA5-Land
   layers 1-3 weighted to 100 cm; ELM `H2OSOI` levels to 100 cm), as anomaly (kg m-2) and as leave-one-year-out
   percentile of the same calendar days; the full sample (every event with data) and the common sample (years with
   data in all sources: E3SM-FOSIRL misses 9) are both shown. Gaps are not interpolated.
@@ -160,7 +160,7 @@ fractions come from the shared transient land-use timeseries in both); the build
 16 Jun 2026, vs 1eda4d4dca, whose source tree is no longer on disk, so a code diff was not possible); and the
 initial states.
 
-Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `01_compute_and_plot_method_and_target.ipynb` (method, verification target and criteria sensitivity), Part 1: `10`-`12` (the five aspects 10, event metrics 11, local heat waves and coverage 12; one section, cached table and figure per metric), `13_compute_and_plot_coupling_representation.ipynb` (land-atmosphere coupling), `14_compute_and_plot_seasonal_skill.ipynb` (seasonal HWF / HWN skill, skill across aggregation levels and where it is); Part 2: `20`-`23` (pre-onset land state 20, the ridge 21, onset composites 22, onset calendar and phase fluxes 23), `24_compute_and_plot_onset_timing.ipynb` (onset timing), all for sections 1-2; `25_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study); `26_compute_and_plot_event_member_diagnosis.ipynb` (section 4, generality and selection controls); Part 3: `30_compute_and_plot_2012_placement.ipynb` (2012 in its seasonal forecast, placement and implication; sections 1-2); `31_compute_and_plot_2012_member_diagnosis.ipynb` (section 5, the 2012 onset member by member); `32_compute_and_plot_2012_circulation_and_land.ipynb` (section 6, the 2012 circulation and land state). Settings `HeatwaveHistorySettings`
+Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compatibility), `01_compute_and_plot_method_and_target.ipynb` (method, verification target and criteria sensitivity), Part 1: `10`-`12` (the five aspects 10, event metrics 11, local heat waves and coverage 12; one section, cached table and figure per metric), `13_compute_and_plot_coupling_representation.ipynb` (land-atmosphere coupling), `14_compute_and_plot_seasonal_skill.ipynb` (seasonal HWF / HWN skill, skill across aggregation levels and where it is); Part 2: `20`-`23` (onset-aligned evolution 20, pre-onset land state 21, the ridge 22, onset calendar and phase fluxes 23), `24_compute_and_plot_onset_timing.ipynb` (onset timing), all for sections 1-2; `25_compute_and_plot_onset_sensitivity.ipynb` (section 3, the bridge to the 2012 study); `26_compute_and_plot_event_member_diagnosis.ipynb` (section 4, generality and selection controls); Part 3: `30_compute_and_plot_2012_placement.ipynb` (2012 in its seasonal forecast, placement and implication; sections 1-2); `31_compute_and_plot_2012_member_diagnosis.ipynb` (section 5, the 2012 onset member by member); `32_compute_and_plot_2012_circulation_and_land.ipynb` (section 6, the 2012 circulation and land state). Settings `HeatwaveHistorySettings`
 (`configs/hind_lead_eval_cases.py`), methods and products `util/heatwave_history.py`; outputs `data/` and
 `figure/s2s_heatwave_history/`. Region, ridge box and event rules are those of the 2012 study.
 
@@ -212,7 +212,7 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   thicker); the eddy ridge can.
 * **Representation** (dates ignored): statistics of ERA5 events against member events; ratio (heat metrics) or
   difference (process anomalies) with the interval from the same resampled years. One cached table per metric
-  (`EVENT_METRICS`, `HeatwaveHistory.event_metric`; `history_metric_<name>.csv`, 11, 12, 20, 21); every metric uses the same
+  (`EVENT_METRICS`, `HeatwaveHistory.event_metric`; `history_metric_<name>.csv`, 11, 12, 21, 22); every metric uses the same
   resampled years, so the values equal those of the combined `history_representation.csv` read by 30. Onset-aligned composites compare
   ERA5 and model events selected by the same threshold crossing (like with like).
 * **Five heat-wave aspects** (`heatwave_aspects`, `aspect_summary`, `HeatwaveHistory.aspect`; since 2026-12-15) use the Perkins-Alexander
@@ -458,11 +458,11 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
 * **Local seasonal skill (14).** Cell-mean local HWF ACC 0.28 / 0.13 and HWN 0.26 / 0.25 (regional HWF 0.27 / 0.11,
   HWN 0.21 / 0.21); `COVERAGE_MAX` 0.07 / 0.10 with MSSS < 0: the season's largest heat-wave area is not predicted.
   Per-cell skill is highest in the Southwest and southern Plains (in part the warming trend).
-* **Coverage around the regional onset (22).** Coverage rises from about 0.1 to 0.29 (ERA5) / 0.32 (models) at
+* **Coverage around the regional onset (20).** Coverage rises from about 0.1 to 0.29 (ERA5) / 0.32 (models) at
   lag 0, peaks at +2 days (0.38 against 0.42-0.44) and falls faster in the model (+5 days: 0.25 against 0.18-0.21).
   Local onsets start in the West and northern Plains and progress east and south in both, with smaller lags in the
   model.
-* **Soil layers (20; pre-onset week, lags -7..-1, median).** ERA5-Land 0-100 cm -9.9 kg m-2 (34th percentile; 34
+* **Soil layers (21; pre-onset week, lags -7..-1, median).** ERA5-Land 0-100 cm -9.9 kg m-2 (34th percentile; 34
   events) against -5.0 / -5.8 (30th / 26th); 0-10 cm -2.5 (24th) against -1.1 / -1.3 (29th / 23rd). Percentiles are
   comparable; the kg m-2 anomalies are about half (ELM's root zone varies less). Common sample: ERA5 -9.3 kg m-2.
 * **Observed-onset assessment (24).** At +-7 days P = 0.21 / 0.24 against a calendar chance of 0.18 / 0.19
@@ -741,7 +741,7 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
    `history_2012_ranking.csv`): an exceptional event in duration, peak and land dryness, ordinary in the ridge before
    the onset; the E3SM-Reanalysis ensemble ranked the season first but every member stayed below the observed 33 days.
 2. *Model heat waves on their own dates* (11 `history_event_temperature.pdf`, 23 `history_phase_fluxes.pdf`; [10 `history_aspects.pdf`,
-   22 `history_composites_model.pdf`, 21 ridge]): plausible, somewhat excessive transitions; pre-onset EF anomaly as ERA5, onset
+   20 `history_composites_model.pdf`, 22 ridge]): plausible, somewhat excessive transitions; pre-onset EF anomaly as ERA5, onset
    evaporation drop larger.
 3. *Land-atmosphere coupling* (13 `history_coupling_maps.png`; [`history_coupling_regions.png`]): the soil
    water-latent heat leg too strong, the EF-T leg too weak in the East, beyond the member spread.
