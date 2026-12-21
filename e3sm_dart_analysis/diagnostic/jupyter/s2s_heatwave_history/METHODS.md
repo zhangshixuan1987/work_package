@@ -260,7 +260,11 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   ties its highest, E3SM-FOSIRL's ranks 7th. `history_method_year_hot_days.pdf` and `history_method_year_hwf.pdf`
   count, per year and member, the days above the own 90th percentile and the heat-wave days: ERA5's 2012 (36 and 33
   days) is above every member of both forecasts (E3SM-Reanalysis medians 11.5 and 9, second of 39 years;
-  E3SM-FOSIRL 6.5 and 4, eleventh).
+  E3SM-FOSIRL 6.5 and 4, eleventh). `history_method_event_composites.pdf` and `history_method_hot_day_composites.pdf`
+  composite each system on its own heat waves (peak day) and its own central-U.S. hot days, so no forecast is
+  matched to an observed date: the model patterns correlate with ERA5's at r = 0.95-0.98 and cover the same area
+  (central U.S. 62-65 % above the local threshold at an event peak, 50-51 % on a hot day), but are about 1 K
+  (20-25 %) too strong (+6.0 to +6.2 K against +5.0 K at the peaks, +5.2 against +4.2 K on hot days).
 * **Threshold reference** (01; `threshold_choice`, `history_method_threshold_choice.csv/.pdf`): the five aspects of
   every source on both references against ERA5's own, with the lead-dependent drift of daily-maximum T2m; the basis
   of the decision (own-climate) taken there.

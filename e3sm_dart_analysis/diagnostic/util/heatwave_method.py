@@ -23,7 +23,7 @@ import pandas as pd
 import xarray as xr
 
 from util.heatwave_case import runs
-from util.heatwave_history import (ASPECTS, COLORS, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
+from util.heatwave_history import (ASPECTS, COLORS, PRIMARY_THRESHOLD, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
                                    _panel_grid, _patch, _shared_legend, _style_panel, temperature_name, _boot_years, _crps_ens,
                                    _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
                                    heatwave_aspects, loyo_mean, loyo_quantile)
@@ -453,6 +453,125 @@ def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Da
                                                "climatology, each source the member mean against its own LOYO "
                                                "lead-day climatology; exceed: share above the cell's own LOYO "
                                                "percentile threshold (ERA5 0/1, sources share of members)"))
+
+
+def _composite(cfg, picks: dict, obs_grid: xr.Dataset, lref: xr.Dataset, model_grids: dict, note: str) -> xr.Dataset:
+    """Mean Tmax anomaly and share above the own ``percentile`` threshold of every analysed cell over ``picks``
+    {group: (year index, member, day index) arrays}; ERA5 against its leave-one-year-out calendar-day reference, each
+    source against its own lead-dependent one. (group, cell) and the sample size ``n``."""
+    from util.heatwave_local import _flat
+    f = lref.cell_flat.values
+    groups = list(picks)
+    anom = np.full((len(groups), f.size), np.nan)
+    exc = np.full_like(anom, np.nan)
+    n = np.zeros(len(groups), int)
+    for g, name in enumerate(groups):
+        yi, mi, ki = (np.asarray(x, int) for x in picks[name])
+        if name == "ERA5":
+            t = _flat(obs_grid["T"].values[yi, ki].astype("float64"), f)
+            clim, thr = lref.obs_clim.values[yi, ki], lref.obs_thr.values[yi, ki]
+        else:
+            t = _flat(model_grids[name]["T"].values[yi, mi, ki].astype("float64"), f)
+            rr = lref.sel(source=name)
+            clim, thr = rr.model_clim.values[yi, ki], rr.model_thr.values[yi, ki]
+        ok = np.isfinite(t).any(1)
+        n[g] = int(ok.sum())
+        if n[g]:
+            anom[g] = np.nanmean(t[ok] - clim[ok], 0)
+            exc[g] = np.mean(t[ok] > thr[ok], 0)
+    return xr.Dataset({"anomaly": (("group", "cell"), anom, dict(units="K")), "exceed": (("group", "cell"), exc),
+                       "n": ("group", n)}, coords=dict(group=groups, cell=lref.cell.values), attrs=dict(note=note))
+
+
+def event_composite_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Dataset,
+                         model_grids: dict) -> xr.Dataset:
+    """Each system's heat waves on the map, composited over its own events: ERA5 over every ERA5 event (onset in
+    ``search_window``), each source over every event of every member and year with its own threshold, each at its
+    peak day (the day of the highest regional anomaly). No forecast is matched to an observed date: this compares
+    how the heat waves of each system look, not whether they were predicted (``_composite``)."""
+    y0 = int(lref.year.values[0])
+    picks = {}
+    for name in ["ERA5"] + list(model_grids):
+        ev = events[(events.group == "ERA5")] if name == "ERA5" else \
+            events[(events.group == name) & (events.threshold == PRIMARY_THRESHOLD)]
+        picks[name] = (ev.year.values - y0, np.maximum(ev.member.values, 0), ev.peak_index.values)
+    return _composite(cfg, picks, obs_grid, lref, model_grids,
+                      "peak day of every own event (ERA5: observed threshold; sources: own threshold, all members)")
+
+
+def hot_day_composite_maps(cfg, an: dict, obs_grid: xr.Dataset, lref: xr.Dataset, model_grids: dict) -> xr.Dataset:
+    """Each system's central-U.S. hot days on the map: every day of the onset window on which the regional-mean Tmax
+    anomaly is above its own 90th-percentile threshold anomaly (ERA5: ERA5's; each source: its own lead-dependent,
+    every member), composited (``_composite``). No forecast is matched to an observed date."""
+    k_lo, k_hi = _window(cfg)
+    picks = {}
+    o = an["obs"]["TREFHT"] > an["thr_obs"]
+    o[:, :k_lo] = o[:, k_hi + 1:] = False
+    yi, ki = np.nonzero(o)
+    picks["ERA5"] = (yi, np.zeros_like(yi), ki)
+    for s in model_grids:
+        m = an[s]["TREFHT"] > an[(s, "thr_model")][:, None, :]
+        m[:, :, :k_lo] = m[:, :, k_hi + 1:] = False
+        picks[s] = np.nonzero(m)
+    return _composite(cfg, picks, obs_grid, lref, model_grids,
+                      "every central-U.S. hot day of 1 Jun-31 Jul (regional Tmax above its own 90th percentile)")
+
+
+def plot_event_composites(cfg, comp: xr.Dataset, lref: xr.Dataset, labels: dict, *, unit: str = "events",
+                          title=None, figsize=None, anom_lim: float = 6.0):
+    """Rows: (a) mean Tmax anomaly over the composited days (``event_composite_maps``: the peaks of the system's
+    own heat waves; ``hot_day_composite_maps``: its central-U.S. hot days), (b) share of those days on which each
+    cell is above its own 90th percentile; columns ERA5 and each source; ``unit`` names the sample. Model panels carry the central-U.S.
+    mean and the CONUS pattern correlation with ERA5 (cos-lat weighted)."""
+    import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    from util.fcst_init_plotting import fs
+    from util.heatwave_grid_skill import _states
+    from util.heatwave_local import grid_coords, to_map
+    groups = list(comp.group.values)
+    W = 2 * (8.0 + (fs("tick") * 3.2 + fs("label") * 1.6) / 72) + 0.45
+    map_h = (W - 2.4) / len(groups) * 0.6
+    fig, axes = plt.subplots(2, len(groups), figsize=figsize or (W, 2 * (map_h + 0.5) + 1.3), squeeze=False,
+                             layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.02)
+    st = _states()
+    lon, lat = grid_coords(lref)
+    central = lref.cell_weight.values > 0
+    wc = np.cos(np.deg2rad(lref.cell_lat.values))
+    cen_map = to_map(lref, central.astype(float))
+    rows = (("anomaly", "RdBu_r", (-anom_lim, anom_lim), "Tmax anomaly (K)", "mean anomaly"),
+            ("exceed", "YlOrRd", (0.0, 1.0), f"share of {unit} above own 90th pct", "share above"))
+    for r, (var, cmap, lim, cblab, short) in enumerate(rows):
+        e = comp[var].sel(group="ERA5").values
+        for j, g in enumerate(groups):
+            ax = axes[r, j]
+            v = comp[var].sel(group=g).values
+            pc = ax.pcolormesh(lon, lat, to_map(lref, v), cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
+            st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
+            ax.contour(lon, lat, np.nan_to_num(cen_map), levels=[0.5], colors="m", linewidths=_lw(1.6))
+            ax.set_xlim(-125.5, -66.5)
+            ax.set_ylim(24.0, 50.0)
+            ax.set_aspect(1.25)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            cm = float((v[central] * wc[central]).sum() / wc[central].sum())
+            name = "ERA5" if g == "ERA5" else labels.get(g, g)
+            txt = f"({chr(97 + r)}{j + 1}) {name}, {int(comp.n.sel(group=g))} {unit}"
+            ax.set_title(txt, fontsize=fs("title") * 0.8, loc="left")
+            note = f"central U.S. {cm:.2f}" if var == "exceed" else f"central U.S. {cm:+.1f} K"
+            if g != "ERA5":
+                ok = np.isfinite(v) & np.isfinite(e)
+                a, b = v[ok] - np.average(v[ok], weights=wc[ok]), e[ok] - np.average(e[ok], weights=wc[ok])
+                rc = float(np.sum(wc[ok] * a * b) / np.sqrt(np.sum(wc[ok] * a * a) * np.sum(wc[ok] * b * b)))
+                note += f"\nr with ERA5 {rc:.2f}"
+            ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.75, va="bottom",
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.5))
+        cb = fig.colorbar(pc, ax=axes[r, :], shrink=0.9, pad=0.01, extend="both" if var == "anomaly" else "neither")
+        cb.set_label(cblab, fontsize=fs("label") * 0.75)
+        cb.ax.tick_params(labelsize=fs("tick") * 0.85)
+    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    return fig
 
 
 def _year_colors(cfg) -> dict:

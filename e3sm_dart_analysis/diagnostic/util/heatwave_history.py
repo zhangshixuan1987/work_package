@@ -1988,6 +1988,24 @@ class HeatwaveHistory:
                               self.local_stamp + self.event_stamp + f"|evmaps2|{year}",
                               force=self._force("event_maps", name))
 
+    def event_composites(self) -> xr.Dataset:
+        """Peak-day Tmax anomaly and local exceedance composited over each system's own heat waves
+        (``heatwave_method.event_composite_maps``): ``history_method_event_composites.nc``."""
+        from util import heatwave_method as M
+        return cached_dataset(self.data_dir / "history_method_event_composites.nc",
+                              lambda: M.event_composite_maps(self.cfg, self.events(), self._obs_grid(),
+                                                             self.local_reference(), self._model_grids()),
+                              self.local_stamp + self.event_stamp + "|evcomp2", force=self._force("event_composites"))
+
+    def hot_day_composites(self) -> xr.Dataset:
+        """Tmax anomaly and local exceedance composited over each system's central-U.S. hot days
+        (``heatwave_method.hot_day_composite_maps``): ``history_method_hot_day_composites.nc``."""
+        from util import heatwave_method as M
+        return cached_dataset(self.data_dir / "history_method_hot_day_composites.nc",
+                              lambda: M.hot_day_composite_maps(self.cfg, self.anomalies(), self._obs_grid(),
+                                                               self.local_reference(), self._model_grids()),
+                              self.local_stamp + "|hdcomp1", force=self._force("hot_day_composites"))
+
     def grid_coupling(self) -> xr.Dataset:
         """ERA5 and model (member and member-mean) land-atmosphere coupling per cell, June-July
         (``util.heatwave_grid_skill.grid_coupling``); the model fluxes (``history_grid_flux_<source>.nc``) are read
