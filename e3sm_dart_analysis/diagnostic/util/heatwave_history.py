@@ -2633,9 +2633,9 @@ def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, ti
         ax.set_ylim(bottom=0)
         ax.set_xticks([])
     ax = ax_d["ratio"]
-    w = 0.32
-    off = {s: (k - (len(cfg.sources) - 1) / 2) * w * 1.15 for k, s in enumerate(cfg.sources)}
-    ax.axvspan(-0.5, 2.5, color="0.94", lw=0, zorder=0)
+    w = 0.3
+    off = {s: (k - (len(cfg.sources) - 1) / 2) * (w + 0.04) for k, s in enumerate(cfg.sources)}
+    tops, excess = [], []
     for x, k in enumerate(keys):
         for s in cfg.sources:
             r = row(k, s)
@@ -2643,18 +2643,24 @@ def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, ti
                 continue
             v, lo, hi = (100 * (r[c] - 1) for c in ("vs_era5", "vs_lo", "vs_hi"))
             bar(ax, x + off[s], v, lo, hi, COLORS[s], w)
-            if k in ("HWM", "HWA"):
-                ax.text(x + off[s], hi + 2, f"{v:+.0f} %", ha="center", va="bottom", fontsize=fs("tick") * 0.9,
-                        color=_box_colors(COLORS[s])[1])
-    ax.axhline(0, color="k", lw=_lw(1.2), zorder=1)
-    _style_panel(ax, cfg, "(f) Model minus ERA5 (% of ERA5), with the 5-95 % interval", "%", dates=False, grid="y")
+            up = v >= 0
+            ax.text(x + off[s], (hi if up else lo) + (2.5 if up else -2.5), f"{v:+.0f} %", ha="center",
+                    va="bottom" if up else "top", fontsize=fs("tick") * 0.85, color=_box_colors(COLORS[s])[1],
+                    fontweight="bold" if k in intensity else None)
+            tops += [hi, lo]
+            if k in intensity:
+                excess.append(v)
+    ax.axhline(0, color="k", lw=_lw(1.0), zorder=1)
+    ax.axvline(2.5, color="0.5", lw=_lw(1.0), ls=":", zorder=1)
+    _style_panel(ax, cfg, "(f) Model minus ERA5, % of ERA5 (bar: estimate; whiskers: 5-95 % interval)", "%",
+                 dates=False, grid="y")
     ax.set_xlim(-0.5, len(keys) - 0.5)
-    ax.set_xticks(range(len(keys)), [ASPECT_PANELS[k][0] for k in keys], fontsize=fs("tick"))
-    for x, t in ((1.0, "occurrence: as observed"), (3.5, "intensity: too warm")):
-        ax.text(x, 0.96, t, transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=fs("label"),
-                color="0.25", style="italic")
-    lo, hi = ax.get_ylim()
-    ax.set_ylim(lo, hi + 0.15 * (hi - lo))
+    ax.set_xticks(range(len(keys)), [ASPECT_PANELS[k][0].replace(": ", "\n") for k in keys], fontsize=fs("tick"))
+    span = max(abs(min(tops)), max(tops)) + 14
+    ax.set_ylim(-span, span + 8)
+    for x0, x1, t in ((-0.5, 2.5, "occurrence: within the ERA5 uncertainty"), (2.5, 4.5, f"intensity: {min(excess):.0f}-{max(excess):.0f} % too warm" if excess else "intensity")):
+        ax.text((x0 + x1) / 2, 0.97, t, transform=ax.get_xaxis_transform(), ha="center", va="top",
+                fontsize=fs("label") * 0.95, color="0.2", fontweight="bold")
     from matplotlib.patches import Patch
     handles = [Patch(facecolor=_box_colors(COLORS[g] if g != "ERA5" else "0.45")[0],
                      edgecolor=_box_colors(COLORS[g] if g != "ERA5" else "0.45")[1], lw=_lw(1.6),
