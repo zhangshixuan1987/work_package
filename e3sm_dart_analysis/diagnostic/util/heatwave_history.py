@@ -69,7 +69,7 @@ def definition_subdirs(definition: str) -> tuple:
 _ANALYSIS_KEYS = _INPUT_KEYS + ("percentile", "half_window", "min_event_days", "search_window", "pre_onset_days",
                                 "antecedent_days", "onset_tolerance_days", "skill_windows", "composite_lags",
                                 "n_boot", "target_year")
-COLORS = {"ERA5": "k", "BruteForce": "#1f6fbf", "JRA55_FOSIRL": "#e4572e"}
+COLORS = {"ERA5": "k", "BruteForce": "#e4572e", "JRA55_FOSIRL": "#1f6fbf"}
 PRIMARY_THRESHOLD = "model"                      # the decided threshold reference of the model events (notebook 01)
 # notebook 01's threshold-choice comparison only: "observed" = ERA5's threshold on raw model temperature (drift kept);
 # "obs_height" = the model's own climatology plus ERA5's threshold height above ERA5's climatology (the construction
@@ -2341,48 +2341,48 @@ def plot_reference_drift(cfg, ref: xr.Dataset, labels: dict, *, title=None, figs
 def plot_reference_compatibility(cfg, compat: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """May-1 drift (daily lines, compatibility years) against the AMIP bias the 2012 study removes (dotted: monthly
     climatologies interpolated to the day), with the like-for-like monthly means of both (markers on the 15th: filled
-    circles the sources, open diamonds AMIP), for every variable of ``history_compatibility.csv``."""
-    from matplotlib.lines import Line2D
-
-    from util.fcst_init_plotting import fs
-
+    circles the sources, open diamonds AMIP), one stacked panel per variable of ``history_compatibility.csv``.
+    Alternate months are shaded so each marker reads against its month."""
     variables = list(dict.fromkeys(c.split(":")[0] for c in compat.columns if ":" in c))
     days = np.array([_mmdd_index(cfg, d) + 1 for d in compat.date])
-    fig, axes = _panel_grid(1, len(variables), figsize=figsize, sharex=False)
+    fig, axes = _panel_grid(len(variables), 1, figsize=figsize, sharex=True, panel_width=14, aspect=0.25)
     names = {"TREFHT": (temperature_name(cfg), "K"), "Z500": ("Ridge-box Z500", "m")}
     amip_drawn = monthly_drawn = False
-    ms = fs("legend") * 0.75
+    ms = 13 * _lw(1.0)
+    month_start = [_mmdd_index(cfg, f"{m:02d}-01") + 1 for m in (5, 6, 7)] + [cfg.n_days + 1]
     for k, v in enumerate(variables):
-        ax = axes[0, k]
+        ax = axes[k, 0]
+        for a, b in zip(month_start[::2], month_start[1::2]):
+            ax.axvspan(a - 0.5, b - 0.5, color="0.95", zorder=0)
         for s in cfg.sources:
             col = f"{v}: {s} - ERA5 (daily)"
             if col in compat:
-                ax.plot(days, compat[col], color=COLORS[s], lw=_lw(1.8))
-            col = f"{v}: {s} - ERA5 (monthly mean)"
-            if col in compat:
-                ok = compat[col].notna().to_numpy()
-                ax.plot(days[ok], compat[col][ok], "o", color=COLORS[s], ms=ms, mec="k", mew=_lw(0.8), zorder=4)
-                monthly_drawn = True
+                ax.plot(days, compat[col], color=COLORS[s], lw=_lw(1.6), alpha=0.9, zorder=2)
         col = f"{v}: AMIP - ERA5 (monthly clim)"
         if col in compat:
-            ax.plot(days, compat[col], ":", color="0.2", lw=_lw(2.6))
+            ax.plot(days, compat[col], ":", color="0.15", lw=_lw(3.0), zorder=3)
             amip_drawn = True
+        for s in cfg.sources:
+            mc = f"{v}: {s} - ERA5 (monthly mean)"
+            if mc in compat:
+                ok = compat[mc].notna().to_numpy()
+                ax.plot(days[ok], compat[mc][ok], "o", color=COLORS[s], ms=ms, mec="k", mew=_lw(1.0), zorder=5)
+                monthly_drawn = True
         mcol = f"{v}: AMIP - ERA5 (monthly mean)"
         if mcol in compat:
             ok = compat[mcol].notna().to_numpy()
-            ax.plot(days[ok], compat[mcol][ok], "D", color="w", ms=ms, mec="0.1", mew=_lw(1.6), zorder=5)
+            ax.plot(days[ok], compat[mcol][ok], "D", color="w", ms=ms * 0.95, mec="0.1", mew=_lw(2.0), zorder=6)
         name, unit = names.get(v, (v, ""))
         if col not in compat:
             name += " (no AMIP counterpart)"
-        _style_panel(ax, cfg, f"({chr(97 + k)}) {name}", unit, zero=True)
-    handles = [_line(COLORS[s], f"{labels[s]} (1 May) - ERA5") for s in cfg.sources]
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {name}: model minus ERA5", unit, zero=True)
+        ax.set_xlim(days.min() - 1, days.max() + 1)
+    handles = [_line(COLORS[s], f"{labels[s]} (1 May)") for s in cfg.sources]
     if amip_drawn:
-        handles.append(_line("0.2", "E3SM AMIP climatology - ERA5 (2012 study)", ls=":", lw=2.6))
+        handles.append(_line("0.15", "E3SM AMIP (2012 reference)", ls=":", lw=3.0))
     if monthly_drawn:
-        handles += [Line2D([], [], ls="none", marker="o", color="0.6", mec="k", mew=_lw(0.8), ms=ms,
-                           label="E3SM (1 May) monthly mean - ERA5"),
-                    Line2D([], [], ls="none", marker="D", color="w", mec="0.1", mew=_lw(1.6), ms=ms,
-                           label="E3SM AMIP monthly mean - ERA5")]
+        handles += [_marker("o", "0.6", "monthly mean, 1 May", ms=13, mew=1.0),
+                    _marker("D", "0.1", "monthly mean, AMIP", mfc="white", ms=12, mew=2.0)]
     _shared_legend(fig, handles, title)
     return fig
 
