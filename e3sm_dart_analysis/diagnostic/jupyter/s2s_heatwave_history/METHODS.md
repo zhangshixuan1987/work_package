@@ -260,11 +260,7 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   ties its highest, E3SM-FOSIRL's ranks 7th. `history_method_year_hot_days.pdf` and `history_method_year_hwf.pdf`
   count, per year and member, the days above the own 90th percentile and the heat-wave days: ERA5's 2012 (36 and 33
   days) is above every member of both forecasts (E3SM-Reanalysis medians 11.5 and 9, second of 39 years;
-  E3SM-FOSIRL 6.5 and 4, eleventh). The contrast year (`contrast_year`, 2018: ERA5 11 heat-wave days, ensemble means
-  9.0 and 10.8, third and first of 39 years) is drawn the same way (`history_method_contrast_thresholds.pdf`,
-  `history_method_contrast_maps.pdf`): both ensemble means are +1.4 to +3.0 K over the region on ERA5's peak days,
-  but members time their events differently (July rather than June), and part of the signal is the model's
-  faster warming trend.
+  E3SM-FOSIRL 6.5 and 4, eleventh).
 * **Threshold reference** (01; `threshold_choice`, `history_method_threshold_choice.csv/.pdf`): the five aspects of
   every source on both references against ERA5's own, with the lead-dependent drift of daily-maximum T2m; the basis
   of the decision (own-climate) taken there.

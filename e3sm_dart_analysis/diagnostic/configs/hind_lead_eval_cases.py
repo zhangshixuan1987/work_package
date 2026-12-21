@@ -255,7 +255,6 @@ class HeatwaveHistorySettings(_Settings):
     # method and verification target (s2s_heatwave_history 01): ERA5 years whose detection is drawn, and the
     # one-at-a-time changes of the event rules under which the seasonal HWN / HWF and their skill are recomputed
     method_years: tuple = (2012, 1980, 1988, 1995, 2006, 2011)
-    contrast_year: int = 2018                   # a heat-wave summer both forecasts captured (01 6.5): 2012's counterpart
     method_percentiles: tuple = (0.85, 0.95)
     method_min_days: tuple = (2, 5)
     method_definitions: tuple = ("CTM90", "CTN90")

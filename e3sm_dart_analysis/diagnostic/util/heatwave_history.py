@@ -1988,12 +1988,6 @@ class HeatwaveHistory:
                               self.local_stamp + self.event_stamp + f"|evmaps2|{year}",
                               force=self._force("event_maps", name))
 
-    def contrast_examples(self, member: int = 0) -> pd.DataFrame:
-        """``detection_examples`` of ``contrast_year``: ERA5 and ``member`` of every source (not cached: cheap)."""
-        from util import heatwave_method as M
-        y = int(self.cfg.contrast_year)
-        return M.detection_examples(self.cfg, self.model(), self.obs(), self.reference(), (y,), member, model_year=y)
-
     def grid_coupling(self) -> xr.Dataset:
         """ERA5 and model (member and member-mean) land-atmosphere coupling per cell, June-July
         (``util.heatwave_grid_skill.grid_coupling``); the model fluxes (``history_grid_flux_<source>.nc``) are read
