@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from util.fcst_init_plotting import lead_week_axis
 from util.hind_factorial import plot_group_curves
 from util.hind_model_data import to_datetime64
 
@@ -254,8 +255,7 @@ def plot_nao_daily(daily: dict[str, xr.Dataset], init_date: str, max_lead_days: 
         sub = {k: a.sel(lead=slice(0, acc_max_lead)) for k, a in acc.items()}
         plot_group_curves(ax2, next(iter(sub.values())).lead, {k: a.values for k, a in sub.items()})
         ax2.axhline(0, color="k", linewidth=0.5)
-        ax2.set_xlim(0, acc_max_lead)
-        ax2.set_xlabel("Lead day")
+        lead_week_axis(ax2, acc_max_lead, origin=0)
         ax2.set_ylabel("ACC")
         ax2.set_title(f"(b) North-Atlantic SLP ACC vs {ref}", loc="left")
         ax2.legend(fontsize=8, frameon=False)

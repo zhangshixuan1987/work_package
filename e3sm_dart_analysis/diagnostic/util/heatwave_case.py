@@ -26,7 +26,7 @@ from configs.fcst_init_experiment_config import (case_attrs, case_current, case_
                                                 set_case_names)
 from util.fcst_init_data import (_reference_series, _convert, model_climatology,
                                  open_member_daily, reference_climatology)
-from util.fcst_init_plotting import LEGEND_BOX, fig_size, fs, readable
+from util.fcst_init_plotting import LEGEND_BOX, fig_size, fs, lead_label, readable
 
 _DAY = np.timedelta64(1, "D")
 
@@ -37,6 +37,12 @@ _DAY = np.timedelta64(1, "D")
 def to_box(da: xr.DataArray, box: dict) -> xr.DataArray:
     """``da`` on the lat/lon box ``box`` (``lat``, ``lon`` ranges in degrees north / east 0-360)."""
     return da.sel(lat=slice(*box["lat"]), lon=slice(*box["lon"]))
+
+
+def _week_span(first: int, last: int) -> str:
+    """Weeks covered by lead days ``first``-``last`` (1 = start date), e.g. "wk 3-5" or "wk 4"."""
+    a, b = lead_label(first), lead_label(last)
+    return a if a == b else f"{a}-{b[3:]}"
 
 
 def region_weights(mask: xr.DataArray) -> xr.DataArray:
@@ -424,12 +430,12 @@ def plot_coverage(cov: pd.DataFrame, window, obs_series: xr.DataArray, threshold
         bx.plot([w0 - half, w1 + half], [k, k], lw=7, color="tab:purple", solid_capstyle="butt")
         bx.plot(i0 - half, k, ">", color="tab:purple", ms=10, mec="k")
         lead_pk = int((tp - i0) / pd.Timedelta(days=1)) + 1
-        bx.text(w0 - pd.Timedelta(days=1), k + 0.3, f"event at lead days {r.lead_at_onset}-{r.lead_at_end} "
-                f"(peak {lead_pk})", ha="right", va="center", fontsize=fs("legend") * 0.9)
+        bx.text(w0 - pd.Timedelta(days=1), k + 0.3, f"event in {_week_span(r.lead_at_onset, r.lead_at_end)} "
+                f"(peak {lead_label(lead_pk)})", ha="right", va="center", fontsize=fs("legend") * 0.9)
     bx.set_yticks(range(n), [f"{pd.Timestamp(r.init):%d %b} 00Z" for _, r in cov.iterrows()])
     bx.set_ylim(-0.6, n - 0.15)
     bx.grid(axis="y", visible=False)
-    bx.set_title("simulated days of each start (lead day 1 = start date)", loc="left", fontsize=fs("legend"))
+    bx.set_title("simulated days of each start (wk 1 = the first 7 days from the start)", loc="left", fontsize=fs("legend"))
     x0 = min(t[0], pd.Timestamp(cov.init.min())) - pd.Timedelta(days=1)
     x1 = max(t[-1], pd.Timestamp(cov.last_day.max())) + pd.Timedelta(days=2)
     bx.set_xlim(x0, x1)
@@ -587,7 +593,7 @@ def plot_exceedance_probability(prob: xr.DataArray, obs_flag: xr.DataArray, conf
         hot = pd.DatetimeIndex(of.time.values)[of.values.astype(bool)]
         ax.plot(hot, np.full(len(hot), 1.04), "|", color="k", ms=10, mew=2, clip_on=False)
         i0 = pd.Timestamp(init)
-        ax.set_title(f"start {i0:%d %b} (onset at lead day {(w0 - i0).days + 1})", fontsize=fs("legend"))
+        ax.set_title(f"start {i0:%d %b} (onset in {lead_label((w0 - i0).days + 1)})", fontsize=fs("legend"))
         ax.set_xlim(x0, x1)
         ax.set_ylim(0, 1.08)
         ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO))

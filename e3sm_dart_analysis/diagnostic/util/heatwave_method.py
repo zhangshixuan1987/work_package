@@ -521,7 +521,8 @@ def plot_event_composites(cfg, comp: xr.Dataset, lref: xr.Dataset, labels: dict,
                           title=None, figsize=None, anom_lim: float = 6.0):
     """Rows: (a) mean Tmax anomaly over the composited days (``event_composite_maps``: the peaks of the system's
     own heat waves; ``hot_day_composite_maps``: its central-U.S. hot days), (b) share of those days on which each
-    cell is above its own 90th percentile; columns ERA5 and each source; ``unit`` names the sample. Model panels carry the central-U.S.
+    cell is above its own 90th percentile; columns ERA5 and each source; ``unit`` names the sample, counted per member
+    for the sources (each member is one 39-summer realisation, like ERA5). Model panels carry the central-U.S.
     mean and the CONUS pattern correlation with ERA5 (cos-lat weighted)."""
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
@@ -557,7 +558,9 @@ def plot_event_composites(cfg, comp: xr.Dataset, lref: xr.Dataset, labels: dict,
             ax.set_yticks([])
             cm = float((v[central] * wc[central]).sum() / wc[central].sum())
             name = "ERA5" if g == "ERA5" else labels.get(g, g)
-            txt = f"({chr(97 + r)}{j + 1}) {name}, {int(comp.n.sel(group=g))} {unit}"
+            n = int(comp.n.sel(group=g))
+            count = f"{n} {unit}" if g == "ERA5" else f"{n / cfg.members:.1f} {unit} per member"
+            txt = f"({chr(97 + r)}{j + 1}) {name}, {count}"
             ax.set_title(txt, fontsize=fs("title") * 0.8, loc="left")
             note = f"central U.S. {cm:.2f}" if var == "exceed" else f"central U.S. {cm:+.1f} K"
             if g != "ERA5":

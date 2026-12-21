@@ -43,6 +43,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from util.fcst_init_plotting import lead_week_axis
+
 from configs.hind_experiment_config import STYLE_MAP
 
 RMM_FIELDS = ("FLUT", "U850", "U200")
@@ -523,7 +525,8 @@ def plot_running_skill(curves: dict[str, xr.Dataset], *, style_map=None, cor_ref
     axes[0].set_ylim(-1, 1)
     axes[0].set_ylabel("Bivariate COR")
     axes[1].set_ylabel("Bivariate RMSE")
-    axes[1].set_xlabel("Lead day (start of forward window)")
+    lead_week_axis(axes[1], int(any_ds.lead_day.max()), origin=0, xlabel=False)
+    axes[1].set_xlabel("Lead (weeks; start of forward window)")
     axes[0].set_title(f"(a) RMM skill, {any_ds.window_days}-day forward window, obs amplitude ≥ "
                       f"{any_ds.amp_thresh:g}", loc="left")
     axes[1].set_title(r"(b) dotted: $\sqrt{2}$ (climatological forecast)", loc="left")
@@ -577,6 +580,7 @@ def plot_ensemble_rmm(fcsts: dict[str, xr.Dataset], obs: xr.Dataset, init: str, 
         o = o.isel(time=slice(0, max_lead + 1))
     ax0.plot(o.RMM1, o.RMM2, "k-", linewidth=2.2, label="OBS")
     ax0.plot(o.RMM1[0], o.RMM2[0], "ko", markersize=7)
+    last_lead = 0
     for k, (name, f) in enumerate(fcsts.items()):
         c = colors.get(name, f"C{k}")
         f = f.sel(time=slice(t0, o.time.values[-1]))
@@ -590,6 +594,7 @@ def plot_ensemble_rmm(fcsts: dict[str, xr.Dataset], obs: xr.Dataset, init: str, 
         axes[0].plot(s.lead, s.spread, color=c, linestyle="--")
         axes[1].plot(s.lead, s.amp_error_ensmean, color=c)
         axes[2].plot(s.lead, s.phase_error_ensmean, color=c)
+        last_lead = max(last_lead, int(s.lead.max()))
     th = np.linspace(0, 2 * np.pi, 200)
     ax0.plot(np.cos(th), np.sin(th), color="0.5", linewidth=0.8)
     lim = 3.2
@@ -613,7 +618,8 @@ def plot_ensemble_rmm(fcsts: dict[str, xr.Dataset], obs: xr.Dataset, init: str, 
     axes[2].set_title("(d) Phase error of the ensemble mean (deg; + = ahead)", loc="left")
     axes[1].axhline(0, color="k", linewidth=0.6)
     axes[2].axhline(0, color="k", linewidth=0.6)
-    axes[2].set_xlabel("Lead day")
+    for ax in axes:
+        lead_week_axis(ax, last_lead, origin=0, xlabel=ax is axes[2])
     axes[0].legend(fontsize=8, frameon=False, ncol=2)
     for ax in axes:
         ax.grid(True, alpha=0.3)

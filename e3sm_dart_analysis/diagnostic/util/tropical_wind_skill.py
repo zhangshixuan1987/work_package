@@ -39,6 +39,7 @@ import pandas as pd
 import xarray as xr
 
 from configs.hind_experiment_config import STYLE_MAP
+from util.fcst_init_plotting import lead_label, lead_week_axis
 from util.hind_factorial import GROUP_COLORS, additive_fit, groups_by, plot_group_curves
 from util.mjo_hovmoller_coupling import remove_seasonal_cycle
 
@@ -205,14 +206,13 @@ def plot_wind_skill_groups(skills: dict[str, xr.Dataset], variable: str, *, max_
     if np.isfinite(cross):
         for ax in axes:
             ax.axvline(cross, color=GROUP_COLORS[a], linestyle="--", linewidth=1)
-        axes[1].text(cross + 0.3, 0.95, f"{a} ahead from day {cross:g}", transform=axes[1].get_xaxis_transform(),
+        axes[1].text(cross + 0.3, 0.95, f"{a} ahead from {lead_label(cross, 0)}", transform=axes[1].get_xaxis_transform(),
                      va="top", fontsize=9, color=GROUP_COLORS[a])
     axes[1].set_ylabel(r"$\Delta$ACC")
     axes[1].set_title(f"(b) Effect of the atmosphere initial state, {a} − {b}", loc="left")
     axes[1].legend(fontsize=9, frameon=False, loc="lower right")
     for ax in axes:
-        ax.set_xlabel("Lead day")
-        ax.set_xlim(0, max_lead)
+        lead_week_axis(ax, max_lead, origin=0)
         ax.grid(True, alpha=0.3)
     fig.text(0.01, 0.005, "Verified against ERA5, which is also the ERA5 runs' initial state (day-0 ACC favours them).",
              fontsize=8)
@@ -235,15 +235,15 @@ def plot_wind_skill(skills: dict[str, xr.Dataset], tables: pd.DataFrame, variabl
     for j, e in enumerate(exps):
         sub = tables[tables.experiment == e].set_index("window").loc[windows]
         axes[2].bar(x - 0.4 + width * (j + 0.5), sub.ACC, width, color=style_map.get(e, {}).get("color"),
-                    yerr=[sub.ACC - sub.ci_low, sub.ci_high - sub.ACC], capsize=2, label=e)
+                    yerr=[(sub.ACC - sub.ci_low).clip(lower=0), (sub.ci_high - sub.ACC).clip(lower=0)], capsize=2, label=e)
     axes[2].set_xticks(x)
     axes[2].set_xticklabels([f"days {w}" for w in windows])
     for ax, t in zip(axes, ("(a) ACC (smoothed)", "(b) RMSE (m s$^{-1}$, smoothed)", "(c) Window-mean ACC, 95% block CI")):
         ax.set_title(f"{t}: {variable}", loc="left")
         ax.grid(True, alpha=0.3)
     axes[0].axhline(0, color="k", linewidth=0.5)
-    axes[0].set_xlabel("Lead day")
-    axes[1].set_xlabel("Lead day")
+    for ax in axes[:2]:
+        lead_week_axis(ax, int(max(float(ds.lead.max()) for ds in skills.values())), origin=0)
     axes[0].legend(ncol=2, fontsize=8, frameon=False)
     fig.tight_layout()
     return fig

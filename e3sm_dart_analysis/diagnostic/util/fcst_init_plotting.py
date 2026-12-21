@@ -123,6 +123,24 @@ def _legend(fig, configs, extra: list[tuple[Line2D, str]] = ()):
     fig.legend(handles, labels, loc="outside lower center", ncols=min(len(labels), 6), **LEGEND_BOX)
 
 
+def lead_label(day: int, origin: int = 1) -> str:
+    """Forecast lead of day ``day`` in weeks, "wk N": the first seven days of the run (``origin`` .. ``origin`` + 6;
+    ``origin`` is the lead of the start day, 1 or 0 depending on the convention) are week 1."""
+    return f"wk {(int(day) - int(origin)) // 7 + 1}"
+
+
+def lead_week_axis(ax, max_lead: int, *, origin: int = 1, xlabel: bool = True, max_ticks: int = 10):
+    """Lead axis in weeks on a daily lead coordinate: ticks at the first day of every week (``lead_label``),
+    thinned to at most ``max_ticks`` labels; ``xlabel``: "Lead (weeks)"."""
+    starts = list(range(int(origin), int(max_lead) + 1, 7))
+    step = int(np.ceil(len(starts) / max_ticks)) if starts else 1
+    starts = starts[::step]
+    ax.set_xlim(origin, max_lead)
+    ax.set_xticks(starts, [lead_label(d, origin) for d in starts])
+    if xlabel:
+        ax.set_xlabel("Lead (weeks)")
+
+
 def _lead_days(ax, max_lead):
     ax.set_xlim(1, max_lead)
     ax.set_xticks(range(7, max_lead + 1, 7))      # weekly ticks
@@ -170,14 +188,14 @@ def plot_lead_metric(scores: dict, variables, *, metric: str, seasons, region: s
                 ax.axhline(1, color="k", linewidth=0.8)
             elif metric == "bias":
                 ax.axhline(0, color="k", linewidth=0.8)
-            _lead_days(ax, max_lead)
+            lead_week_axis(ax, max_lead, xlabel=False)
         axes[i, 0].set_ylabel(metric_label(metric, units))
     for ax in axes[-1]:
-        ax.set_xlabel("Lead day")
+        ax.set_xlabel("Lead (weeks)")
     extra = [(Line2D([], [], color="0.3", linestyle="--", linewidth=1.2), "spread")] \
         if show_spread and metric == "rmse" else []
     _legend(fig, configs, extra)
-    _suptitle(fig, f"Daily ensemble {metric_label(metric)} by lead day", region_label or region)
+    _suptitle(fig, f"Daily ensemble {metric_label(metric)} by lead", region_label or region)
     return fig
 
 
@@ -387,10 +405,10 @@ def plot_rmm_scores(scores: dict, *, seasons, max_lead: int = 56, cor_ref: float
             axes[i, 2].plot(d.lead, d.amp_error_ensmean, **_style(c))
         for ax, y in zip(axes[i], (cor_ref, np.sqrt(2), 0)):
             ax.axhline(y, color="k", linewidth=0.8)
-            _lead_days(ax, max_lead)
+            lead_week_axis(ax, max_lead, xlabel=False)
     _panel_titles(axes, [list(columns)] * len(seasons), [[s] * 3 for s in seasons])
     for j in range(3):
-        axes[-1, j].set_xlabel("Lead day")
+        axes[-1, j].set_xlabel("Lead (weeks)")
     _legend(fig, configs)
     fig.suptitle("RMM skill of the ensemble mean, pooled over the start dates")
     return fig

@@ -2205,7 +2205,8 @@ class HeatwaveHistory:
 # ---------------------------------------------------------------------------
 def lead_label(day: int) -> str:
     """Lead of forecast day ``day`` (1 = the start day) in weeks: week 1 is days 1-7 ("wk 1")."""
-    return f"wk {(int(day) - 1) // 7 + 1}"
+    from util.fcst_init_plotting import lead_label as _weeks
+    return _weeks(day, 1)
 
 
 def _date_ticks(ax, cfg, every=("05-01", "05-16", "06-01", "06-16", "07-01", "07-16", "07-31"), lead=True):
@@ -2230,7 +2231,7 @@ def _date_ticks(ax, cfg, every=("05-01", "05-16", "06-01", "06-16", "07-01", "07
     sec.set_xticks(days, labels=[f"({lead_label(k)})" for k in days])
     sec.tick_params(length=0, pad=size * 1.25 + 4, labelsize=size * 0.9, labelcolor="0.4")
     sec.spines["bottom"].set_visible(False)
-    ax.set_xlabel(" ", fontsize=size * 0.9, labelpad=size * 0.6)    # holds the lead-day row's space in the layout
+    ax.set_xlabel(" ", fontsize=size * 0.9, labelpad=size * 0.6)    # holds the lead-week row's space in the layout
 
 
 TEMPERATURE_NAMES = {"CTX90": "Tmax", "CTM90": "daily-mean T2m", "CTN90": "Tmin"}
