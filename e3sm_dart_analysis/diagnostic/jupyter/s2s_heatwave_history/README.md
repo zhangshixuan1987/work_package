@@ -190,7 +190,9 @@ and events ending by 31 July (`onset_robustness`).
    - `22_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: on isolated onsets
      the excess is mainly in the wave (eddy ridge +6.7-7.6 m, intervals excluding 0); the box excess (+13.6-13.9 m)
      and the CONUS-mean rise (+2.9-4.2 m) include 0 and become significant only with every onset (+5.6-7.0 m
-     domain-wide), i.e. with onsets that follow an earlier event.
+     domain-wide), i.e. with onsets that follow an earlier event. With the daily mean (CTM90) the split reverses
+     (box +16 m and CONUS mean +6-7 m significant, eddy ridge +7-9 m not): the stronger ridge is robust, its
+     location in the wave is a daily-maximum result.
    - `23_compute_and_plot_phase_fluxes.ipynb` - calendar-matched comparison and EF / sensible / latent heat before,
      during and after the onset. *Message*: no difference is a seasonal shift of the onsets; absolute EF is about 0.1
      lower throughout and the onset-week evaporation drop is larger (EF anomaly -0.08 / -0.06 against -0.01).
