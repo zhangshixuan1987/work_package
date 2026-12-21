@@ -129,7 +129,10 @@ hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
   reference: it removes the model's mean bias (about +0.6 K in Tmax in June and +1.5 K by late June), which under
   `none` passes into every anomaly, exceeds the observed threshold for most members (matched and chance rates near
   0.9) and offsets part of the onset deficit. `none` answers the absolute question (did the forecasts reach the
-  observed heat levels) and stays as the sensitivity. Contrasts between configurations of the same quantity are the
+  observed heat levels) and stays as the sensitivity. The two bracket the truth for quantities measured against
+  ERA5: `none` assumes the runs carry none of the model's warm bias at these leads, `amip` that they carry all of it;
+  started from observed states, they have probably acquired part of it (the coupled May-1 runs reach the AMIP bias
+  by June, `../s2s_heatwave_history` 00), and these four starts cannot measure how much. Contrasts between configurations of the same quantity are the
   same under both (the climatology cancels); thresholded counts, anomalies against ERA5's and the bridge change.
 * **AMIP reference** (`amip`): calendar-month means of the three free-running E3SMv3 AMIP members `v3.LR.amip_0101`,
   `_0151` and `_0201` (observed SST and sea ice, same grid; the definition temperature from their monthly `tas` /
@@ -166,14 +169,16 @@ are the same, but **every phase window follows the observed event**, so it moves
 | eddy ridge, onset phase, ensemble median (12) | +5 to +12 m against +50 m | +6 to +13 m against +37 m |
 | coupled bridge coefficients, s2s window at the detected onset (15) | a = 0.65 K / 10 m, b = -0.49 K / 0.1 EF (23 Jun window) | 0.62 / -0.29 (27 Jun) |
 | onset-phase error = ridge part + EF part + residual (15, mean of the starts, `amip`) | -4.0 to -5.2 K = -2.6 to -3.2 (58-64 %) + -0.18 to -0.41 + -1.3 to -1.8 | -3.8 to -4.8 K = -1.6 to -2.0 (39-46 %) + -0.17 to -0.31 + -2.0 to -2.4 |
+| same, `none` (the other end of the bracket) | -2.6 to -3.8 K = -2.6 to -3.2 (81-100 %) + -0.18 to -0.41 + -0.3 to +0.2 | -2.7 to -3.6 K = -1.7 to -2.1 (56-64 %) + -0.17 to -0.31 + -0.8 to -1.2 |
+| ridge share / unexplained residual, bracket (`amip` to `none`) | 58-100 % / 0 to 1.8 K | 39-64 % / 0.8 to 2.4 K |
 | event probability, main threshold, ERA5 / model threshold height (09, `amip`) | 0.36-0.57 / 0.20-0.43 | 0.24-0.46 / 0.11-0.31 |
 
 Reading. With the daily maximum the event starts on 23 June, four days before the mean-temperature event, with a
 weak pre-onset ridge and an eddy ridge that builds to +50 m in the onset phase. All configurations miss this ridge
-(by 40-49 m), and with it about 60 % of the missing onset warming against the AMIP reference (40-46 % with the
-daily mean); 1.3-1.8 K [2.0-2.4 K] stays unexplained by the ridge and the pre-onset EF. (Against the observed
-climatology, `none`, the model's warm mean bias offsets that residual and the ridge seemed to explain 81-100 %; that
-reading is superseded.) Onset timing is not better than chance in the initialized runs, which exceed the Tmax
+(by 40-49 m), and with it 2.6-3.2 K of the missing onset warming, the same amount under both references. Its share
+depends on how much of the model's warm bias the runs carry at these leads, which they cannot measure: about 60 %
+with all of it removed (`amip`, residual 1.3-1.8 K) and 81-100 % with none removed (`none`, residual about 0), so the
+ridge explains 60-100 % and 0-1.8 K is unexplained [daily mean: 39-64 %, 0.8-2.4 K]. Onset timing is not better than chance in the initialized runs, which exceed the Tmax
 threshold more often in June. The land results do not change sign (the EF part is 0.2-0.4 K). With the coupled
 model's own (wider) threshold height the event probabilities fall by 0.1-0.3 (09): ERA5's height on AMIP-referenced
 anomalies inflates model events, as `../s2s_heatwave_history` 01 measures (about 1.4 times ERA5's events).
@@ -615,21 +620,23 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   deficit (eddy ridge 40-49 m below ERA5's [27-34 m]) accounts for 2.6-3.2 K (58-64 % [39-46 %]), the too-wet
   pre-onset surface (EF +0.04 to +0.08 above ERA5's 2012 value) for 0.18-0.41 K [0.17-0.31 K] (0.14-0.32 K with the
   wettest-tercile slope), and 1.3-1.8 K is left [2.0-2.4 K]. E3SM-ERA5/DATM has the smallest error (-4.0 K) because of
-  its smaller ridge and EF deficits; E3SM-CLIM/CLIM the largest (-5.2 K). Against the observed climatology (`none`,
-  before 2026-12-20) the errors were 2.6-3.8 K [2.7-3.6 K] and the residual -0.3 to +0.2 K [0.8-1.2 K]: the model's
-  warm mean bias (about +1.5 K in late-June Tmax) had filled most of the residual, so "the ridge explains nearly all
-  of it" does not hold once the bias is removed.
-* **Reading.** The missing onset warming is mainly, but not only, a circulation deficit: the ridge accounts for about
-  60 % with the daily maximum and 40-46 % with the daily mean, and 1.3-2.4 K is not explained by the ridge and
-  pre-onset EF (candidates: the F20TR drift beyond the AMIP bias, which these runs cannot measure; cloud and radiation;
-  processes the two predictors miss); the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
+  its smaller ridge and EF deficits; E3SM-CLIM/CLIM the largest (-5.2 K). Against the observed climatology (`none`)
+  the errors are 2.6-3.8 K [2.7-3.6 K] and the residual -0.3 to +0.2 K [0.8-1.2 K]; the ridge and EF parts are the
+  same. The two references differ by the model's warm mean bias (about +1.5 K in late-June Tmax) and bracket the
+  answer: `amip` assumes the runs carry all of it at these leads, `none` none of it. The ridge part is therefore
+  60-100 % of the error and the residual 0-1.8 K [39-64 %, 0.8-2.4 K]; which end applies is not known.
+* **Reading.** The missing onset warming is mainly a circulation deficit: the missed ridge costs 2.6-3.2 K under
+  either reference, 60-100 % of the deficit with the daily maximum [39-64 % with the daily mean]. Whether a
+  substantial part (up to 1.8 K [2.4 K]) is left unexplained depends on how much of the model's warm bias the runs
+  carry at 24-39-day leads, which these four starts cannot determine (a multi-year set of late-May F20TR starts
+  would); if a residual exists, candidates are cloud and radiation and processes the two predictors miss; the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
   0.15 K [0.1 K]. Land matters in the model at about 0.4-0.5 K per 0.1 EF for the daily maximum [0.3 K for the
   daily mean], so recovering the observed 2012 preconditioning (EF 0.66, against 0.70-0.74 simulated) would add
   about 0.2-0.4 K, but only a ridge of the observed strength recovers most of the observed warming.
 * **Caveats.** Within-model associations (EF and T2m share the same weather), not causal effects; b applied to a
   mean-state bias assumes linearity across EF 0.64-0.75 (supported by the coupled binned curve); the coupled runs
-  carry ocean feedback; the residual is not attributed and depends on the reference (AMIP removes the mean bias but
-  not the F20TR drift); the s2s and hind onset phases differ in length (8 days
+  carry ocean feedback; the residual is not attributed and its size is bracketed by the two references (how much of
+  the mean bias the runs carry at these leads is unknown); the s2s and hind onset phases differ in length (8 days
   against onset to peak).
 
 ## 6. Land preconditioning and energy partitioning (WP4)
