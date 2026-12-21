@@ -612,7 +612,7 @@ year-resampled 5-95 %; difference from ERA5's events on the same resampled years
 | matched members, observed dates | 78 [71] | +1.74 K [+1.41] | +0.27 (-0.35 to +0.63) [+0.37, 0.04-0.68] | +0.25 [+0.09] |
 | model own events | 533 [531] | +1.80 K [+1.37] | +0.33 (-0.29 to +0.77) [+0.33, 0.05-0.55] | +0.24 [+0.19] |
 | own events, season-matched (+-7 d) | (weighted) | +1.79 K [+1.36] | +0.32 (-0.31 to +0.75) [+0.32, 0.02-0.52] | +0.27 [+0.22] |
-| own events, intensity-matched | 371 | +1.58 K | +0.11 (-0.51 to +0.54) [+0.29, -0.01 to +0.51] | +0.28 |
+| own events, intensity-matched | 371 [427] | +1.58 K [+1.32] | +0.11 (-0.51 to +0.54) [+0.28, -0.05 to +0.47] | +0.28 [+0.23] |
 
 With every event (34 ERA5, all own events): ERA5 +1.64 K, own events +1.84 K (+0.20, -0.23 to +0.65), intensity-matched +1.66 K (+0.02).
 
@@ -767,6 +767,37 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
   domain-wide rise (daily mean) depends on the definition: "mainly in the wave" is a daily-maximum result. The selection
   control leaves a small model excess (+0.3-0.4 K) with the daily mean, in the direction of a stronger, not weaker,
   model response. The pre-onset ridge reading of 2012 follows the onset date, not the event.
+
+**Part 2 onset sample** (daily maximum; 2026-12-21). Isolated onsets (no regional heat-wave day in the 7 days
+before; the main sample) against every onset, model / ERA5 or model - ERA5 per source (E3SM-Reanalysis /
+E3SM-FOSIRL), year-resampled 5-95 %. From `history_onset_robustness_*.csv`, `history_onset_evolution_robustness.csv`
+and `history_events_diagnosis_onset_robustness.csv`.
+
+| Result (notebook) | Isolated onsets (main) | Every onset | Changed? |
+|---|---|---|---|
+| sample, ERA5 / E3SM-Reanalysis / E3SM-FOSIRL | 27 / 268 / 265 | 34 / 332 / 336 | 2012 (23 Jun) leaves the sample and becomes a reference |
+| duration ratio (20) | 1.04 / 0.97 (including 1) | 0.92 / 0.88 (including 1) | no |
+| onset warming ratio (20) | 1.17 / 1.21 (excluding 1) | 1.16 / 1.14 (excluding 1) | no |
+| peak and event-mean anomaly ratio (20) | 1.22-1.24 (excluding 1) | 1.22-1.25 (excluding 1) | no |
+| heat-wave area at onset: warmer / centre east of ERA5 (20) | +1.0 / +1.2 K; 2.6 / 2.3 deg | +1.0 / +1.1 K; 2.9 / 2.8 deg | no |
+| central-U.S. coverage at onset (20) | +0.03 / +0.02 (including 0) | +0.03 / +0.03 (E3SM-FOSIRL excluding 0) | marginal |
+| start of the build-up (20) | -0.4 / -0.4 days (E3SM-FOSIRL excluding 0) | +0.1 / -0.1 days (including 0) | marginal: an earlier build-up only in the isolated sample |
+| pre-onset 0-100 cm soil water (21) | +0.9 / +0.6 kg m-2 (including 0) | +1.1 / +0.8 kg m-2 (excluding 0) | yes: the later model drying is significant only with every onset |
+| pre-onset EF anomaly / absolute EF (21) | +0.02 / +0.01 (including 0); -0.09 | +0.01 / +0.01 (including 0); -0.09 to -0.10 | no |
+| ERA5-Land root-zone anomaly before onset, common sample (21) | -5.3 kg m-2 | -9.9 kg m-2 | ERA5 drier when onsets follow an earlier event |
+| onset-phase eddy-ridge excess (22) | +6.7 / +7.6 m (excluding 0) | +4.6 / +5.5 m (excluding 0) | no (larger on isolated onsets) |
+| ridge-box / CONUS-mean excess (22) | +13.9 / +13.6; +4.2 / +2.9 m (including 0) | +14.6 / +13.5 (excluding 0); +7.0 / +5.6 m (E3SM-Reanalysis excluding 0) | yes: the domain-wide rise comes with onsets that follow an earlier event |
+| onset-week EF anomaly, model against ERA5 (23) | -0.08 / -0.06 against -0.01 | about -0.08 / -0.06 against -0.03 | no; the E3SM-FOSIRL difference excludes 0 only for isolated onsets |
+| calendar matching, largest change of the warming ratio (23) | 0.02 | 0.005 | no |
+| residual above the ridge-EF regression, ERA5 / model own events / difference (26) | +1.46 / +1.80 / +0.33 K (-0.29 to +0.77) | +1.64 / +1.84 / +0.20 K (-0.23 to +0.65) | no |
+| 2012 percentile: matched - chance, ridge members, ERA5 eddy ridge (26) | 87th, 6th, 93rd | 88th, 7th, 93rd | no |
+
+* What the sample changes is the part of the onset state that earlier events leave behind: the domain-wide
+  height rise, the drier ERA5-Land root zone and the significance of the model's later soil drying belong to onsets
+  that follow an earlier event. The event properties, the heat-wave area, the flux and ridge-wave excesses and the
+  selection controls do not depend on it. With the daily mean the isolated sample gives the ridge split the other
+  way (above), so the onset sample and the definition both move the box and CONUS-mean verdicts; only the stronger
+  onset-phase ridge is robust to both.
 
 **Paper figure order** (main text; supplements in brackets).
 
