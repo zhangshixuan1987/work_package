@@ -23,8 +23,9 @@ import pandas as pd
 import xarray as xr
 
 from util.heatwave_case import runs
-from util.heatwave_history import (ASPECTS, COLORS, THRESHOLD_MODES, THRESHOLD_SHORT, _boot_years, _crps_ens,
-                                   _date_ticks, _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
+from util.heatwave_history import (ASPECTS, COLORS, THRESHOLD_LABELS, THRESHOLD_MODES, THRESHOLD_SHORT, _line, _lw, _marker,
+                                   _panel_grid, _patch, _shared_legend, _style_panel, temperature_name, _boot_years, _crps_ens,
+                                   _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
                                    heatwave_aspects, loyo_mean, loyo_quantile)
 
 SEASON_STATS = {"HWF": "HWF: heat-wave days per summer", "HWN": "HWN: heat waves per summer"}
@@ -287,100 +288,104 @@ def _detection_panel(ax, cfg, d: pd.DataFrame, *, era5_threshold: bool = False):
         for a, b in runs(d.event.values == cls):
             ax.axvspan(x[a] - 0.5, x[b] + 0.5, color=color, alpha=0.55, zorder=1, lw=0)
     ax.fill_between(x, thr, t, where=t > thr, color="tab:red", alpha=0.35, interpolate=True, zorder=2, lw=0)
-    ax.plot(x, t, "k-", lw=1.4, zorder=3, label="daily temperature")
-    ax.plot(x, clim, "-", color="tab:blue", lw=1.2, zorder=3, label="LOYO climatology")
-    ax.plot(x, thr, "--", color="tab:red", lw=1.4, zorder=3, label=f"LOYO {cfg.percentile * 100:.0f}th percentile")
+    ax.plot(x, t, "k-", lw=_lw(1.6), zorder=3)
+    ax.plot(x, clim, "-", color="tab:blue", lw=_lw(1.6), zorder=3)
+    ax.plot(x, thr, "--", color="tab:red", lw=_lw(1.8), zorder=3)
     if era5_threshold:
-        thr_e = _to_c(d.thr_era5.values)
-        ax.plot(x, thr_e, ":", color="k", lw=1.4, zorder=3, label="ERA5 percentile")
+        ax.plot(x, _to_c(d.thr_era5.values), ":", color="k", lw=_lw(2.0), zorder=3)
         lo = np.nanmin(np.r_[t, clim]) - 0.5
         for a, b in runs(d.event_era5.values > 0):
-            ax.plot([x[a] - 0.5, x[b] + 0.5], [lo, lo], "-", color="k", lw=5, solid_capstyle="butt", zorder=4)
+            ax.plot([x[a] - 0.5, x[b] + 0.5], [lo, lo], "-", color="k", lw=_lw(6), solid_capstyle="butt", zorder=4)
     on = d.onset.values.astype(bool)
-    ax.plot(x[on], t[on], "^", color="tab:red", mec="k", ms=10, zorder=5, label="counted onset")
-    _date_ticks(ax, cfg)
+    ax.plot(x[on], t[on], "^", color="tab:red", mec="k", ms=11 * _lw(1.0), mew=_lw(1.0), zorder=5)
     ax.set_xlim(x[0] - 0.5, x[-1] + 0.5)
-    ax.grid(alpha=0.25)
 
 
-def plot_detection(cfg, ex: pd.DataFrame, labels: dict, *, title: str, figsize=None):
-    """The detection on the ERA5 example years (one panel per year): raw temperature, LOYO climatology and percentile,
-    the exceedance (red), the runs of >= ``min_event_days`` (gold: counted, onset in ``search_window`` (light grey
-    band); grey: onset outside) and the counted onsets."""
+def _detection_handles(cfg, *, era5_threshold: bool = False) -> list:
+    h = [_line("k", "daily temperature", lw=1.6), _line("tab:blue", "leave-one-year-out climatology", lw=1.6),
+         _line("tab:red", f"{cfg.percentile * 100:.0f}th percentile", ls="--", lw=1.8)]
+    if era5_threshold:
+        h.append(_line("k", "ERA5 percentile", ls=":", lw=2.0))
+    h += [_patch((1.0, 0.39, 0.28, 0.35), "above the percentile"),
+          _patch((1.0, 0.84, 0.0, 0.55), f"heat wave (>= {cfg.min_event_days} days), counted"),
+          _patch((0.7, 0.7, 0.7, 0.55), "heat wave, onset outside the window"),
+          _patch("0.93", "onset window"),
+          _marker("^", "tab:red", "counted onset", mfc="tab:red")]
+    if era5_threshold:
+        h.append(_line("k", "event on the ERA5 threshold", lw=6, solid_capstyle="butt"))
+    return h
+
+
+def plot_detection(cfg, ex: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+    """The detection on the ERA5 example years (2 columns, one panel per year): raw temperature, LOYO climatology and
+    percentile, the exceedance (red), the runs of >= ``min_event_days`` (gold: counted, onset in ``search_window``
+    (light grey band); grey: onset outside) and the counted onsets; one legend below."""
     e = ex[ex.group == "ERA5"]
     years = list(dict.fromkeys(e.year))
     ncol = 2
     nrow = int(np.ceil(len(years) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (20, 4.6 * nrow), squeeze=False, sharex=True)
+    fig, axes = _panel_grid(nrow, ncol, figsize=figsize, sharey=True)
     for k, y in enumerate(years):
         ax = axes.flat[k]
         d = e[e.year == y]
         _detection_panel(ax, cfg, d)
         n, f = int(d.onset.sum()), int((d.event == 2).sum())
-        ax.set_title(f"ERA5 {y}: HWN {n}, HWF {f} days")
-        ax.set_ylabel("temperature (°C)")
+        _style_panel(ax, cfg, f"({chr(97 + k)}) ERA5 {y}: HWN {n}, HWF {f} days", "°C" if k % ncol == 0 else "")
     for ax in axes.flat[len(years):]:
         ax.set_visible(False)
-    axes.flat[0].legend(frameon=False, fontsize="small", loc="lower right", ncol=2)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    _shared_legend(fig, _detection_handles(cfg), title)
     return fig
 
 
-def plot_two_thresholds(cfg, ex: pd.DataFrame, labels: dict, *, title: str, figsize=None):
-    """One member of every source in the target year, and ERA5: detection with the model's own threshold (primary;
-    gold runs, onset triangles) and with ERA5's percentile on the raw temperature (black bars at the bottom)."""
+def plot_two_thresholds(cfg, ex: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+    """One member of every source in the target year, and ERA5 (one panel each, stacked): detection with the model's
+    own threshold (primary; gold runs, onset triangles) and with ERA5's percentile on the raw temperature (black
+    dotted line, black bars at the bottom)."""
     groups = ["ERA5"] + [g for g in dict.fromkeys(ex.group) if g != "ERA5"]
-    fig, axes = plt.subplots(1, len(groups), figsize=figsize or (8 * len(groups), 5.8), sharey=True)
-    for ax, g in zip(np.atleast_1d(axes), groups):
+    fig, axes = _panel_grid(len(groups), 1, figsize=figsize, sharey=True, panel_width=14.0, aspect=0.22)
+    for k, (ax, g) in enumerate(zip(axes[:, 0], groups)):
         d = ex[(ex.group == g) & (ex.year == cfg.target_year)]
         _detection_panel(ax, cfg, d, era5_threshold=g != "ERA5")
         n, f = int(d.onset.sum()), int((d.event == 2).sum())
         name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)}, member {int(d.member.iloc[0])}"
-        ax.set_title(f"{name} {cfg.target_year}: HWN {n}, HWF {f} days")
-    np.atleast_1d(axes)[0].set_ylabel("temperature (°C)")
-    h, lab = np.atleast_1d(axes)[-1].get_legend_handles_labels()
-    h.append(plt.Line2D([], [], color="k", lw=5, solid_capstyle="butt"))
-    lab.append("event on the ERA5 threshold")
-    fig.legend(h, lab, frameon=False, loc="lower center", ncol=len(h))
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0.07, 1, 0.94))
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {name} {cfg.target_year}: HWN {n}, HWF {f} days", "°C")
+    _shared_legend(fig, _detection_handles(cfg, era5_threshold=True), title)
     return fig
 
 
-def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, title: str, n_label: int = 5,
+def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, title=None, n_label: int = 5,
                         figsize=None):
-    """ERA5 heat waves 1980-2018. Left: every event with onset in ``search_window`` from onset to end (gold: the
-    target year). Right: HWF per summer with HWN at the bar; the ``n_label`` summers with most heat-wave days named."""
+    """ERA5 heat waves 1980-2018. (a) every event with onset in ``search_window`` from onset to end (gold: the target
+    year); (b) HWF per summer with HWN at the bar; the ``n_label`` summers with most heat-wave days named."""
+    from util.fcst_init_plotting import fs
     years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
     e = events[events.group == "ERA5"]
     if "change" in seasons:
         seasons = seasons[seasons.change == "main"]
     s = seasons[seasons.group == "ERA5"].set_index("year").reindex(years)
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=figsize or (18, 11), sharey=True, gridspec_kw=dict(width_ratios=(2.2, 1)))
+    fig, axes = _panel_grid(1, 2, figsize=figsize, sharex=False, sharey=True, aspect=1.0, panel_width=8.0,
+                            width_ratios=(2.0, 1.0))
+    ax, bx = axes[0]
     for r in e.itertuples():
         c = "gold" if r.year == cfg.target_year else "tab:red"
-        ax.barh(r.year, r.days, left=r.onset_index + 0.5, height=0.7, color=c, edgecolor="k", lw=0.6)
+        ax.barh(r.year, r.days, left=r.onset_index + 0.5, height=0.7, color=c, edgecolor="k", lw=_lw(0.6))
     k_lo, k_hi = _window(cfg)
     ax.axvspan(k_lo + 0.5, k_hi + 1.5, color="0.93", zorder=0)
-    _date_ticks(ax, cfg)
     ax.set_xlim(0.5, cfg.n_days + 0.5)
-    ax.set_ylabel("year")
-    ax.set_title("ERA5 heat waves (onset to end); grey band: onset window")
-    ax.grid(axis="x", alpha=0.3)
+    _style_panel(ax, cfg, "(a) ERA5 heat waves, onset to end", "year", grid="x")
     top = s.HWF.sort_values(ascending=False).index[:n_label]
     colors = ["gold" if y == cfg.target_year else ("tab:red" if y in top else "0.6") for y in years]
-    bx.barh(years, s.HWF.values, color=colors, edgecolor="k", lw=0.5, height=0.7)
+    bx.barh(years, s.HWF.values, color=colors, edgecolor="k", lw=_lw(0.5), height=0.7)
     for y in years:
         if s.HWN[y] > 0:
             bx.text(s.HWF[y] + 0.4, y, f"{int(s.HWN[y])}" + (f"  ({y})" if y in top else ""), va="center",
-                    fontsize="small")
-    bx.set_xlabel("HWF (days); number: HWN")
-    bx.set_title("heat-wave days per summer")
-    bx.grid(axis="x", alpha=0.3)
+                    fontsize=fs("tick") * 0.8)
+    bx.set_xlim(0, np.nanmax(s.HWF.values) * 1.45)
+    _style_panel(bx, cfg, "(b) Heat-wave days per summer", dates=False, xlabel="HWF (days); number: HWN", grid="x")
     ax.set_ylim(years[0] - 0.8, years[-1] + 0.8)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    ax.invert_yaxis()
+    _shared_legend(fig, [_patch("gold", f"{cfg.target_year}"), _patch("tab:red", "other events / most active summers"),
+                         _patch("0.6", "other summers"), _patch("0.93", "onset window")], title)
     return fig
 
 
@@ -397,23 +402,24 @@ def threshold_choice(cfg, events: pd.DataFrame, series: pd.DataFrame, an: dict) 
     return aspect_summary(asp, cfg, modes=THRESHOLD_MODES)
 
 
-def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict, *, title: str, figsize=None):
+def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict, *, title=None, figsize=None):
     """(a) the model's Tmax drift against ERA5 by lead (climatology minus ERA5's, mean over years); (b)-(f) each
     aspect's ratio to ERA5 with its year-cluster 5-95 % interval: own-climate threshold (filled circle), ERA5
     threshold on raw model temperature (open circle), own climatology + ERA5 threshold height (open square)."""
     styles = {"model": ("o", None), "observed": ("o", "white"), "obs_height": ("s", "white")}
     nm = len(THRESHOLD_MODES)
-    fig, axes = plt.subplots(1, 1 + len(ASPECTS), figsize=figsize or (4.2 * (1 + len(ASPECTS)), 4.8))
-    ax, day = axes[0], np.arange(1, cfg.n_days + 1)
+    npan = 1 + len(ASPECTS)
+    ncol = 2
+    nrow = int(np.ceil(npan / ncol))
+    fig, axes = _panel_grid(nrow, ncol, figsize=figsize, sharex=False, aspect=0.45)
+    ax, day = axes.flat[0], np.arange(1, cfg.n_days + 1)
     for s in cfg.sources:
-        ax.plot(day, ref["drift_TREFHT"].sel(source=s).mean("year"), color=COLORS[s], lw=2, label=labels[s])
+        ax.plot(day, ref["drift_TREFHT"].sel(source=s).mean("year"), color=COLORS[s], lw=_lw(2.2))
     k0, k1 = _window(cfg)
-    ax.axvspan(k0 + 1, k1 + 1, color="0.9", zorder=0)
-    ax.axhline(0, color="0.5", lw=0.8)
-    ax.set_xlabel("lead day (1 = 1 May)")
-    ax.set_title("(a) model minus ERA5 climatology (K)")
-    ax.legend(frameon=False, fontsize="small")
-    for k, (a, ax) in enumerate(zip(ASPECTS, axes[1:])):
+    ax.axvspan(k0 + 1, k1 + 1, color="0.92", zorder=0)
+    _style_panel(ax, cfg, f"(a) Model minus ERA5 {temperature_name(cfg)} climatology", "K", zero=True)
+    ticks = [f"{labels[s]}\n{THRESHOLD_SHORT[m]}" for s in cfg.sources for m in THRESHOLD_MODES]
+    for k, (a, ax) in enumerate(zip(ASPECTS, axes.flat[1:])):
         for j, s in enumerate(cfg.sources):
             for i, mode in enumerate(THRESHOLD_MODES):
                 r = summ[(summ.aspect == a) & (summ.group == s) & (summ.threshold == mode)]
@@ -421,79 +427,76 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
                     continue
                 r = r.iloc[0]
                 marker, mfc = styles[mode]
-                x = nm * j + i
-                ax.errorbar(x, r.vs_era5, yerr=[[r.vs_era5 - r.vs_lo], [r.vs_hi - r.vs_era5]], fmt=marker, ms=9,
-                            color=COLORS[s], mfc=mfc or COLORS[s], mew=1.8, capsize=4)
-        ax.axhline(1, color="k", lw=1)
-        ax.set_xticks(range(nm * len(cfg.sources)))
-        ax.set_xticklabels([f"{labels[s]}\n{THRESHOLD_SHORT[m]}" for s in cfg.sources
-                            for m in THRESHOLD_MODES], fontsize="small", rotation=90)
-        ax.set_title(f"({chr(98 + k)}) {a} / ERA5")
-        ax.grid(axis="y", alpha=0.3)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+                ax.errorbar(nm * j + i, r.vs_era5, yerr=[[r.vs_era5 - r.vs_lo], [r.vs_hi - r.vs_era5]], fmt=marker,
+                            ms=11 * _lw(1.0), color=COLORS[s], mfc=mfc or COLORS[s], mew=_lw(1.8), capsize=5,
+                            elinewidth=_lw(1.6))
+        ax.axhline(1, color="k", lw=_lw(1.0))
+        ax.set_xticks(range(nm * len(cfg.sources)), [t.split("\n")[1] for t in ticks])
+        ax.set_xlim(-0.6, nm * len(cfg.sources) - 0.4)
+        for j, s in enumerate(cfg.sources[1:], start=1):
+            ax.axvline(nm * j - 0.5, color="0.6", lw=_lw(0.8))
+        _style_panel(ax, cfg, f"({chr(98 + k)}) {a}, model / ERA5", "ratio" if (k + 1) % ncol == 0 else "", dates=False,
+                     grid="y")
+    for ax in axes.flat[npan:]:
+        ax.set_visible(False)
+    handles = [_line(COLORS[s], labels[s]) for s in cfg.sources]
+    handles += [_marker(styles[m][0], "0.3", THRESHOLD_LABELS[m], mfc=styles[m][1]) for m in THRESHOLD_MODES]
+    _shared_legend(fig, handles, title)
     return fig
 
 
-def plot_criteria(cfg, summ: pd.DataFrame, labels: dict, *, title: str, figsize=None):
-    """One row per rule (main on top). (a) mean HWF of ERA5 and each source (model threshold); (b) rank correlation
-    of ERA5's year-by-year HWF with the main rule's, and the target year's rank; (c) ACC of the ensemble-mean HWF with
-    its 5-95 % interval; (d) target year: share of members below ERA5's HWF and the forecast's rank among the years."""
+def plot_criteria(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+    """One row per rule (main on top), 2 x 2 panels. (a) mean HWF of ERA5 and each source (model threshold); (b) rank
+    correlation of ERA5's year-by-year HWF with the main rule's, and the target year's rank; (c) ACC of the
+    ensemble-mean HWF with its 5-95 % interval; (d) target year: share of members below ERA5's HWF (filled) and the
+    forecast's rank among the years (open)."""
+    from util.fcst_init_plotting import fs
     changes = list(dict.fromkeys(summ.change))
     y = np.arange(len(changes))[::-1]
     pos = dict(zip(changes, y))
     srcs = list(cfg.sources)
     off = dict(zip(srcs, np.linspace(-0.15, 0.15, len(srcs))))
-    fig, axes = plt.subplots(1, 4, figsize=figsize or (22, 1.0 * len(changes) + 3), sharey=True)
+    ms = 10 * _lw(1.0)
+    fig, axes = _panel_grid(2, 2, figsize=figsize, sharex=False, sharey=True, aspect=0.09 * len(changes) + 0.1)
     e = summ[summ.group == "ERA5"]
-    ax = axes[0]
-    ax.plot([e.mean_HWF[e.change == c].iloc[0] for c in changes], [pos[c] for c in changes], "D", color="k", ms=9,
-            label="ERA5")
+    ax = axes[0, 0]
+    ax.plot([e.mean_HWF[e.change == c].iloc[0] for c in changes], [pos[c] for c in changes], "D", color="k", ms=ms)
     for s in srcs:
         d = summ[summ.group == s].set_index("change")
-        ax.plot(d.mean_HWF.reindex(changes), [pos[c] + off[s] for c in changes], "o", color=COLORS[s], ms=9,
-                label=labels[s])
-    ax.set_xlabel("mean HWF (days per summer)")
-    ax.set_title("(a) heat-wave days per summer")
-    ax.legend(frameon=False, fontsize="small")
-    ax = axes[1]
-    ax.barh([pos[c] for c in changes], [e.hwf_rank_corr_with_main[e.change == c].iloc[0] for c in changes], color="0.6",
+        ax.plot(d.mean_HWF.reindex(changes), [pos[c] + off[s] for c in changes], "o", color=COLORS[s], ms=ms)
+    _style_panel(ax, cfg, "(a) Heat-wave days per summer", dates=False, xlabel="mean HWF (days)", grid="x")
+    ax = axes[0, 1]
+    ax.barh([pos[c] for c in changes], [e.hwf_rank_corr_with_main[e.change == c].iloc[0] for c in changes], color="0.7",
             height=0.5)
     for c in changes:
         r = e[e.change == c].iloc[0]
-        ax.text(0.02, pos[c] + 0.3, f"{cfg.target_year}: rank {int(r.target_HWF_rank)}, {r.target_HWF:.0f} d",
-                fontsize="small", va="center")
+        ax.text(0.03, pos[c], f"{cfg.target_year}: rank {int(r.target_HWF_rank)}, {r.target_HWF:.0f} d",
+                fontsize=fs("tick") * 0.8, va="center")
     ax.set_xlim(0, 1.05)
-    ax.set_xlabel("Spearman r with the main rule")
-    ax.set_title("(b) ERA5: same heat-wave summers?")
-    for k, (col, ttl) in enumerate((("HWF_ACC", "(c) ACC of ensemble-mean HWF"),)):
-        ax = axes[2 + k]
-        for s in srcs:
-            d = summ[summ.group == s].set_index("change").reindex(changes)
-            yy = np.array([pos[c] + off[s] for c in changes])
-            ax.errorbar(d[col], yy, xerr=[d[col] - d[f"{col}_lo"], d[f"{col}_hi"] - d[col]], fmt="o", color=COLORS[s],
-                        ms=8, capsize=3, label=labels[s])
-        ax.axvline(0, color="k", lw=1)
-        ax.set_xlabel("ACC (5-95 %)")
-        ax.set_title(ttl)
-    ax = axes[3]
+    _style_panel(ax, cfg, "(b) ERA5: same heat-wave summers?", dates=False, xlabel="Spearman r with the main rule",
+                 grid="x")
+    ax = axes[1, 0]
     for s in srcs:
         d = summ[summ.group == s].set_index("change").reindex(changes)
         yy = np.array([pos[c] + off[s] for c in changes])
-        ax.plot(d.target_obs_in_ensemble, yy, "o", color=COLORS[s], ms=9, label=f"{labels[s]}: ERA5 in the ensemble")
-        ax.plot(d.target_forecast_rank, yy, "s", mfc="none", color=COLORS[s], ms=9, mew=2,
-                label=f"{labels[s]}: forecast among years")
-    ax.axvline(0.5, color="0.5", ls="--", lw=1)
+        ax.errorbar(d.HWF_ACC, yy, xerr=[d.HWF_ACC - d.HWF_ACC_lo, d.HWF_ACC_hi - d.HWF_ACC], fmt="o", color=COLORS[s],
+                    ms=ms, capsize=4, elinewidth=_lw(1.6))
+    ax.axvline(0, color="k", lw=_lw(1.0))
+    _style_panel(ax, cfg, "(c) ACC of ensemble-mean HWF", dates=False, xlabel="ACC (5-95 %)", grid="x")
+    ax = axes[1, 1]
+    for s in srcs:
+        d = summ[summ.group == s].set_index("change").reindex(changes)
+        yy = np.array([pos[c] + off[s] for c in changes])
+        ax.plot(d.target_obs_in_ensemble, yy, "o", color=COLORS[s], ms=ms)
+        ax.plot(d.target_forecast_rank, yy, "s", mfc="white", color=COLORS[s], ms=ms, mew=_lw(2.0))
+    ax.axvline(0.5, color="0.5", ls="--", lw=_lw(1.0))
     ax.set_xlim(-0.03, 1.03)
-    ax.set_xlabel("share below")
-    ax.set_title(f"(d) {cfg.target_year} HWF")
-    ax.legend(frameon=False, fontsize="x-small", loc="lower left")
-    axes[0].set_yticks(y)
-    axes[0].set_yticklabels(changes)
-    for ax in axes:
-        ax.grid(axis="x", alpha=0.3)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    _style_panel(ax, cfg, f"(d) {cfg.target_year} HWF", dates=False, xlabel="share below", grid="x")
+    axes[0, 0].set_yticks(y, changes)
+    handles = [_marker("D", "k", "ERA5")] + [_line(COLORS[s], labels[s]) for s in srcs]
+    handles += [_marker("o", "0.3", f"(d) ERA5 {cfg.target_year} within the ensemble"),
+                _marker("s", "0.3", "(d) the forecast among the years", mfc="white")]
+    _shared_legend(fig, handles, title)
     return fig
 
 

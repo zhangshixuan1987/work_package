@@ -2200,52 +2200,86 @@ def _lw(width: float) -> float:
     return width * P.FONT_SIZE / 18.0
 
 
-def _panel_grid(nrow: int, ncol: int, *, figsize=None, sharex=True):
-    """Figure and axes for ``nrow`` x ``ncol`` panels of ``PANEL_WIDTH`` x ``PANEL_ASPECT``, constrained layout. The
-    figure is the panels plus room for the text at the current font size, so ``FONTZ`` changes the text, not the
-    panels, and there is no empty margin."""
+def _panel_grid(nrow: int, ncol: int, *, figsize=None, sharex=True, sharey=False, aspect=None, panel_width=None,
+                dates=True, legend=True, width_ratios=None, height_ratios=None):
+    """Figure and axes for ``nrow`` x ``ncol`` panels of ``panel_width`` (default ``PANEL_WIDTH``) x ``aspect``
+    (height / width, default ``PANEL_ASPECT``), constrained layout: the style of every heat-wave figure. The figure is
+    the panels plus room for the text at the current font size, so ``FONTZ`` changes the text, not the panels.
+    ``dates``: the x axis carries the date and lead-day rows (else one x label); ``legend``: room for one shared
+    legend row below (``_shared_legend``); ``width_ratios`` / ``height_ratios`` share the same total size."""
     from util.fcst_init_plotting import fs
     pt = 1 / 72
+    pw = PANEL_WIDTH if panel_width is None else panel_width
+    ph = pw * (PANEL_ASPECT if aspect is None else aspect)
     left = (fs("tick") * 3.2 + fs("label") * 1.6) * pt           # y tick labels and unit label
     title = fs("title") * 1.7 * pt                                # panel title
-    bottom = fs("tick") * 3.4 * pt                                # date and lead-day rows
-    legend = fs("legend") * 2.4 * pt + 0.15                       # one legend row with its box
-    width = ncol * (PANEL_WIDTH + left) + 0.25 * (ncol - 1) + 0.2
-    height = nrow * (PANEL_WIDTH * PANEL_ASPECT + title) + 0.12 * (nrow - 1) + bottom + legend + 0.15
-    fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (width, height), sharex=sharex, squeeze=False,
-                             layout="constrained")
+    bottom = fs("tick") * (3.4 if dates else 1.4) * pt + (0 if dates else fs("label") * 1.8 * pt)
+    leg = fs("legend") * 2.4 * pt + 0.15 if legend else 0.0     # one legend row with its box
+    width = ncol * (pw + left) + 0.25 * (ncol - 1) + 0.2
+    height = nrow * (ph + title) + 0.12 * (nrow - 1) + bottom + leg + 0.15
+    kw = {}
+    if width_ratios is not None:
+        kw["width_ratios"] = width_ratios
+    if height_ratios is not None:
+        kw["height_ratios"] = height_ratios
+    fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (width, height), sharex=sharex, sharey=sharey, squeeze=False,
+                             layout="constrained", gridspec_kw=kw or None)
     fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.03, hspace=0.02)
     return fig, axes
 
 
-def _style_panel(ax, cfg, title: str, ylabel: str = "", *, zero=False):
-    """Common look of the reference figures (fonts from ``fcst_init_plotting.set_font_size``)."""
+def _style_panel(ax, cfg, title: str, ylabel: str = "", *, zero=False, dates=True, xlabel: str = "", grid="both"):
+    """Common look of every heat-wave panel (fonts from ``fcst_init_plotting.set_font_size``): left-aligned title,
+    closed box, light grid; date and lead-day rows when ``dates``, else ``xlabel``."""
     from util.fcst_init_plotting import fs
     if zero:
         ax.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
     ax.set_title(title, fontsize=fs("title"), loc="left")
     if ylabel:
         ax.set_ylabel(ylabel, fontsize=fs("label"))
-    ax.grid(alpha=0.3, lw=_lw(0.6))
+    if grid:
+        ax.grid(alpha=0.3, lw=_lw(0.6), axis=grid)
     ax.tick_params(labelsize=fs("tick"), width=_lw(0.8), length=_lw(4))
     for sp in ax.spines.values():
+        sp.set_visible(True)
         sp.set_linewidth(_lw(0.8))
-    _date_ticks(ax, cfg, every=_HALF_MONTHS)
+    if dates:
+        _date_ticks(ax, cfg, every=_HALF_MONTHS)
+    elif xlabel:
+        ax.set_xlabel(xlabel, fontsize=fs("label"))
 
 
-def _shared_legend(fig, handles, title=None):
+def _shared_legend(fig, handles, title=None, ncol=None):
     """One boxed legend for all panels below them (the rule for every figure with a shared legend); an overall
     title only when ``title`` is given (none by default)."""
     from util.fcst_init_plotting import LEGEND_BOX, fs
     if title:
         fig.suptitle(title, fontsize=fs("suptitle"))
     import re
-    entry_in = [(len(re.sub(r"\$[^$]*\$", "x", h.get_label())) * 0.52 + 3.4) * fs("legend") / 72
-                for h in handles]                                  # text + handle + gap, inches
-    rows = max(1, int(np.ceil(sum(entry_in) / (0.95 * fig.get_figwidth()))))   # as few rows as fit
-    ncol = int(np.ceil(len(handles) / rows))
-    fig.legend(handles=handles, loc="outside lower center", ncol=ncol, fontsize=fs("legend"), handlelength=2.2,
-               columnspacing=1.6, **LEGEND_BOX)
+    if ncol is None:
+        entry_in = [(len(re.sub(r"\$[^$]*\$", "x", h.get_label())) * 0.6 + 4.4) * fs("legend") / 72
+                    for h in handles]                                  # text + handle + gap, inches
+        rows = max(1, int(np.ceil(sum(entry_in) / (0.95 * fig.get_figwidth()))))   # as few rows as fit
+        ncol = int(np.ceil(len(handles) / rows))
+    renderer = fig.canvas.get_renderer()
+    while True:                                                        # fewer columns until the drawn legend fits
+        leg = fig.legend(handles=handles, loc="outside lower center", ncol=ncol, fontsize=fs("legend"),
+                         handlelength=2.2, columnspacing=1.6, **LEGEND_BOX)
+        if ncol == 1 or leg.get_window_extent(renderer).width <= 0.97 * fig.get_figwidth() * fig.dpi:
+            return leg
+        leg.remove()
+        ncol -= 1
+
+
+def _patch(color, label, **kw):
+    from matplotlib.patches import Patch
+    return Patch(facecolor=color, label=label, **kw)
+
+
+def _marker(marker, color, label, *, mfc=None, ms=10, mew=1.6):
+    from matplotlib.lines import Line2D
+    return Line2D([], [], ls="none", marker=marker, color=color, mfc=mfc or color, mec=color if mfc != "white" else color,
+                  ms=ms * _lw(1.0), mew=_lw(mew), label=label)
 
 
 def _line(color, label, **kw):
