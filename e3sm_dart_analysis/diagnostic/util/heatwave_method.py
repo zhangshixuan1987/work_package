@@ -429,8 +429,8 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
                 r = r.iloc[0]
                 marker, mfc = styles[mode]
                 ax.errorbar(nm * j + i, r.vs_era5, yerr=[[r.vs_era5 - r.vs_lo], [r.vs_hi - r.vs_era5]], fmt=marker,
-                            ms=11 * _lw(1.0), color=COLORS[s], mfc=mfc or COLORS[s], mew=_lw(1.8), capsize=5,
-                            elinewidth=_lw(1.6))
+                            ms=14 * _lw(1.0), color=COLORS[s], mfc=mfc or COLORS[s], mew=_lw(2.6), capsize=10,
+                            elinewidth=_lw(2.6), capthick=_lw(2.6))
         ax.axhline(1, color="k", lw=_lw(1.0))
         ax.set_xticks(range(nm * len(cfg.sources)), ticks, fontsize=fs("tick") * 0.85)
         ax.set_xlim(-0.6, nm * len(cfg.sources) - 0.4)
@@ -441,7 +441,8 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
     for ax in axes.flat[npan:]:
         ax.set_visible(False)
     handles = [_line(COLORS[s], labels[s]) for s in cfg.sources]
-    handles += [_marker(styles[m][0], "0.3", THRESHOLD_LABELS[m], mfc=styles[m][1]) for m in THRESHOLD_MODES]
+    handles += [_marker(styles[m][0], "0.3", THRESHOLD_LABELS[m], mfc=styles[m][1], ms=12, mew=2.6)
+                for m in THRESHOLD_MODES]
     _shared_legend(fig, handles, title)
     return fig
 

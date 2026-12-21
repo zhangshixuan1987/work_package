@@ -2439,8 +2439,9 @@ def _group_errorbars(ax, cfg, rows: pd.DataFrame, labels: dict, *, value="value"
         if r.empty or (skip_era5 and g == "ERA5") or not np.isfinite(r[value].iloc[0]):
             continue
         r, c = r.iloc[0], COLORS[g]
-        ax.errorbar(k, r[value], yerr=[[r[value] - r[lo]], [r[hi] - r[value]]], fmt="o", ms=9, color=c, capsize=4,
-                    mfc=c if mode == "model" or g == "ERA5" else "white", mew=1.8,
+        ax.errorbar(k, r[value], yerr=[[r[value] - r[lo]], [r[hi] - r[value]]], fmt="o", ms=14 * _lw(1.0), color=c, capsize=10,
+                    mfc=c if mode == "model" or g == "ERA5" else "white", mew=_lw(2.6), elinewidth=_lw(2.6),
+                    capthick=_lw(2.6),
                     marker="s" if mode == "obs_height" and g != "ERA5" else "o")
     ax.set_xticks(range(len(groups)))
     ax.set_xticklabels(["ERA5"] + [labels[g] + (f"\n{THRESHOLD_SHORT[m]}" if both else "")
