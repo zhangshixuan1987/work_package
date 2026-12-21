@@ -465,13 +465,23 @@ def add_onset_flags(cfg, events: pd.DataFrame, an: dict) -> pd.DataFrame:
 
 def onset_sample(events: pd.DataFrame, cfg, sample: str | None = None) -> pd.DataFrame:
     """The events of the onset analyses: ``sample`` (default ``cfg.onset_sample``) "isolated" keeps the onsets
-    with a clean pre-onset window (``add_onset_flags``), "all" every event."""
+    with a clean pre-onset window (``add_onset_flags``), "all" every event. The target event (``target_event``)
+    is a reference, not a sample member: the 2012 CTX90 onset (23 June) follows a 17-20 June event and is not
+    isolated; it is shown against the sample, never added to it."""
     sample = sample or cfg.onset_sample
     if sample == "all":
         return events
     if sample == "isolated":
         return events[events.isolated.astype(bool)]
     raise ValueError(f"unknown onset sample {sample!r}: 'isolated' or 'all'")
+
+
+def target_event(events: pd.DataFrame, cfg) -> pd.DataFrame:
+    """The ERA5 event of ``target_year`` whose days include ``diag_event`` (one row; as
+    ``heatwave_member_diagnosis.reference_event``): the reference of every Part 2 figure."""
+    k = _mmdd_index(cfg, cfg.diag_event)
+    e = events[(events.group == "ERA5") & (events.year == cfg.target_year)]
+    return e[(e.onset_index <= k) & (e.onset_index + e.days > k)].head(1)
 
 
 ONSET_VARIANTS = ("main", "all onsets", "1-day gaps bridged", "June onsets", "July onsets", "ending by 31 July")
@@ -607,6 +617,8 @@ EVENT_METRICS = {
     "conus_z500": ("CONUS-mean Z500", [("zdom_pre", "pre-onset CONUS-mean Z500 (m)"),
                                        ("zdom_phase", "onset-phase CONUS-mean Z500 (m)")]),
 }
+ONSET_EVENT_METRICS = ("antecedent_rain", "soil_water", "evaporative_fraction", "sensible_heat", "ridge_box",
+                       "ridge_eddy", "conus_z500")   # Part 2 metrics (21, 22): summarised on the onset sample
 
 
 def representation_summary(events: pd.DataFrame, series: pd.DataFrame, cfg, years=None, metrics=None,
@@ -1899,9 +1911,20 @@ class HeatwaveHistory:
         if name not in EVENT_METRICS:
             raise ValueError(f"unknown event metric {name!r}; one of {list(EVENT_METRICS)}")
         f, cols = f"history_metric_{name}.csv", [c for c, _ in EVENT_METRICS[name][1]]
+        if name in ONSET_EVENT_METRICS:                                    # Part 2: the onset sample
+            return cached_table(self.data_dir / f,
+                                lambda: representation_summary(onset_sample(self.events(), self.cfg), self.series(),
+                                                               self.cfg, metrics=cols),
+                                self.onset_stamp, force=self._force("event_metric", f))
         return cached_table(self.data_dir / f,
                             lambda: representation_summary(self.events(), self.series(), self.cfg, metrics=cols),
                             self.product_stamp, force=self._force("event_metric", f))
+
+    def onset_pf(self) -> pd.DataFrame:
+        """``phase_fluxes`` of the onset sample (``onset_sample``)."""
+        pf = self.phase_fluxes()
+        keys = ["group", "threshold", "year", "member", "onset_index"]
+        return pf.merge(onset_sample(self.events(), self.cfg)[keys], on=keys)
 
     def phase_fluxes(self) -> pd.DataFrame:
         """ERA5 and model-threshold member events with the pre / onset / post fluxes (``phase_fluxes``)."""
@@ -1911,10 +1934,10 @@ class HeatwaveHistory:
 
     def calendar_matched(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Model against ERA5 events, as they are and reweighted to ERA5's onset calendar, and the onset-bin
-        distributions (``calendar_matched_summary``, ``onset_distribution``)."""
-        pf = self.phase_fluxes()
+        distributions (``calendar_matched_summary``, ``onset_distribution``), on the onset sample."""
+        pf = self.onset_pf()
         summ = cached_table(self.data_dir / "history_calendar_matched.csv",
-                            lambda: calendar_matched_summary(self.cfg, pf), self.event_stamp + "|calmatch1",
+                            lambda: calendar_matched_summary(self.cfg, pf), self.onset_stamp + "|calmatch1",
                             force=self._force("calendar_matched"))
         return summ, onset_distribution(self.cfg, pf)
 
@@ -1927,12 +1950,13 @@ class HeatwaveHistory:
 
     def soil_composites(self) -> tuple[xr.Dataset, pd.DataFrame]:
         """``soil_composites`` (history_soil_composites.nc, history_soil_preonset.csv): 0-100 cm (root-zone proxy)
-        and 0-10 cm soil water around the onset, full and common samples."""
+        and 0-10 cm soil water around the onset, full and common samples, of the onset sample."""
         from util.heatwave_member_fields import MemberFields
         mf = MemberFields(self)
-        stamp = self.event_stamp + mf.land_stamp + "|soil1"
+        stamp = self.onset_stamp + mf.land_stamp + "|soil1"
         if not hasattr(self, "_soil"):
-            build = lambda: soil_composites(self.cfg, self.events(), soil_series(self.model(), self.obs(), mf.land()))
+            build = lambda: soil_composites(self.cfg, onset_sample(self.events(), self.cfg),
+                                            soil_series(self.model(), self.obs(), mf.land()))
             force = self._force("soil_composites")
             path, tpath = self.data_dir / "history_soil_composites.nc", self.data_dir / "history_soil_preonset.csv"
             box = {}
@@ -2987,7 +3011,7 @@ def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str =
                 if r.empty:
                     continue
                 r = r.iloc[0]
-                ax.errorbar(x + 0.2 * k, r.model, yerr=[[r.vs_era5 - r.vs_lo], [r.vs_hi - r.vs_era5]], fmt="o", ms=8,
+                ax.errorbar(x + 0.2 * k, r.model, yerr=[[max(r.vs_era5 - r.vs_lo, 0)], [max(r.vs_hi - r.vs_era5, 0)]], fmt="o", ms=8,
                             color=COLORS[s], capsize=4, label=labels[s] if x == 0 else None)
         ax.set_xticks(range(len(phases)))
         ax.set_xticklabels(["week before" if p == "pre" else "onset week" if p == "onset" else
@@ -3073,7 +3097,7 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
            "plot_reference_compatibility", "plot_absolute_climatology", "temperature_name", "plot_event_metric", "plot_aspects", "plot_aspect_years", "plot_event_temperature", "plot_composites", "plot_onset_skill",
            "plot_activity_skill", "plot_2012", "add_event_mean", "SOIL_VARS", "SOIL_LABELS", "soil_series",
            "soil_common_years", "soil_composites", "soil_summary", "plot_soil_composites", "run_onsets", "onset_forecast",
-           "onset_forecast_summary", "plot_onset_forecast", "add_onset_flags", "onset_sample", "ONSET_VARIANTS",
+           "onset_forecast_summary", "plot_onset_forecast", "add_onset_flags", "onset_sample", "target_event", "ONSET_VARIANTS",
            "onset_variant_events", "onset_robustness"]
 
 

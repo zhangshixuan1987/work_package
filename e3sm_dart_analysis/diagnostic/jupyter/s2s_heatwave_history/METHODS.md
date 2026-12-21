@@ -387,10 +387,11 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
   and HWA 16-19 % too strong (1.07-1.27); 2012 ERA5 3 events, 24 days, longest 11.
 * **Implication: the onset is represented (too strongly with the daily maximum), observed events are poorly timed**
   for both sources. With its own threshold the model has ERA5's frequency, duration, rain/EF preconditioning and
-  nearly its eddy ridge; the warming across the onset is 14-16 % too strong for the daily maximum (1.07-1.09 with
-  intervals including 1 for the daily mean) and the onset-phase intensity 22-25 % (15-20 %) too strong. The
-  onset-phase excess of the box index (+14-15 m) is half a CONUS-wide height rise (+6-7 m) that grows through the
-  event, consistent with a warmer, thicker column over a wider area; the eddy ridge is only +5 m stronger. Before
+  a somewhat stronger eddy ridge; the warming across the onset is 14-16 % too strong for the daily maximum (1.07-1.09
+  with intervals including 1 for the daily mean) and the onset-phase intensity 22-25 % (15-20 %) too strong. On the
+  isolated onsets (Part 2) the onset-phase eddy ridge is +7 m stronger (intervals excluding 0) and the box (+14 m) and
+  CONUS-mean (+3-4 m) excesses include 0; with every onset the box excess (+14-15 m) is half a CONUS-wide height rise
+  (+6-7 m), consistent with a warmer, thicker column when onsets follow earlier events. Before
   onset the model soil dries later than ERA5's (most of it in the final week): model onsets lean on the atmosphere
   more than on weeks of land drying. It does not place the observed events at 1-3-month leads: matched - chance is
   zero, BSS below zero, members do not warm at the observed onsets. The implication rule of section 1 classifies both
@@ -408,13 +409,14 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
   lower bound for the F20TR runs, and ocean-atmosphere feedbacks present here are absent from the F20TR runs.
 * **Onset calendar and phases (23, 2026-12-16;** `history_calendar_matched.csv`, `history_phase_fluxes.pdf`). Member
   events reweighted to ERA5's onset calendar (10-day bins, weights p_ERA5 / p_source, recomputed in every resample)
-  differ from the unweighted ones by less than their intervals (warming ratio by 0.005 [CTM90 0.03] at most): no
+  differ from the unweighted ones by less than their intervals (warming ratio by 0.02 [CTM90, every onset, 0.03] at most): no
   difference above is a seasonal shift. EF realism is limited to the pre-onset anomaly (+0.01, interval including
   0). Absolute EF is 0.09-0.10 lower than ERA5's in the week before, the onset week and the week after (ERA5's fluxes
-  are model products too). In the onset week the model's EF anomaly is -0.08 / -0.06 against ERA5's -0.03 and its
-  latent heat anomaly -14 / -12 against +1 W m-2 (difference intervals exclude 0); the week after, the anomalies agree.
+  are model products too). In the onset week the model's EF anomaly is -0.08 / -0.06 against ERA5's -0.01 and its
+  latent heat anomaly -13 / -12 against +1 W m-2 (difference intervals exclude 0); the week after, the anomalies agree.
+  Isolated onsets; with every onset the flux results are the same (ERA5 onset-week EF -0.03).
   The model's stronger onset warming comes with a stronger drop in evaporation.
-  Daily mean: the same (onset-week EF -0.08 / -0.06 against -0.03).
+  Daily mean (every onset): the same (onset-week EF -0.08 / -0.06 against -0.03).
 * **2012 is not an exceptional forecast failure**: its forecast sits near the median of the other observed events
   (matched - chance percentile 0.47 E3SM-Reanalysis, 0.30 E3SM-FOSIRL). What is exceptional is **the observed event**
   (`history_2012_ranking.csv`). One population: the 31 ERA5 events with onset in June-July, i.e. the 30 events of
@@ -479,9 +481,11 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
   93-94°W at +3 to +5. The model's is at 96.7-97.0°W at onset (+2.3-2.6°, 5-95 % 0.4-4.5) and about 1 K warmer on
   every day. Linked local onsets go from west and north to east and south in all three. Robust in every variant
   except June onsets alone (track offset).
-* **Soil layers (21; pre-onset week, lags -7..-1, median).** ERA5-Land 0-100 cm -9.9 kg m-2 (34th percentile; 34
-  events) against -5.0 / -5.8 (30th / 26th); 0-10 cm -2.5 (24th) against -1.1 / -1.3 (29th / 23rd). Percentiles are
-  comparable; the kg m-2 anomalies are about half (ELM's root zone varies less). Common sample: ERA5 -9.3 kg m-2.
+* **Soil layers (21; isolated onsets, pre-onset week, lags -7..-1, median).** ERA5-Land 0-100 cm -5.1 kg m-2 (37th
+  percentile; 27 events in 18 years) against -3.5 / -4.3 (37th / 33rd); 0-10 cm -1.7 (32nd) against -0.7 / -1.0 (36th
+  / 31st). Percentiles are comparable; the kg m-2 anomalies are about two-thirds (ELM's root zone varies less).
+  Common sample: ERA5 -5.3 kg m-2. With every onset ERA5-Land is drier (-9.9 kg m-2, 34th): the onsets that follow an
+  earlier event are the driest.
 * **Observed-onset assessment (24).** At +-7 days P = 0.21 / 0.24 against a calendar chance of 0.18 / 0.19
   (P - chance +0.02 [-0.04, 0.08] / +0.06 [-0.00, 0.11]); mistimed 0.38 / 0.30, no event 0.42 / 0.46: misses
   dominate. Secondary pair -0.04 / +0.02. 2012: E3SM-Reanalysis 0.6 (23 June; chance 0.17) and 0.5 (16 July) at +-7 days
@@ -569,21 +573,23 @@ to the event are selected the same way, and ERA5's residual minus their median (
 model's relation misses. 31's alignment views and other-year chance baseline are not repeated per event.
 Across-event relations: Spearman r with permutation p (events share years: indicative).
 
-**Results (2026-12-15).** Daily maximum, 34 events [daily mean, 31 events]; median and 5-95 % over events, 2012
-(23 Jun event [27 Jun]) and its percentile.
+**Results (2026-12-21, isolated onsets).** Daily maximum, the 27 isolated ERA5 onsets [daily mean, every onset, 31
+events]; median and 5-95 % over events, 2012 (23 Jun event [27 Jun]) and its percentile against them. The 2012 CTX90
+event follows a 17-20 June event by two days and is not isolated: a reference, not a sample member. With every event
+(34) the medians move by at most 0.2 K and the 2012 percentiles by at most 0.06.
 
 | Metric | Events | 2012 | Reading |
 |---|---|---|---|
-| matched - chance (+-5 d) | -0.02 (-0.14 to +0.15) [+0.01] | +0.11, 88th [+0.11, 90th] | no timing information in general; 2012 among the better |
-| member median warming at the observed onset | 0.2 K, 6 % of ERA5's | 0.96 K [-0.40 K] | observed onsets are not forecast |
-| ridge members of 20 | 4 (0-10); none in 4 of 30 events [3; 6] | 0, 7th [2] | 2012's circulation miss is rare; its ERA5 eddy ridge +52 m is at the 93rd percentile |
-| land members of 20 | 6 (2-11) [7] | 5 [8] | typical, although ERA5 2012 EF and soil water are at the 10th [5-8th] percentile |
-| ridge and land members | 1; none in 14 of 34 events [0; 17 of 31] | 0 | the joint state is rare everywhere |
-| ERA5 residual (ridge + EF) | +1.65 K (-0.5 to +3.5) [+1.04 K] | +2.2 K, 75th [+2.3 K, 89th] | |
-| matched members' residual | +1.88 K [+1.42 K] | +1.6 K [+1.3 K] | selection gives as much as ERA5's residual |
-| ERA5 beyond the matched members | -0.56 K (-2.5 to +2.2) [-0.33 K] | +0.59 K, 82nd [+0.94 K, 91st] | |
-| r(ERA5 excess, pre-onset EF / soil water) | -0.10 / -0.14 (p 0.6 / 0.5) [+0.19 / +0.10] | | no sign of a too-weak land response |
-| r(ERA5 residual, ERA5 eddy ridge) | -0.39 (p 0.03) [-0.40] | | stronger ridges leave less unexplained |
+| matched - chance (+-5 d) | -0.03 (-0.13 to +0.15) [+0.01] | +0.11, 87th [+0.11, 90th] | no timing information in general; 2012 among the better |
+| member median warming at the observed onset | 0.2 K | 0.96 K [-0.40 K] | observed onsets are not forecast |
+| ridge members of 20 | 4 (0-10); none in 3 of 23 events [3; 6] | 0, 6th [2] | 2012's circulation miss is rare; its ERA5 eddy ridge +52 m is at the 93rd percentile |
+| land members of 20 | 5 (2-11) [7] | 5 [8] | typical, although ERA5 2012 EF and soil water are at the 7th and 11th [5-8th] percentile |
+| ridge and land members | 1; none in 13 of 27 events [0; 17 of 31] | 0 | the joint state is rare everywhere |
+| ERA5 residual (ridge + EF) | +1.46 K (-0.7 to +3.6) [+1.04 K] | +2.2 K, 74th [+2.3 K, 89th] | |
+| matched members' residual | +1.77 K [+1.42 K] | +1.6 K [+1.3 K] | selection gives as much as ERA5's residual |
+| ERA5 beyond the matched members | -0.50 K (-2.6 to +2.2) [-0.33 K] | +0.59 K, 83rd [+0.94 K, 91st] | |
+| r(ERA5 excess, pre-onset EF / soil water) | -0.07 / -0.16 (p 0.7 / 0.4) [+0.19 / +0.10] | | no sign of a too-weak land response |
+| r(ERA5 residual, ERA5 eddy ridge) | -0.41 (p 0.04) [-0.40] | | stronger ridges leave less unexplained |
 
 * **Reading.** The features of the 2012 forecast are those of most observed events (chance timing, little warming at
   the observed onset, land members as often as elsewhere), except the circulation: 2012 needs one of the strongest
@@ -593,19 +599,21 @@ Across-event relations: Spearman r with permutation p (events share years: indic
   this excess does not grow with pre-onset dryness: the 2012 forecast lacks the land state (31, 32), not the land
   response.
 **Selection controls (5b of 26).** Residual of the onset-phase T2m against the model's regression, median and
-year-resampled 5-95 %; difference from ERA5's events on the same resampled years [daily mean].
+year-resampled 5-95 %; difference from ERA5's events on the same resampled years; isolated onsets [daily mean, every onset].
 
 | Sample | n | Median residual | Minus ERA5 events | r(residual, pre-onset EF) |
 |---|---|---|---|---|
-| ERA5 events | 34 [31] | +1.64 K (1.23-2.04) [+1.04] | | -0.12 [+0.09] |
-| all members, observed dates (no selection) | 680 | +0.38 K | -1.27 (-1.72 to -0.82) [-0.75] | -0.01 |
-| matched members, observed dates | 111 | +1.97 K | +0.32 (-0.29 to +0.85) [+0.40] | +0.25 |
-| model own events | 668 | +1.84 K | +0.20 (-0.23 to +0.65) [+0.42, 0.10-0.66] | +0.20 |
-| own events, season-matched (+-7 d) | (weighted) | +1.86 K | +0.22 (-0.23 to +0.66) [+0.42] | +0.21 |
-| own events, intensity-matched | 529 | +1.66 K | +0.02 (-0.39 to +0.46) [+0.29, -0.01 to +0.51] | +0.26 |
+| ERA5 events | 27 [31] | +1.46 K (1.00-2.04) [+1.04] | | -0.06 [+0.09] |
+| all members, observed dates (no selection) | 540 | +0.28 K | -1.18 (-1.77 to -0.91) [-0.75] | -0.00 |
+| matched members, observed dates | 78 | +1.74 K | +0.27 (-0.35 to +0.63) [+0.40] | +0.25 |
+| model own events | 533 | +1.80 K | +0.33 (-0.29 to +0.77) [+0.42, 0.10-0.66] | +0.24 |
+| own events, season-matched (+-7 d) | (weighted) | +1.79 K | +0.32 (-0.31 to +0.75) [+0.42] | +0.27 |
+| own events, intensity-matched | 371 | +1.58 K | +0.11 (-0.51 to +0.54) [+0.29, -0.01 to +0.51] | +0.28 |
+
+With every event (34 ERA5, all own events): ERA5 +1.64 K, own events +1.84 K (+0.20, -0.23 to +0.65), intensity-matched +1.66 K (+0.02).
 
 Rules: matched - chance near 0 at +-3 / 5 / 7 days (2012 +0.04 / +0.11 / +0.14); ridge members at 50 / 75 / 90 % of
-ERA5's eddy ridge: median 6 / 4 / 3, 2012 4 / 0 / 0, events with none 0 / 4 / 4 (of 30).
+ERA5's eddy ridge: median 6 / 4 / 3, 2012 4 / 0 / 0, events with none 0 / 3 / 3 (of 23).
 
 * **Reading (H4 supported, H3 not contradicted).** Selected the same way, the model's events exceed its regression
   as much as ERA5's do; the apparent deficit appears only against unselected members. Within ERA5 and within the
@@ -713,9 +721,9 @@ residual rows are for the daily maximum with the daily mean in brackets.
 | | Test | Result (daily maximum) | Status |
 |---|---|---|---|
 | H1 aggregation | 14, 24: seasonal HWF / HWN, weekly hot days, June-July hot days, heat wave days, mean anomaly | seasonal HWF ACC 0.27 / 0.11, ROC 0.62 / 0.52, HWN ACC 0.21 / 0.21, CRPSS about 0; June-July hot days ACC 0.32 / 0.24 (detrended 0.28 / 0.18), mean anomaly 0.35 / 0.37; weekly hot days positive in June (peak week of 22 Jun, 0.41 / 0.31), none in July; CRPSS 0.01-0.07; onset timing matched - chance -0.02 | supported: weak seasonal information, no onset timing |
-| H2 conditional representation | 10-12, 20-23: events on the model's own threshold, calendar-matched | frequency and duration as ERA5; onset warming 14-17 % stronger, onset-phase and peak T 22-25 % warmer; eddy ridge close; pre-onset EF anomaly as ERA5, onset-week evaporation drop larger; absolute EF 0.1 lower throughout | supported, with excessive warming |
+| H2 conditional representation | 10-12, 20-23: events on the model's own threshold, calendar-matched | frequency and duration as ERA5; onset warming 14-17 % stronger, onset-phase and peak T 22-25 % warmer; eddy ridge +7 m (isolated onsets), heated area 2.5° east of ERA5's at onset (20); pre-onset EF anomaly as ERA5, onset-week evaporation drop larger; absolute EF 0.1 lower throughout | supported, with excessive warming |
 | H3 state vs response | 25 cross-validation, 32 land and circulation, 26 per event | model slopes predict ERA5 out of sample as well as ERA5's own (RMSE 1.44 / 1.44 K; dry tail 1.49 / 1.54 K) with members covering the dry tail; 2012 members lack the observed ridge (none at 75 %) and the observed root-zone deficit (initial +1.4 SD, evolution +1.3 SD) | supported: missing state; no clear evidence of a deficient response |
-| H4 selection | 26 selection controls | ERA5 events +1.64 K above the regression, model own events +1.84 K (difference +0.20, -0.23 to +0.65), unselected members +0.38 K | supported |
+| H4 selection | 26 selection controls (isolated onsets) | ERA5 events +1.46 K above the regression, model own events +1.80 K (difference +0.33, -0.29 to +0.77), unselected members +0.28 K; every event: +1.64 / +1.84 K | supported |
 
 **CTM90 sensitivity** (daily mean; a bounded check in `CTM90/`, not a parallel storyline: the manuscript uses
 CTX90). Rows on 2012 depend on its onset date (23 June CTX90, 27 June CTM90), so the 01 criteria summary does not by
@@ -726,8 +734,8 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 | ERA5 events / 2012 onset and duration | 34; 23 Jun, 15 days | 31; 27 Jun, 11 days | onset date differs by 4 days (section 0 anchors) |
 | onset warming ratio, model / ERA5 (11) | 1.15-1.17 (lower bounds 0.97-1.03) | 1.07-1.09 (intervals include 1) | excess smaller for the daily mean |
 | HWM / HWA excess (10) | 22-25 % | 16-19 % | yes |
-| calendar matching changes (23) | <= 0.005 in the warming ratio | <= 0.03 | yes |
-| onset-week EF anomaly, model / ERA5 (23) | -0.08 / -0.06 against -0.03 | -0.08 / -0.06 against -0.03 | yes |
+| calendar matching changes (23) | <= 0.02 in the warming ratio (isolated onsets; 0.005 every onset) | <= 0.03 | yes |
+| onset-week EF anomaly, model / ERA5 (23) | -0.08 / -0.06 against -0.01 (isolated; -0.03 every onset) | -0.08 / -0.06 against -0.03 | yes |
 | seasonal HWF ACC (14; 01 criteria) | 0.27 / 0.11 | 0.27 / 0.13 | yes (E3SM-Reanalysis 0.21-0.28 under every rule change, E3SM-FOSIRL -0.02-0.23) |
 | 2012 seasonal forecast rank, HWF (30; 01 criteria) | 1.00 / 0.63; ERA5 above every member | 0.99 / 0.58; ERA5 above every member | yes, under every rule change |
 | June-July hot days ACC (14) | 0.32 / 0.24 | 0.28 / 0.24 | yes |
@@ -742,8 +750,8 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 | 2012 members reaching 75 % of the ridge (31) | 0 | 2 | near the rule's edge |
 | circulation, land and energy on fixed windows (32) | | | identical by design |
 | held-out extension, ERA5 / model event residual (32) | +1.63 to +0.73 / +1.84 to +1.37 K | +1.04 to +0.60 / +1.44 to +1.15 K | yes |
-| model own events minus ERA5 events (26) | +0.20 K (-0.23 to +0.65) | +0.42 K (0.10 to 0.66) | small model excess for the daily mean |
-| intensity-matched minus ERA5 events (26) | +0.02 K (-0.39 to +0.46) | +0.29 K (-0.01 to +0.51) | yes, within intervals |
+| model own events minus ERA5 events (26) | +0.20 K (-0.23 to +0.65) every onset; +0.33 K (-0.29 to +0.77) isolated | +0.42 K (0.10 to 0.66) | small model excess for the daily mean |
+| intensity-matched minus ERA5 events (26) | +0.02 K (-0.39 to +0.46) every onset; +0.11 K isolated | +0.29 K (-0.01 to +0.51) | yes, within intervals |
 | residual vs pre-onset EF, ERA5 / model own events (26) | -0.12 / +0.20 | +0.09 / +0.14 | no growth for dry onsets in either |
 
 * The conclusions hold for both definitions. The excess onset warming is smaller with the daily mean. The selection

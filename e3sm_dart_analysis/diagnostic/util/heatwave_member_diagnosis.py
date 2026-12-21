@@ -525,10 +525,13 @@ def _boot_years_md(years, n_boot, seed=0):
     return [rng.choice(uniq, uniq.size) for _ in range(n_boot)]
 
 
-def criteria_sensitivity(cfg, mem: pd.DataFrame, event: str | None, fractions=(0.5, 0.75, 0.9)) -> pd.DataFrame:
+def criteria_sensitivity(cfg, mem: pd.DataFrame, event: str | None, fractions=(0.5, 0.75, 0.9),
+                         sample_events=None) -> pd.DataFrame:
     """Sensitivity of 08's counts to the rules: per timing tolerance (``diag_tolerances``) the median matched -
     chance, the matched members' median residual and ERA5's excess over it (all events; and the target event);
-    per ridge fraction the median number of ridge members, the events with none and the target event's count."""
+    per ridge fraction the median number of ridge members, the events with none and the target event's count.
+    ``sample_events``: the event labels the medians run over (default all); the target is read from every row."""
+    keep = (lambda x: x) if sample_events is None else (lambda x: x[x.index.isin(list(sample_events))])
     rows = []
     m, e = mem[mem.group != "ERA5"], mem[mem.group == "ERA5"].set_index("event")
     for tol in cfg.diag_tolerances:
@@ -536,9 +539,9 @@ def criteria_sensitivity(cfg, mem: pd.DataFrame, event: str | None, fractions=(0
         mmc = g.apply(lambda d: (d[f"status_{tol}"] == "matched").mean() - d[f"chance_{tol}"].mean())
         mres = g.apply(lambda d: d.loc[d[f"status_{tol}"] == "matched", "residual"].median())
         exc = e.residual.reindex(mres.index) - mres
-        rows.append(dict(rule=f"timing +-{tol} d", median_matched_minus_chance=mmc.median(),
-                         median_matched_residual=mres.median(), median_era5_excess=exc.median(),
-                         events_with_matched=int(mres.notna().sum()),
+        rows.append(dict(rule=f"timing +-{tol} d", median_matched_minus_chance=keep(mmc).median(),
+                         median_matched_residual=keep(mres).median(), median_era5_excess=keep(exc).median(),
+                         events_with_matched=int(keep(mres).notna().sum()),
                          target_matched_minus_chance=mmc.get(event, np.nan), target_era5_excess=exc.get(event, np.nan)))
     for fr in fractions:
         cnt = {}
@@ -546,8 +549,9 @@ def criteria_sensitivity(cfg, mem: pd.DataFrame, event: str | None, fractions=(0
             ee = e.loc[ev, "eddy_phase"]
             cnt[ev] = int((d.eddy_phase >= fr * ee).sum()) if ee > 0 else np.nan
         c = pd.Series(cnt)
-        rows.append(dict(rule=f"ridge >= {fr:.0%} of ERA5", median_ridge_members=c.median(),
-                         events_with_none=int((c == 0).sum()), events_counted=int(c.notna().sum()),
+        cs = keep(c)
+        rows.append(dict(rule=f"ridge >= {fr:.0%} of ERA5", median_ridge_members=cs.median(),
+                         events_with_none=int((cs == 0).sum()), events_counted=int(cs.notna().sum()),
                          target_ridge_members=c.get(event, np.nan)))
     return pd.DataFrame(rows)
 
@@ -607,11 +611,17 @@ def _perm_spearman(x, y, n: int = 5000, seed: int = 0):
     return r, float((np.abs(null) >= abs(r)).mean()), int(ok.sum())
 
 
-def event_diagnosis_summary(cfg, summ: pd.DataFrame, event: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+def event_diagnosis_summary(cfg, summ: pd.DataFrame, event: str | None = None,
+                            sample_events=None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(1) Each metric over all events: median, 5-95 %, and the percentile of ``event`` (default the target-year
     event of ``diag_event``); (2) across events, Spearman r (permutation p) of the ERA5 residual with ERA5's
     preconditioning (pre-onset EF, soil water, antecedent rain) and of the timing and warming metrics with the
-    ridge and land member counts. Events overlap in years (several per summer): read the p-values as indicative."""
+    ridge and land member counts. Events overlap in years (several per summer): read the p-values as indicative.
+    ``sample_events``: the event labels of the distribution and the relations (default all); the target ``event``
+    is read from every row, so it can lie outside the sample (its percentile is then against the sample)."""
+    full = summ
+    if sample_events is not None:
+        summ = summ[summ.event.isin(list(sample_events))]
     metrics = ["matched_minus_chance", "warming_ratio", "member_warming", "ridge_members", "land_members",
                "both_members", "era5_eddy_phase", "member_eddy_phase", "era5_EF_pre", "era5_SM_pre", "era5_residual",
                "era5_residual_sd", "member_residual", "matched_member_residual", "era5_excess_residual"]
@@ -619,7 +629,7 @@ def event_diagnosis_summary(cfg, summ: pd.DataFrame, event: str | None = None) -
     for k in metrics:
         v = summ[k].astype(float).values
         f = v[np.isfinite(v)]
-        x = float(summ.loc[summ.event == event, k].iloc[0]) if event is not None and (summ.event == event).any() else np.nan
+        x = float(full.loc[full.event == event, k].iloc[0]) if event is not None and (full.event == event).any() else np.nan
         rows.append(dict(metric=k, n_events=f.size, median=np.median(f) if f.size else np.nan,
                          lo=np.quantile(f, 0.05) if f.size else np.nan, hi=np.quantile(f, 0.95) if f.size else np.nan,
                          target=x, target_percentile=float((f < x).mean() + 0.5 * (f == x).mean()) if f.size and np.isfinite(x) else np.nan,

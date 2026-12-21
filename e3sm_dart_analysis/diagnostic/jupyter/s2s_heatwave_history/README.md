@@ -184,15 +184,18 @@ and events ending by 31 July (`onset_robustness`).
      throughout; model soil dries later and the ridge is stronger.
    - `21_compute_and_plot_preonset_land.ipynb` - 30-day antecedent rain, 0-10 cm surface soil water,
      0-100 cm soil water (root-zone proxy) with its LOYO percentile (full and common samples), EF and sensible heat.
-     *Message*: rain deficit and EF anomaly realistic; pre-onset week root-zone percentiles comparable (ERA5 34th,
-     models 26th-30th) while kg m-2 anomalies are about half ERA5-Land's; absolute EF about 0.1 lower, sensible heat
-     weaker (within the interval).
-   - `22_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: box +13.5-14.6 m too
-     strong in the onset phase; the wave (eddy ridge) +4.6-5.5 m, about a third, the CONUS mean +5.6-7.0 m, about
-     half: a warmer, thicker column rather than a much stronger wave.
+     *Message*: rain deficit and EF anomaly realistic; pre-onset week root-zone percentiles comparable (ERA5 37th,
+     models 33rd-37th) while kg m-2 anomalies are about two-thirds of ERA5-Land's (within the interval; significant
+     only with every onset); absolute EF about 0.09 lower, sensible heat weaker (within the interval).
+   - `22_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: on isolated onsets
+     the excess is mainly in the wave (eddy ridge +6.7-7.6 m, intervals excluding 0); the box excess (+13.6-13.9 m)
+     and the CONUS-mean rise (+2.9-4.2 m) include 0 and become significant only with every onset (+5.6-7.0 m
+     domain-wide), i.e. with onsets that follow an earlier event.
    - `23_compute_and_plot_phase_fluxes.ipynb` - calendar-matched comparison and EF / sensible / latent heat before,
      during and after the onset. *Message*: no difference is a seasonal shift of the onsets; absolute EF is about 0.1
-     lower throughout and the onset-week evaporation drop is larger.
+     lower throughout and the onset-week evaporation drop is larger (EF anomaly -0.08 / -0.06 against -0.01).
+   - The ERA5 2012 event (23 June) follows a 17-20 June event by two days and is not isolated: in 20-26 it is a
+     marked reference against the sample (`target_event`), never pooled with it.
 
 *B. Observed-onset forecast assessment (24).*
 

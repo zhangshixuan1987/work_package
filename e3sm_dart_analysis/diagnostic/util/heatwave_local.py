@@ -1011,10 +1011,11 @@ def plot_onset_buildup(cfg, comp: xr.Dataset, labels: dict, *, variables=tuple(E
     return fig
 
 
-def plot_onset_timing(cfg, timing: pd.DataFrame, labels: dict, *, metrics=tuple(EVOLUTION_TIMING), title=None,
-                      figsize=None):
+def plot_onset_timing(cfg, timing: pd.DataFrame, labels: dict, *, metrics=tuple(EVOLUTION_TIMING), reference=None,
+                      title=None, figsize=None):
     """Box plots of the per-event timing (``EVOLUTION_TIMING``; 25-75 %, whiskers 5-95 %, black bar the median,
-    white circle the mean; dashed: ERA5's median; gold star: the ERA5 target-year event)."""
+    white circle the mean; dashed: ERA5's median); gold star: ``reference`` (``evolution_timing`` row of the ERA5
+    target event, which may lie outside the sample)."""
     from util.heatwave_history import (COLORS, _line, _lw, _marker, _member_box, _panel_grid, _shared_legend,
                                        _style_panel)
     from matplotlib.lines import Line2D
@@ -1032,7 +1033,7 @@ def plot_onset_timing(cfg, timing: pd.DataFrame, labels: dict, *, metrics=tuple(
             ax.plot(j, v.mean(), "o", mfc="white", mec="k", mew=_lw(1.6), ms=10 * _lw(1.0), zorder=6)
             if g == "ERA5":
                 ax.axhline(np.median(v), color="k", ls="--", lw=_lw(1.2), zorder=1)
-                y = timing.loc[(timing.group == "ERA5") & (timing.year == cfg.target_year), m].dropna()
+                y = reference[m].dropna() if reference is not None else pd.Series(dtype=float)
                 if not y.empty:
                     ax.plot(j, float(y.iloc[0]), "*", ms=20 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2), zorder=7)
         if "lag" in m or "day" in m or "start" in m:
