@@ -1280,29 +1280,38 @@ def plot_onset_skill(cfg, skill: pd.DataFrame, per_event: pd.DataFrame, labels: 
     return fig
 
 
-def plot_activity_skill(cfg, act: pd.DataFrame, labels: dict, *, title: str):
+def _activity_tick(name: str) -> str:
+    """Short tick label of an ``activity_targets`` name: calendar week as its days, season totals on two lines."""
+    if name.startswith("hot days, week of "):
+        d0 = pd.Timestamp(f"{_REF_YEAR}-{name[len('hot days, week of '):]}")
+        d1 = d0 + pd.Timedelta(days=6)
+        return f"{d0.day}-{d1.day}\n{d1:%b}" if d0.month == d1.month else f"{d0.day} {d0:%b}-\n{d1.day} {d1:%b}"
+    short = {"hot days": "hot\ndays", "heat wave days": "HW\ndays", "mean anomaly": "mean\nanom."}
+    return short.get(name.split(",")[0], name)
+
+
+def plot_activity_skill(cfg, act: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """Scores (ACC, detrended ACC, MSSS, CRPSS) by aggregation level, model threshold: weekly hot-day counts by
-    lead, then the June-July hot days, heat wave days and mean anomaly; 5-95 % year-resampled intervals."""
+    calendar week, then the June-July hot days, heat wave days and mean anomaly; 5-95 % year-resampled intervals."""
+    from util.fcst_init_plotting import fs
     a = act[act.threshold == "model"]
     names = list(dict.fromkeys(a.target))
-    fig, axes = plt.subplots(1, 4, figsize=(24, 6.5), sharey=False)
-    for ax, sc in zip(axes, ("ACC", "ACC detrended", "MSSS", "CRPSS")):
-        for k, s in enumerate(cfg.sources):
+    nweek = sum(n.startswith("hot days, week") for n in names)
+    fig, axes = _panel_grid(2, 2, figsize=figsize, sharex=True, dates=False, aspect=0.42, panel_width=10.0)
+    for k, (ax, sc) in enumerate(zip(axes.flat, ("ACC", "ACC detrended", "MSSS", "CRPSS"))):
+        for n, s in enumerate(cfg.sources):
             d = a[(a.source == s) & (a.score == sc)].set_index("target").reindex(names)
-            x = np.arange(len(names)) + (k - 0.5) * 0.25
-            ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt="o", color=COLORS[s], capsize=3,
-                        label=labels.get(s, s))
-        ax.axhline(0, color="k", lw=0.8)
-        nweek = sum(n.startswith("hot days, week") for n in names)
-        ax.axvline(nweek - 0.5, color="0.6", ls="--", lw=0.8)
+            x = np.arange(len(names)) + (n - 0.5) * 0.28
+            ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt="o", color=COLORS[s], ms=9 * _lw(1.0),
+                        capsize=5 * _lw(1.0), elinewidth=_lw(1.6), capthick=_lw(1.6), zorder=3)
+        ax.axvline(nweek - 0.5, color="0.55", ls="--", lw=_lw(0.9))
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {sc}", sc, zero=True, dates=False, grid="y")
         ax.set_xticks(range(len(names)))
-        ax.set_xticklabels([n.replace("hot days, week of ", "wk ").replace(", Jun-Jul", "\nJun-Jul") for n in names],
-                           rotation=60, fontsize="small")
-        ax.set_title(sc)
-        ax.grid(axis="y", alpha=0.3)
-    axes[0].legend(frameon=False)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
+        ax.set_xticklabels([_activity_tick(nm) for nm in names], fontsize=fs("tick") * 0.85)
+        ax.set_xlim(-0.6, len(names) - 0.4)
+    for ax in axes[-1]:
+        ax.set_xlabel("weekly hot-day counts (calendar week)  |  June-July totals", fontsize=fs("label") * 0.9)
+    _shared_legend(fig, [_marker("o", COLORS[s], f"{labels.get(s, s)} (5-95 %)", ms=9) for s in cfg.sources], title)
     return fig
 
 

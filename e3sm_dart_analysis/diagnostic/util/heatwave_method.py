@@ -914,50 +914,63 @@ def plot_criteria(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=
 
 
 def plot_seasonal_forecast(cfg, seasons: pd.DataFrame, rank: pd.DataFrame, skill: pd.DataFrame, labels: dict,
-                           stat: str = "HWF", *, title: str, figsize=None):
-    """One row per source. Left: every year's members (box 10-90 %, whiskers min-max) and ERA5 (diamond); gold: the
-    target year. Right: ensemble mean against ERA5 with the ACC, detrended ACC, CRPSS and ROC area."""
+                           stat: str = "HWF", *, title=None, figsize=None):
+    """One row per source. Left: every year's members (box 10-90 %, capped whiskers min-max, black line the member
+    mean) and ERA5 (diamond); gold: the target year. Right: ensemble mean against ERA5 with the ACC, detrended ACC,
+    MSSS, CRPSS and ROC area."""
+    from util.fcst_init_plotting import fs
+    from util.heatwave_history import _box_colors, _line, _lw, _marker, _panel_grid, _patch, _shared_legend, _style_panel
     years = np.arange(int(cfg.years[0]), int(cfg.years[1]) + 1)
     srcs = list(cfg.sources)
-    fig, axes = plt.subplots(len(srcs), 2, figsize=figsize or (22, 5.5 * len(srcs)), squeeze=False,
-                             gridspec_kw=dict(width_ratios=(3, 1)))
+    fig, axes = _panel_grid(len(srcs), 2, figsize=figsize, sharex=False, dates=False, width_ratios=(3, 1),
+                            panel_width=9.0, aspect=0.45)
     o = _matrix(seasons, "ERA5", stat, years)
+    ymax = float(np.nanmax(o))
+    i_t = int(cfg.target_year) - int(cfg.years[0])
     for row, s in enumerate(srcs):
         m = _matrix(seasons[(seasons.group == s) & (seasons.threshold == "model")], s, stat, years)
+        ymax = max(ymax, float(np.nanmax(m)))
         ax = axes[row, 0]
         for i, y in enumerate(years):
             mi = m[i][np.isfinite(m[i])]
             if not mi.size:
                 continue
-            c = "gold" if y == cfg.target_year else COLORS[s]
+            fc, ec = _box_colors("gold" if y == cfg.target_year else COLORS[s])
             q10, q90 = np.quantile(mi, (0.1, 0.9))
-            ax.plot([y, y], [mi.min(), mi.max()], "-", color=c, lw=1)
-            ax.add_patch(plt.Rectangle((y - 0.3, q10), 0.6, max(q90 - q10, 0.15), facecolor=c, alpha=0.45,
-                                       edgecolor=c))
-            ax.plot([y - 0.3, y + 0.3], [mi.mean()] * 2, "-", color="k" if y == cfg.target_year else c, lw=2)
-        ax.plot(years, o, "D", color="k", ms=6, label="ERA5")
+            ax.plot([y, y], [mi.min(), q10], "-", color=ec, lw=_lw(1.2), zorder=2)
+            ax.plot([y, y], [q90, mi.max()], "-", color=ec, lw=_lw(1.2), zorder=2)
+            for v in (mi.min(), mi.max()):
+                ax.plot([y - 0.18, y + 0.18], [v, v], "-", color=ec, lw=_lw(1.2), zorder=2)
+            ax.add_patch(plt.Rectangle((y - 0.32, q10), 0.64, max(q90 - q10, 0.15), facecolor=fc, edgecolor=ec,
+                                       lw=_lw(1.0), zorder=3))
+            ax.plot([y - 0.32, y + 0.32], [mi.mean()] * 2, "-", color="k", lw=_lw(2.0), zorder=4)
+        ax.plot(years, o, "D", color="k", ms=8 * _lw(1.0), zorder=5)
         ax.set_xlim(years[0] - 0.8, years[-1] + 0.8)
-        ax.set_ylabel(SEASON_STATS[stat])
-        ax.set_title(f"{labels[s]}: members (box 10-90 %, line: mean) and ERA5")
-        ax.grid(alpha=0.3)
-        ax.legend(frameon=False, loc="upper left")
+        _style_panel(ax, cfg, f"({chr(97 + 2 * row)}) {labels[s]}: members and ERA5", {"HWF": "HWF (days)", "HWN": "HWN (events)"}.get(stat, stat),
+                     dates=False, grid="y")
         bx = axes[row, 1]
         f = np.nanmean(m, 1)
-        bx.plot(f, o, "o", color=COLORS[s], ms=6)
-        i = int(cfg.target_year) - int(cfg.years[0])
-        bx.plot(f[i], o[i], "*", color="gold", mec="k", ms=18, zorder=5)
-        bx.annotate(str(cfg.target_year), (f[i], o[i]), xytext=(-10, 0), textcoords="offset points", ha="right",
-                    va="center", fontsize="small")
+        bx.plot(f, o, "o", color=COLORS[s], ms=8 * _lw(1.0), zorder=3)
+        bx.plot(f[i_t], o[i_t], "*", color="gold", mec="k", ms=22 * _lw(1.0), zorder=5)
+        bx.annotate(str(cfg.target_year), (f[i_t], o[i_t]), xytext=(0, -16 * _lw(1.0)), textcoords="offset points",
+                    ha="center", va="top", fontsize=fs("tick") * 0.8)
         sk = skill[(skill.source == s) & (skill.stat == stat)].set_index("score")
         txt = "\n".join(f"{sc}: {sk.value[sc]:.2f} [{sk.lo[sc]:.2f}, {sk.hi[sc]:.2f}]" for sc in SKILL_SCORES
                         if sc in sk.index)
-        bx.text(0.03, 0.97, txt, transform=bx.transAxes, va="top", fontsize="x-small")
-        bx.set_xlabel("ensemble mean")
-        bx.set_ylabel("ERA5")
-        bx.set_title(f"{labels[s]}: {stat} over {len(years)} years")
-        bx.grid(alpha=0.3)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
+        bx.text(0.03, 0.97, txt, transform=bx.transAxes, va="top", fontsize=fs("tick") * 0.65,
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.5))
+        _style_panel(bx, cfg, f"({chr(98 + 2 * row)}) ensemble mean vs ERA5", "ERA5", dates=False,
+                     xlabel="ensemble mean")
+    for row in range(len(srcs)):
+        axes[row, 0].set_ylim(-0.5, ymax * 1.05 + 0.5)
+        axes[row, 1].set_ylim(-0.5, ymax * 1.75 + 0.5)       # room for the scores above the points
+    axes[-1, 0].set_xlabel("year", fontsize=fs("label"))
+    handles = [_marker("D", "k", "ERA5", ms=8)]
+    handles += [_patch(_box_colors(COLORS[s])[0], f"{labels[s]} members (10-90 %, whiskers min-max)",
+                       edgecolor=_box_colors(COLORS[s])[1]) for s in srcs]
+    handles += [_line("k", "member mean", lw=2.0),
+                _patch(_box_colors("gold")[0], f"{cfg.target_year}", edgecolor=_box_colors("gold")[1])]
+    _shared_legend(fig, handles, title)
     return fig
 
 

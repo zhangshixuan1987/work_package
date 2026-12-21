@@ -589,25 +589,32 @@ def plot_coverage_climatology(cfg, coverage: pd.DataFrame, indices: pd.DataFrame
     return fig
 
 
-def plot_cell_skill(cs: xr.Dataset, ref: xr.Dataset, labels: dict, *, scores=("ACC", "MSSS"), title: str,
+def plot_cell_skill(cs: xr.Dataset, ref: xr.Dataset, labels: dict, *, scores=("ACC", "MSSS"), title=None,
                     figsize=None):
-    """Rows: local HWF and HWN; columns: each source and score. Stippling-free; the magenta line outlines the
-    central-US region; the panel title gives the central-US mean."""
+    """Rows: local HWF and HWN; columns: each source and score; one colour bar. Each panel gives its central-U.S.
+    mean (cell-weighted; magenta outline)."""
+    from matplotlib.lines import Line2D
+    from util.fcst_init_plotting import fs
+    from util.heatwave_grid_skill import _states
+    from util.heatwave_history import _lw, _shared_legend
     srcs = list(cs.source.values)
     ncol = len(srcs) * len(scores)
-    fig, axes, st = _maps(len(cs.stat), ncol, figsize or (4.6 * ncol, 3.0 * len(cs.stat)))
+    fig, axes = _map_figure(len(cs.stat), ncol, figsize)
+    st = _states()
     w = ref.cell_weight.values
     for r, stt in enumerate(cs.stat.values):
         for i, s in enumerate(srcs):
             for k, sc in enumerate(scores):
                 v = cs.skill.sel(source=s, stat=stt, score=sc).values
                 cm = np.nansum(v * w) / np.sum(np.where(np.isfinite(v), w, 0))
-                ax = axes[r, i * len(scores) + k]
-                pc = _panel(ax, st, ref, v, "RdBu_r", (-0.6, 0.6),
-                            f"{labels.get(s, s)}: local {stt} {sc} (central US {cm:+.2f})")
-                _central_outline(ax, ref)
-    fig.colorbar(pc, ax=axes.ravel().tolist(), shrink=0.6, pad=0.01, label="score")
-    fig.suptitle(title)
+                c = i * len(scores) + k
+                pc = _map_panel(axes[r, c], st, ref, v, "RdBu_r", (-0.6, 0.6),
+                                f"({chr(97 + r)}{c + 1}) {labels.get(s, s)}: {sc}", f"central U.S. {cm:+.2f}")
+        axes[r, 0].set_ylabel(f"local {stt}", fontsize=fs("label") * 0.8)
+    cb = fig.colorbar(pc, ax=axes.ravel().tolist(), shrink=0.8, pad=0.01, aspect=25)
+    cb.set_label("skill score", fontsize=fs("label") * 0.8)
+    cb.ax.tick_params(labelsize=fs("tick") * 0.8)
+    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
     return fig
 
 
@@ -1055,14 +1062,16 @@ def plot_onset_timing(cfg, timing: pd.DataFrame, labels: dict, *, metrics=tuple(
     return fig
 
 
-def _map_figure(nrow, ncol, figsize):
+def _map_figure(nrow, ncol, figsize, *, map_width=4.3, extra_height=0.0):
+    """Constrained-layout map grid of ``map_width``-inch CONUS maps; room for a right colour bar and one legend row
+    (``extra_height`` inches more, e.g. for colour bars below the columns)."""
     import matplotlib.pyplot as plt
     from util.fcst_init_plotting import fs
     pt = 1 / 72
-    mw = 4.3
+    mw = map_width
     mh = mw * 26.0 / 59.0 * 1.25
     width = ncol * mw + (fs("tick") * 3.0 + fs("label") * 1.4) * pt + fs("label") * 2.0 * pt + 0.6
-    height = nrow * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6
+    height = nrow * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6 + extra_height
     fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (width, height), squeeze=False, layout="constrained")
     fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.03)
     return fig, axes
