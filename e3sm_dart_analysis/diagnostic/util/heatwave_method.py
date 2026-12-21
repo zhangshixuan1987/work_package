@@ -406,6 +406,7 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
     """(a) the model's Tmax drift against ERA5 by lead (climatology minus ERA5's, mean over years); (b)-(f) each
     aspect's ratio to ERA5 with its year-cluster 5-95 % interval: own-climate threshold (filled circle), ERA5
     threshold on raw model temperature (open circle), own climatology + ERA5 threshold height (open square)."""
+    from util.fcst_init_plotting import fs
     styles = {"model": ("o", None), "observed": ("o", "white"), "obs_height": ("s", "white")}
     nm = len(THRESHOLD_MODES)
     npan = 1 + len(ASPECTS)
@@ -418,7 +419,7 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
     k0, k1 = _window(cfg)
     ax.axvspan(k0 + 1, k1 + 1, color="0.92", zorder=0)
     _style_panel(ax, cfg, f"(a) Model minus ERA5 {temperature_name(cfg)} climatology", "K", zero=True)
-    ticks = [f"{labels[s]}\n{THRESHOLD_SHORT[m]}" for s in cfg.sources for m in THRESHOLD_MODES]
+    ticks = [THRESHOLD_SHORT[m] for s in cfg.sources for m in THRESHOLD_MODES]
     for k, (a, ax) in enumerate(zip(ASPECTS, axes.flat[1:])):
         for j, s in enumerate(cfg.sources):
             for i, mode in enumerate(THRESHOLD_MODES):
@@ -431,7 +432,7 @@ def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict
                             ms=11 * _lw(1.0), color=COLORS[s], mfc=mfc or COLORS[s], mew=_lw(1.8), capsize=5,
                             elinewidth=_lw(1.6))
         ax.axhline(1, color="k", lw=_lw(1.0))
-        ax.set_xticks(range(nm * len(cfg.sources)), [t.split("\n")[1] for t in ticks])
+        ax.set_xticks(range(nm * len(cfg.sources)), ticks, fontsize=fs("tick") * 0.85)
         ax.set_xlim(-0.6, nm * len(cfg.sources) - 0.4)
         for j, s in enumerate(cfg.sources[1:], start=1):
             ax.axvline(nm * j - 0.5, color="0.6", lw=_lw(0.8))

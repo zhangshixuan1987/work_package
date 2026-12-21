@@ -75,9 +75,9 @@ PRIMARY_THRESHOLD = "model"                      # the decided threshold referen
 # "obs_height" = the model's own climatology plus ERA5's threshold height above ERA5's climatology (the construction
 # of hind_heatwave_2012, with the own climatology in place of the AMIP one)
 THRESHOLD_MODES = ("model", "observed", "obs_height")
-THRESHOLD_LABELS = {"model": "own-climate threshold", "observed": "ERA5 threshold",
-                    "obs_height": "own climatology + ERA5 threshold height"}
-THRESHOLD_SHORT = {"model": "own thr", "observed": "ERA5 thr", "obs_height": "ERA5 height"}
+THRESHOLD_LABELS = {"model": "model threshold: the model's own 90th pct (main)", "observed": "ERA5 threshold on raw model Tmax",
+                    "obs_height": "ERA5 margin: model climatology + (ERA5 90th pct - ERA5 climatology)"}
+THRESHOLD_SHORT = {"model": "model\nthreshold", "observed": "ERA5\nthreshold", "obs_height": "ERA5\nmargin"}
 
 
 def _mode_inputs(an: dict, s: str) -> dict:
