@@ -423,93 +423,169 @@ def _short(stat: str) -> str:
     return f"{stat} ({unit or lab[lab.rfind('(') + 1:].rstrip(')')})"
 
 
-def plot_climatology_maps(clim: xr.Dataset, ref: xr.Dataset, labels: dict, *, stats=MAP_STATS, title: str,
+MAP_UNITS = {"HWN": "events", "HWF": "days", "HWD": "days", "mean_duration": "days", "HWM": "K", "HWA": "K",
+             "exceedance": "K day"}
+MAP_NAMES = {"HWN": "HWN: events per grid point", "HWF": "HWF: heat-wave days per grid point",
+             "HWD": "HWD: longest local event", "mean_duration": "mean local event duration",
+             "HWM": "HWM: event-mean anomaly", "HWA": "HWA: peak anomaly", "exceedance": "cumulative exceedance"}
+
+
+def _conus(ax):
+    ax.set_xlim(-125.5, -66.5)
+    ax.set_ylim(24.0, 50.0)
+    ax.set_aspect(1.25)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def _cmean(ref, v):
+    """Central-U.S. cos-lat weighted mean of the cell values ``v`` (NaN cells skipped)."""
+    w = np.where((ref.cell_weight.values > 0) & np.isfinite(v), np.cos(np.deg2rad(ref.cell_lat.values)), 0.0)
+    return float(np.nansum(np.where(w > 0, v, 0) * w) / w.sum()) if w.sum() else np.nan
+
+
+def plot_climatology_maps(clim: xr.Dataset, ref: xr.Dataset, labels: dict, *, stats=MAP_STATS, title=None,
                           figsize=None):
-    """Rows: ``stats``; columns: ERA5, each source, each source minus ERA5 (each with its own threshold). The
-    magenta line outlines the central-US region."""
+    """Rows: ``stats`` (per-grid-point seasonal mean, members pooled); columns: ERA5, each source, each source minus
+    ERA5 (each with its own threshold); one colour bar for the values and one for the differences per row. Each
+    panel gives its central-U.S. mean (magenta outline)."""
     import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
+
+    from util.fcst_init_plotting import fs
+    from util.heatwave_grid_skill import _states
+    from util.heatwave_history import _lw, _shared_legend
     srcs = [g for g in clim.group.values if g != "ERA5"]
-    ncol = 1 + 2 * len(srcs)
-    fig, axes, st = _maps(len(stats), ncol, figsize or (4.4 * ncol, 2.7 * len(stats)))
+    cols = ["ERA5", *srcs, *[f"d:{g}" for g in srcs]]
+    pt = 1 / 72
+    mw = 4.3
+    mh = mw * 26.0 / 59.0 * 1.25
+    width = len(cols) * mw + 2 * (fs("tick") * 3.0 + fs("label") * 1.4) * pt + 0.6
+    height = len(stats) * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6
+    fig, axes = plt.subplots(len(stats), len(cols), figsize=figsize or (width, height), squeeze=False,
+                             layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.03)
+    st = _states()
+    lon, lat = grid_coords(ref)
+    cen = np.nan_to_num(to_map(ref, (ref.cell_weight.values > 0).astype(float)))
     for r, s in enumerate(stats):
         v = clim[s]
         lo, hi = np.nanquantile(v.values, [0.02, 0.98])
-        d = [v.sel(group=g).values - v.sel(group="ERA5").values for g in srcs]
-        m = float(np.nanquantile(np.abs(np.concatenate(d)), 0.98)) or 1.0
-        for c, g in enumerate(["ERA5", *srcs]):
-            pc = _panel(axes[r, c], st, ref, v.sel(group=g).values, "YlOrRd", (lo, hi), f"{labels.get(g, g)}")
-            _central_outline(axes[r, c], ref)
-        fig.colorbar(pc, ax=axes[r, :1 + len(srcs)].tolist(), shrink=0.8, pad=0.01, label=_short(s))
-        axes[r, 0].set_ylabel(LOCAL_STATS[s].replace(": ", ":\n"), fontsize="small")
-        for k, g in enumerate(srcs):
-            ax = axes[r, 1 + len(srcs) + k]
-            pd_ = _panel(ax, st, ref, d[k], "RdBu_r", (-m, m), f"{labels.get(g, g)} - ERA5")
-            _central_outline(ax, ref)
-        fig.colorbar(pd_, ax=axes[r, 1 + len(srcs):].tolist(), shrink=0.8, pad=0.01, label="difference")
-    fig.suptitle(title)
+        d = {g: v.sel(group=g).values - v.sel(group="ERA5").values for g in srcs}
+        m = float(np.nanquantile(np.abs(np.concatenate(list(d.values()))), 0.98)) or 1.0
+        for c, col in enumerate(cols):
+            ax = axes[r, c]
+            if col.startswith("d:"):
+                g = col[2:]
+                vals, cmap, lim, name = d[g], "RdBu_r", (-m, m), f"{labels.get(g, g)} − ERA5"
+                note = f"central U.S. {_cmean(ref, vals):+.2f}"
+            else:
+                vals, cmap, lim, name = v.sel(group=col).values, "YlOrRd", (lo, hi), labels.get(col, col)
+                note = f"central U.S. {_cmean(ref, vals):.2f}"
+            pc = ax.pcolormesh(lon, lat, to_map(ref, vals), cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
+            st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
+            ax.contour(lon, lat, cen, levels=[0.5], colors="m", linewidths=_lw(1.6))
+            _conus(ax)
+            ax.set_title(f"({chr(97 + r)}{c + 1}) {name}", fontsize=fs("title") * 0.8, loc="left")
+            ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
+                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.2))
+            if c == len(srcs):
+                cb = fig.colorbar(pc, ax=axes[r, :len(srcs) + 1].tolist(), shrink=0.9, pad=0.01, aspect=12)
+                cb.set_label(f"{MAP_NAMES[s].split(':')[0]} ({MAP_UNITS[s]})", fontsize=fs("label") * 0.75)
+                cb.ax.tick_params(labelsize=fs("tick") * 0.75)
+            if c == len(cols) - 1:
+                cb = fig.colorbar(pc, ax=axes[r, len(srcs) + 1:].tolist(), shrink=0.9, pad=0.01, aspect=12)
+                cb.set_label(f"difference ({MAP_UNITS[s]})", fontsize=fs("label") * 0.75)
+                cb.ax.tick_params(labelsize=fs("tick") * 0.75)
+        axes[r, 0].set_ylabel(MAP_NAMES[s].replace(": ", ":\n"), fontsize=fs("label") * 0.8)
+    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
     return fig
 
 
-def plot_distributions(cfg, local: dict, ref: xr.Dataset, labels: dict, *, stats=MAP_STATS, title: str,
+def plot_distributions(cfg, local: dict, ref: xr.Dataset, labels: dict, *, stats=MAP_STATS, title=None,
                        figsize=None):
-    """Distribution of the seasonal local statistics over the central-US cells and seasons (members pooled; the
-    magnitudes over the cell-seasons with an event); each source with its own threshold."""
-    import matplotlib.pyplot as plt
-    from util.heatwave_history import COLORS
+    """Exceedance curves of the seasonal local statistics over the central-U.S. cells and seasons (members pooled;
+    HWM over the cell-seasons with an event): the share of cell-seasons with at least x (log scale for the counts,
+    where most cell-seasons have none); dashed: each group's mean. Each source with its own threshold."""
+    from util.heatwave_history import COLORS, _line, _lw, _panel_grid, _shared_legend, _style_panel
     c = ref.cell_weight.values > 0
-    fig, axes = plt.subplots(1, len(stats), figsize=figsize or (5 * len(stats), 4.4))
-    for ax, s in zip(axes, stats):
-        vals = {g: ds[s].values[ds.valid.values.astype(bool)][:, c].ravel() for g, ds in local.items()}
-        vals = {g: v[np.isfinite(v)] for g, v in vals.items()}
-        allv = np.concatenate(list(vals.values()))
+    fig, axes = _panel_grid(1, len(stats), figsize=figsize, sharex=False, panel_width=5.0, aspect=0.8, dates=False)
+    for i, s in enumerate(stats):
+        ax = axes[0, i]
         disc = s in ("HWN", "HWF", "HWD")
-        bins = (np.arange(-0.5, np.nanquantile(allv, 0.995) + 1.5, 1 if s != "HWF" else 2) if disc
-                else np.linspace(np.nanquantile(allv, 0.005), np.nanquantile(allv, 0.995), 30))
-        for g, v in vals.items():
-            ax.hist(v, bins=bins, density=True, histtype="step", lw=1.8, color=COLORS.get(g, "0.4"),
-                    label=f"{labels.get(g, g)} (mean {v.mean():.2f})")
-        ax.set_xlabel(LOCAL_STATS[s])
-        ax.set_yscale("log" if s in ("HWN", "HWF", "HWD") else "linear")
-        ax.legend(frameon=False, fontsize="small")
-    axes[0].set_ylabel("density (central-US cell-seasons)")
-    fig.suptitle(title)
-    fig.tight_layout()
+        for g, ds in local.items():
+            v = ds[s].values[ds.valid.values.astype(bool)][:, c].ravel()
+            v = np.sort(v[np.isfinite(v)])
+            if not v.size:
+                continue
+            x = np.unique(np.round(v, 6)) if not disc else np.arange(0, np.ceil(np.quantile(v, 0.999)) + 1)
+            p = 1.0 - np.searchsorted(v, x, side="left") / v.size
+            col = COLORS.get(g, "0.4")
+            ax.step(x, p, where="post", color=col, lw=_lw(2.4)) if disc else ax.plot(x, p, color=col, lw=_lw(2.4))
+            ax.axvline(v.mean(), color=col, ls="--", lw=_lw(1.4))
+        if disc:
+            ax.set_yscale("log")
+            ax.set_ylim(1e-3, 1.05)
+        else:
+            ax.set_ylim(0, 1.02)
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {MAP_NAMES[s]}", "share of cell-seasons ≥ x" if i == 0 else "",
+                     dates=False, xlabel=MAP_UNITS[s], grid="both")
+    handles = [_line(COLORS.get(g, "0.4"), "ERA5" if g == "ERA5" else labels.get(g, g), lw=2.4) for g in local]
+    handles.append(_line("0.35", "mean", ls="--", lw=1.4))
+    _shared_legend(fig, handles, title)
     return fig
 
 
-def plot_coverage_climatology(cfg, coverage: pd.DataFrame, indices: pd.DataFrame, labels: dict, *, title: str,
+def plot_coverage_climatology(cfg, coverage: pd.DataFrame, indices: pd.DataFrame, labels: dict, *, title=None,
                               figsize=None):
-    """(a) mean daily central-US coverage through the season with the 5-95 % range over seasons; (b) the
-    distribution of the Jun-Jul maximum coverage (``COVERAGE_MAX``)."""
-    import matplotlib.pyplot as plt
-    from util.heatwave_history import COLORS, calendar_days
-    days = calendar_days(cfg)
+    """(a) central-U.S. coverage (land fraction in a local heat wave) through the season: mean over seasons (solid)
+    and its 95th percentile (dashed); grey: the onset window. (b) the June-July maximum coverage of every season
+    (``COVERAGE_MAX``) as box plots (25-75 %, whiskers 5-95 %, black bar the median, white circle the mean; dashed:
+    ERA5's median; gold star: ERA5 in the target year)."""
+    from matplotlib.lines import Line2D
+
+    from util.heatwave_history import (COLORS, _line, _lw, _marker, _member_box, _panel_grid, _shared_legend,
+                                       _style_panel)
     k_lo, k_hi = _mmdd_index(cfg, cfg.search_window[0]), _mmdd_index(cfg, cfg.search_window[1])
-    fig, axes = plt.subplots(1, 2, figsize=figsize or (15, 4.8), gridspec_kw=dict(width_ratios=(1.6, 1)))
-    ax = axes[0]
-    for g, d in coverage.groupby("group", sort=False):
-        q = d.groupby("day").coverage.agg(["mean", lambda x: x.quantile(0.05), lambda x: x.quantile(0.95)])
-        q.columns = ["mean", "lo", "hi"]
-        x = days[q.index.values - 1]
-        ax.plot(x, q["mean"], color=COLORS.get(g, "0.4"), lw=2, label=labels.get(g, g))
-        ax.fill_between(x, q.lo, q.hi, color=COLORS.get(g, "0.4"), alpha=0.12)
-    ax.axvspan(days[k_lo], days[k_hi], color="0.9", zorder=0)
-    import matplotlib.dates as mdates
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-    ax.set_ylabel("central-US area fraction in a local heat wave")
-    ax.set_title("(a) daily coverage: mean and 5-95 % over seasons (shade: onset window)")
-    ax.legend(frameon=False)
-    ax = axes[1]
-    bins = np.linspace(0, 1, 21)
-    for g, d in indices.groupby("group", sort=False):
-        v = d.COVERAGE_MAX.dropna().values
-        ax.hist(v, bins=bins, density=True, histtype="step", lw=1.8, color=COLORS.get(g, "0.4"),
-                label=f"{labels.get(g, g)} (median {np.median(v):.2f})")
-    ax.set_xlabel("Jun-Jul maximum coverage")
-    ax.set_title("(b) seasonal maximum coverage")
-    ax.legend(frameon=False)
-    fig.suptitle(title)
-    fig.tight_layout()
+    fig, axes = _panel_grid(1, 2, figsize=figsize, sharex=False, panel_width=8.0, aspect=0.5, dates=True,
+                            width_ratios=(2.2, 1))
+    ax = axes[0, 0]
+    ax.axvspan(k_lo + 1, k_hi + 1, color="0.93", lw=0, zorder=0)
+    groups = list(dict.fromkeys(coverage.group))
+    for g in groups:
+        q = coverage[coverage.group == g].groupby("day").coverage.agg(["mean", lambda x: x.quantile(0.95)])
+        q.columns = ["mean", "p95"]
+        col = COLORS.get(g, "0.4")
+        ax.plot(q.index, q["mean"], color=col, lw=_lw(2.6))
+        ax.plot(q.index, q["p95"], color=col, lw=_lw(1.6), ls="--")
+    ax.set_xlim(1, cfg.n_days)
+    ax.set_ylim(bottom=0)
+    _style_panel(ax, cfg, "(a) Daily central-U.S. coverage", "area fraction", dates=True)
+    ax = axes[0, 1]
+    for j, g in enumerate(groups):
+        mode = "observed" if g == "ERA5" else "model"
+        v = indices.loc[(indices.group == g) & (indices.threshold == mode), "COVERAGE_MAX"].dropna().values
+        if not v.size:
+            continue
+        _member_box(ax, j, v, COLORS.get(g, "0.4") if g != "ERA5" else "0.45", 0.6, whis=(5, 95))
+        ax.plot(j, v.mean(), "o", mfc="white", mec="k", mew=_lw(1.6), ms=10 * _lw(1.0), zorder=6)
+        if g == "ERA5":
+            ax.axhline(np.median(v), color="k", ls="--", lw=_lw(1.2), zorder=1)
+            y12 = indices.loc[(indices.group == "ERA5") & (indices.year == cfg.target_year), "COVERAGE_MAX"]
+            if not y12.empty:
+                ax.plot(j, float(y12.iloc[0]), "*", ms=20 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2), zorder=7)
+    ax.set_xlim(-0.6, len(groups) - 0.4)
+    ax.set_ylim(0, 1.0)
+    _style_panel(ax, cfg, "(b) June-July maximum coverage", "area fraction", dates=False, grid="y")
+    ax.set_xticks([])
+    ax.set_xlabel(" ", fontsize=11)
+    handles = [_line(COLORS.get(g, "0.4"), "ERA5" if g == "ERA5" else labels.get(g, g), lw=2.6) for g in groups]
+    handles += [_line("0.35", "(a) mean over seasons", lw=2.6), _line("0.35", "(a) 95th percentile", ls="--", lw=1.6),
+                Line2D([], [], color="0.93", lw=10, label="(a) onset window"),
+                _marker("o", "k", "(b) mean", mfc="white", ms=10, mew=1.6),
+                Line2D([], [], ls="none", marker="*", ms=16 * _lw(1.0), mfc="gold", mec="k", mew=_lw(1.2),
+                       label=f"(b) ERA5 {cfg.target_year}")]
+    _shared_legend(fig, handles, title)
     return fig
 
 
