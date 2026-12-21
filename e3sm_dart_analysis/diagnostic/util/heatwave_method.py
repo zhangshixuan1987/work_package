@@ -2,12 +2,14 @@
 
 From a 1 May start, June-July is a 1-3-month lead: the forecastable quantity is the heat wave statistics of the
 season (HWN, HWF), verified from the ensemble distribution over 1980-2018, not the calendar dates of individual
-events. Onset dates serve as an anchor for compositing processes (02b-02h) and are verified only against chance (05).
+events. Onset dates serve as an anchor for compositing processes (10-12, 20-23) and are verified only against chance (24).
 
 * ``detection_examples``: the detection, step by step, on ERA5 example years and on one member of the target year
   (raw temperature, leave-one-year-out climatology and percentile, exceedance, the runs kept and the counted onsets);
 * ``seasonal_counts`` and ``criteria_*``: HWN and HWF per season under the main event rules and one-at-a-time
   changes of the percentile, the minimum duration and the temperature (CTX90 / CTM90 / CTN90);
+* ``threshold_choice``: the five aspects with the model events detected on each threshold reference (own-climate,
+  primary; ERA5's percentile on raw model temperature), the basis of the decision in notebook 01;
 * ``seasonal_skill`` and ``seasonal_rank``: skill of the ensemble HWN / HWF over the years (ACC, detrended ACC, MSSS,
   CRPSS, ROC area for an upper-tercile season) and every year's place in the ensemble (2012 among them).
 """
@@ -21,8 +23,9 @@ import pandas as pd
 import xarray as xr
 
 from util.heatwave_case import runs
-from util.heatwave_history import (COLORS, _boot_years, _crps_ens, _date_ticks, _detrend, _mmdd_index, _roc_area,
-                                   calendar_days, loyo_mean, loyo_quantile)
+from util.heatwave_history import (ASPECTS, COLORS, THRESHOLD_MODES, THRESHOLD_SHORT, _boot_years, _crps_ens,
+                                   _date_ticks, _detrend, _mmdd_index, _roc_area, aspect_summary, calendar_days,
+                                   heatwave_aspects, loyo_mean, loyo_quantile)
 
 SEASON_STATS = {"HWF": "HWF: heat-wave days per summer", "HWN": "HWN: heat waves per summer"}
 SKILL_SCORES = ("ACC", "ACC detrended", "MSSS", "CRPSS", "ROC area (upper tercile)")
@@ -378,6 +381,57 @@ def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, tit
     ax.set_ylim(years[0] - 0.8, years[-1] + 0.8)
     fig.suptitle(title)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
+    return fig
+
+
+# ---------------------------------------------------------------------------
+# Threshold reference: own-climate (primary) against ERA5's percentile on raw model temperature
+# ---------------------------------------------------------------------------
+def threshold_choice(cfg, events: pd.DataFrame, series: pd.DataFrame, an: dict) -> pd.DataFrame:
+    """The five aspects (``aspect_summary``) with ERA5 on its own threshold and every source's events detected on
+    the three references: ``model`` (own lead-dependent leave-one-year-out climatology and percentile), ``observed``
+    (ERA5's percentile applied to the raw model temperature) and ``obs_height`` (own climatology plus ERA5's
+    threshold height: the construction of hind_heatwave_2012). HWM and HWA are anomalies against each series' own
+    climatology in both cases; only the event selection differs."""
+    asp = heatwave_aspects(cfg, events, series, an, modes=THRESHOLD_MODES)
+    return aspect_summary(asp, cfg, modes=THRESHOLD_MODES)
+
+
+def plot_threshold_choice(cfg, summ: pd.DataFrame, ref: xr.Dataset, labels: dict, *, title: str, figsize=None):
+    """(a) the model's Tmax drift against ERA5 by lead (climatology minus ERA5's, mean over years); (b)-(f) each
+    aspect's ratio to ERA5 with its year-cluster 5-95 % interval: own-climate threshold (filled circle), ERA5
+    threshold on raw model temperature (open circle), own climatology + ERA5 threshold height (open square)."""
+    styles = {"model": ("o", None), "observed": ("o", "white"), "obs_height": ("s", "white")}
+    nm = len(THRESHOLD_MODES)
+    fig, axes = plt.subplots(1, 1 + len(ASPECTS), figsize=figsize or (4.2 * (1 + len(ASPECTS)), 4.8))
+    ax, day = axes[0], np.arange(1, cfg.n_days + 1)
+    for s in cfg.sources:
+        ax.plot(day, ref["drift_TREFHT"].sel(source=s).mean("year"), color=COLORS[s], lw=2, label=labels[s])
+    k0, k1 = _window(cfg)
+    ax.axvspan(k0 + 1, k1 + 1, color="0.9", zorder=0)
+    ax.axhline(0, color="0.5", lw=0.8)
+    ax.set_xlabel("lead day (1 = 1 May)")
+    ax.set_title("(a) model minus ERA5 climatology (K)")
+    ax.legend(frameon=False, fontsize="small")
+    for k, (a, ax) in enumerate(zip(ASPECTS, axes[1:])):
+        for j, s in enumerate(cfg.sources):
+            for i, mode in enumerate(THRESHOLD_MODES):
+                r = summ[(summ.aspect == a) & (summ.group == s) & (summ.threshold == mode)]
+                if r.empty:
+                    continue
+                r = r.iloc[0]
+                marker, mfc = styles[mode]
+                x = nm * j + i
+                ax.errorbar(x, r.vs_era5, yerr=[[r.vs_era5 - r.vs_lo], [r.vs_hi - r.vs_era5]], fmt=marker, ms=9,
+                            color=COLORS[s], mfc=mfc or COLORS[s], mew=1.8, capsize=4)
+        ax.axhline(1, color="k", lw=1)
+        ax.set_xticks(range(nm * len(cfg.sources)))
+        ax.set_xticklabels([f"{labels[s]}\n{THRESHOLD_SHORT[m]}" for s in cfg.sources
+                            for m in THRESHOLD_MODES], fontsize="small", rotation=90)
+        ax.set_title(f"({chr(98 + k)}) {a} / ERA5")
+        ax.grid(axis="y", alpha=0.3)
+    fig.suptitle(title)
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     return fig
 
 

@@ -36,6 +36,8 @@ def set_font_size(fontz: float, **scales) -> None:
         raise ValueError(f"unknown font scales {sorted(unknown)}; choose from {list(FONT_SCALES)}")
     FONT_SIZE = float(fontz)
     FONT_SCALES.update({k: float(v) for k, v in scales.items()})
+    import matplotlib.pyplot as plt   # every figure drawn afterwards, also those not using fs(): fonts only
+    plt.rcParams.update({k: v for k, v in readable_rc().items() if "size" in k and "marker" not in k})
 
 
 def fs(kind: str = "label") -> float:

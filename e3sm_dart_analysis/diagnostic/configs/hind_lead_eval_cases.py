@@ -110,6 +110,21 @@ class InitBenefitSettings(_Settings):
 HEATWAVE_TEMPERATURE = {"CTX90": "TREFHTMX", "CTM90": "TREFHT", "CTN90": "TREFHTMN"}
 MAIN_HEATWAVE_DEFINITION = "CTX90"   # daily maximum (CTX90pct); the others are sensitivity tests in <definition>/
 
+# Shared by hind_heatwave_2012 (HeatwaveSettings) and s2s_heatwave_history (HeatwaveHistorySettings): the region,
+# boxes, event rules, overlap years and AMIP reference of the two studies are defined once here, so they cannot
+# drift apart (a notebook still overrides them through its setup inputs / CASE_OVERRIDES).
+HEATWAVE_REGION = dict(name="CENTRAL_US", lat=(35.0, 45.0), lon=(255.0, 275.0), mask="land")   # 35-45N, 105-85W land
+HEATWAVE_RIDGE_BOX = dict(lat=(35.0, 50.0), lon=(250.0, 280.0))   # 35-50N, 110-80W, all points (Z500 ridge)
+HEATWAVE_MAP_BOX = dict(lat=(24.5, 50.5), lon=(234.5, 294.5))     # CONUS
+HEATWAVE_PERCENTILE = 0.9
+HEATWAVE_HALF_WINDOW = 7          # days on either side for the calendar-day climatology and percentile
+HEATWAVE_MIN_EVENT_DAYS = 3
+HEATWAVE_TARGET_YEAR = 2012
+HEATWAVE_OVERLAP_YEARS = (2001, 2014)   # years both studies share (target year left out): 2012 climatology, AMIP check
+# free-running E3SMv3 DECK AMIP members (observed SST/sea ice, same grid): the model mean-bias reference of the 2012
+# study and the AMIP curves of the s2s compatibility check; all three members of the archive
+HEATWAVE_AMIP_CASES = ("v3.LR.amip_0101", "v3.LR.amip_0151", "v3.LR.amip_0201")
+
 
 @dataclass(frozen=True)
 class HeatwaveSettings(_Settings):
@@ -123,23 +138,25 @@ class HeatwaveSettings(_Settings):
     n_days: int = 61                            # simulated days used (lead 1 = start date)
     max_members: int | None = None              # e.g. 4 for a quick test
     require_all_members: bool = True
-    map_box: dict = field(default_factory=lambda: dict(lat=(24.5, 50.5), lon=(234.5, 294.5)))   # CONUS
-    region: dict = field(default_factory=lambda: dict(name="CENTRAL_US", lat=(35.0, 45.0), lon=(255.0, 275.0),
-                                                      mask="land"))                         # 35-45N, 105-85W
+    map_box: dict = field(default_factory=lambda: dict(HEATWAVE_MAP_BOX))                   # CONUS
+    region: dict = field(default_factory=lambda: dict(HEATWAVE_REGION))                     # 35-45N, 105-85W land
     obs_period: tuple = ("2012-05-16", "2012-07-31")   # covers every start's simulated days
-    clim_years: tuple = (2001, 2014)            # climatologies and threshold
-    exclude_years: tuple = (2012,)              # left out of clim_years: the event year
-    amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
-    percentile: float = 0.9
-    half_window: int = 7                        # days on either side for the calendar-day percentile
-    min_event_days: int = 3
+    clim_years: tuple = HEATWAVE_OVERLAP_YEARS  # climatologies and threshold
+    exclude_years: tuple = (HEATWAVE_TARGET_YEAR,)   # left out of clim_years: the event year
+    amip_cases: tuple = HEATWAVE_AMIP_CASES
+    percentile: float = HEATWAVE_PERCENTILE
+    half_window: int = HEATWAVE_HALF_WINDOW     # days on either side for the calendar-day percentile
+    min_event_days: int = HEATWAVE_MIN_EVENT_DAYS
     event_window: tuple | None = None           # e.g. ("2012-06-27", "2012-07-07"); None: largest event from June on
     peak_tolerance_days: int = 7
     # heat wave definition: CTX90 daily maximum T2m (main), CTM90 daily mean (sensitivity, outputs in CTM90/)
     heatwave_definition: str = MAIN_HEATWAVE_DEFINITION
     onset_tolerance_days: int = 7               # heatwave 04: a member event matches when it overlaps the window +- this
     pre_onset_days: int = 7                     # heatwave 04: days before the observed onset (warming across the onset)
-    biases: tuple = ("none", "amip")
+    # model temperature anomaly references, the primary first: "amip" (the AMIP climatology: the model's mean bias
+    # removed; main, since the four 2012 starts give no lead-dependent model climatology) and "none" (the observed
+    # climatology: absolute heat, did the forecasts reach the observed heat levels; sensitivity)
+    biases: tuple = ("amip", "none")
     spread: tuple = (0.1, 0.9)                  # member quantiles shaded in the series
     lead_windows: dict = field(default_factory=lambda: {"week 1": (1, 7), "week 2": (8, 14), "weeks 3-4": (15, 28),
                                                         "weeks 5-6": (29, 42), "weeks 7-8": (43, 56)})
@@ -164,7 +181,7 @@ class HeatwaveSettings(_Settings):
                                ("DA_ATM", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_LND_CLIMFILL"),
                                ("DA_LND_CLIMFILL", "ERA5CLIMFILL"), ("DA_COUPLED", "DA_ATM"))
     # heatwave 12 (onset fidelity): the upper-level ridge as the Z500 mean over this box (all points, 00Z states)
-    ridge_box: dict = field(default_factory=lambda: dict(lat=(35.0, 50.0), lon=(250.0, 280.0)))   # 35-50N, 110-80W
+    ridge_box: dict = field(default_factory=lambda: dict(HEATWAVE_RIDGE_BOX))   # 35-50N, 110-80W
     # heatwave 11: land contrasts (DART land minus another land state at the same atmosphere), by window; the
     # interaction compares the first two (and the last two) pairs: does the land effect depend on the atmosphere
     land_contrasts: dict = field(default_factory=lambda: {
@@ -186,6 +203,11 @@ class HeatwaveSettings(_Settings):
     ridge_fraction: float = 0.5
 
     @property
+    def primary_bias(self) -> str:
+        """The main model anomaly reference (first of ``biases``): onset, member, pathway and bridge diagnostics."""
+        return self.biases[0]
+
+    @property
     def temperature_variable(self) -> str:
         """Model and ERA5 daily variable of ``heatwave_definition`` (the event temperature)."""
         return HEATWAVE_TEMPERATURE[self.heatwave_definition]
@@ -196,23 +218,23 @@ class HeatwaveHistorySettings(_Settings):
     """jupyter/s2s_heatwave_history: heat wave onset in the E3SMv3 S2S May-1 hindcasts 1980-2018
     (coupled WCYCL20TR, 10 members, daily output 1 May-31 July), background for the 2012 study.
 
-    The region, ridge box and event rules are those of ``HeatwaveSettings``; the climatologies and thresholds
+    The region, boxes, event rules, overlap years and AMIP members are the shared ``HEATWAVE_*`` defaults, as in
+    ``HeatwaveSettings``; the climatologies and thresholds
     are rebuilt from the 39 hindcast years, leaving the scored year out (``s2s_heatwave_history/METHODS.md``).
     """
     paths: RunPaths
     hindcast_root: Path                         # S2S hindcast archive: <root>/<case>/<ENxx>/post/... (notebook input)
     era5land_root: Path                         # ERA5-Land soil water on ELM layers (joint_v1, r05; notebook input)
     sources: tuple = ("BruteForce", "JRA55_FOSIRL")
-    source_labels: dict = field(default_factory=lambda: {"BruteForce": "Reanalysis", "JRA55_FOSIRL": "FOSIRL"})
+    source_labels: dict = field(default_factory=lambda: {"BruteForce": "E3SM-Reanalysis", "JRA55_FOSIRL": "E3SM-FOSIRL"})
     case_template: str = "WCYCL20TR_ne30pg2_r05_IcoswISC30E3r5_{source}_{year}{month:02d}0100"
     years: tuple = (1980, 2018)                 # start years (inclusive)
     init_month: int = 5
     members: int = 10                           # EN00..EN09
     n_days: int = 92                            # 1 May-31 July (lead 1 = 1 May)
-    target_year: int = 2012
-    region: dict = field(default_factory=lambda: dict(name="CENTRAL_US", lat=(35.0, 45.0), lon=(255.0, 275.0),
-                                                      mask="land"))
-    ridge_box: dict = field(default_factory=lambda: dict(lat=(35.0, 50.0), lon=(250.0, 280.0)))
+    target_year: int = HEATWAVE_TARGET_YEAR
+    region: dict = field(default_factory=lambda: dict(HEATWAVE_REGION))
+    ridge_box: dict = field(default_factory=lambda: dict(HEATWAVE_RIDGE_BOX))
     variables: tuple = ("TREFHT", "PRECT", "LHFLX", "SHFLX", "Z500", "SOILWATER_10CM")
     soil_depth_cm: float = 10.0                 # ERA5-Land soil water summed over 0 to this depth (model SOILWATER_10CM)
     # heat wave definition (Perkins and Alexander 2013): the daily temperature the events, thresholds and T metrics
@@ -220,9 +242,9 @@ class HeatwaveHistorySettings(_Settings):
     # else (percentile, +-half_window days, >= min_event_days) is shared. Main definition CTX90 (the paper's
     # CTX90pct); the others are sensitivity tests in data|figure/s2s_heatwave_history/<definition>/.
     heatwave_definition: str = MAIN_HEATWAVE_DEFINITION
-    percentile: float = 0.9
-    half_window: int = 7                        # days on either side: calendar-day climatology and percentile
-    min_event_days: int = 3
+    percentile: float = HEATWAVE_PERCENTILE
+    half_window: int = HEATWAVE_HALF_WINDOW     # days on either side: calendar-day climatology and percentile
+    min_event_days: int = HEATWAVE_MIN_EVENT_DAYS
     search_window: tuple = ("06-01", "07-31")   # events whose onset falls in these calendar days (MM-DD)
     pre_onset_days: int = 7
     antecedent_days: int = 30                   # rain and soil water before the onset
@@ -236,12 +258,12 @@ class HeatwaveHistorySettings(_Settings):
     method_percentiles: tuple = (0.85, 0.95)
     method_min_days: tuple = (2, 5)
     method_definitions: tuple = ("CTM90", "CTN90")
-    compat_years: tuple = (2001, 2014)          # reference compatibility check against the AMIP climatology
-    amip_cases: tuple = ("v3.LR.amip_0101", "v3.LR.amip_0151")
+    compat_years: tuple = HEATWAVE_OVERLAP_YEARS    # reference compatibility check against the AMIP climatology
+    amip_cases: tuple = HEATWAVE_AMIP_CASES
     n_boot: int = 1000                          # resamples of start years (all members of a year kept together)
     workers: int = 16                           # processes reading model output (cache builds only)
     # bridge to the 2012 F20TR hindcasts (s2s_heatwave_history 25; hind_heatwave_2012 15)
-    map_box: dict = field(default_factory=lambda: dict(lat=(24.5, 50.5), lon=(234.5, 294.5)))   # CONUS, as HeatwaveSettings
+    map_box: dict = field(default_factory=lambda: dict(HEATWAVE_MAP_BOX))   # CONUS, as HeatwaveSettings
     bridge_onsets: tuple = ("06-01", "07-21", 5)  # fixed onset days: first, last, step (no event selection)
     bridge_target: str = "06-27"                # the 2012 calendar onset (observed event)
     # the detected 2012 onset of each heat wave definition (frozen, METHODS 0): an extra fitted window, the one

@@ -5,7 +5,11 @@ the June-July 2012 central U.S. heat wave (35-45N, 105-85W land), in the May 201
 (00Z 16, 21, 26, 31 May; 20 members per configuration). Heat waves are defined on daily maximum T2m (CTX90pct of
 Perkins and Alexander 2013; observed event 23 June-7 July); the daily mean (CTM90; 27 June-7 July) is the
 sensitivity, run with `CASE_OVERRIDES={"heatwave_definition": "CTM90"}` into the `CTM90/` output subfolders
-(`METHODS.md` section 3b). Question, hypotheses, experiment matrix, definitions, first
+(`METHODS.md` section 3b). Model temperature anomalies are taken against the E3SMv3 AMIP climatology (three
+members, 2001-2014 without 2012; the model's mean bias removed), since four starts allow no lead-dependent model
+climatology; the observed climatology (`none`, absolute heat) is the sensitivity. Region, boxes, event rules,
+overlap years and AMIP members are shared with `../s2s_heatwave_history` (`HEATWAVE_*` in
+`configs/hind_lead_eval_cases.py`). Question, hypotheses, experiment matrix, definitions, first
 results, figure plan and status: [`METHODS.md`](METHODS.md). Experiments, attribution terms (A, L, I) and time
 conventions: [`../hind_lead_eval/METHODS.md`](../hind_lead_eval/METHODS.md) section 1.
 
@@ -23,7 +27,7 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
 6. `06_compute_and_plot_event_probability.ipynb` - event probability, Brier score, CRPS.
 7. `07_compute_and_plot_lead_windows.ipynb` - S2S lead-window scores (lead-centred).
 8. `08_compute_and_plot_contrasts.ipynb` - two-configuration ensemble contrasts with bootstrap intervals.
-9. `09_compute_and_plot_threshold_sensitivity.ipynb` - sensitivity to the event definition.
+9. `09_compute_and_plot_threshold_sensitivity.ipynb` - sensitivity to the event definition: ERA5 threshold periods and percentiles, and the coupled model's own threshold height (from `../s2s_heatwave_history`), for both anomaly references.
 10. `10_compute_and_plot_early_verification.ipynb` - does DART add information in May and does it persist: lead days
     1-5, 6-10, 11-20, pre-onset week and onset phase; T, humidity, winds, Z500 (ERA5), precipitation (GPCP, IMERG)
     and OLR (NOAA CDR); matched-land and matched-atmosphere contrasts; outcome classes.

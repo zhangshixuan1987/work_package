@@ -70,7 +70,7 @@ CASE_PREFIX = "F20TR_ne30pg2_r05_IcoswISC30E3r5"
 CASE_TEMPLATE = CASE_PREFIX + "_{config}_{init:%Y%m%d}00"
 
 # Every experiment: one entry per configuration key (the key stays in the case, member and saved-file
-# names). label: name in figures, <atm_ic>/<lnd_ic>; atm, lnd: the initial states in words; atm_ic, lnd_ic:
+# names). label: name in figures, E3SM-<atm_ic>/<lnd_ic> (E3SM prefix: never confused with ERA5 or DART analyses); atm, lnd: the initial states in words; atm_ic, lnd_ic:
 # their short codes (the factors of design_grid); complete_ic: False when the initial state lacked the
 # radiative/chemical tracers; members: "base" (EN01-EN20) or "dart" (DA_MEMBERS, the DART member numbers);
 # case: raw case name, one case per start: INPUT_DATA_ROOT/<case>_<YYYYMMDD>00/<ENxx>.
@@ -90,7 +90,7 @@ EXPERIMENTS = {
 for _k, _e in EXPERIMENTS.items():
     _e.setdefault("case", f"{CASE_PREFIX}_{_k}")
     _e.setdefault("complete_ic", True)
-    _e.setdefault("label", f"{_e['atm_ic']}/{_e['lnd_ic']}")
+    _e.setdefault("label", f"E3SM-{_e['atm_ic']}/{_e['lnd_ic']}")
     _e["consistent_ic"] = (_e["atm_ic"], _e["lnd_ic"]) in {("CLIM", "CLIM"), ("DART", "DART"), ("ERA5", "DATM")}
 
 # Experiments grouped by the question a diagnostic addresses (``select_configs``, ``design_grid``); a notebook
@@ -175,7 +175,7 @@ def config_label(key: str) -> str:
 
 def relabel(text: str) -> str:
     """``text`` with every configuration key replaced by its figure name, e.g. a contrast
-    "DA_COUPLED - CLIM_BASE" -> "DART/DART - CLIM/CLIM"."""
+    "DA_COUPLED - CLIM_BASE" -> "E3SM-DART/DART - E3SM-CLIM/CLIM"."""
     for key in sorted(CONFIG_LABELS, key=len, reverse=True):
         text = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(key)}(?![A-Za-z0-9_])", CONFIG_LABELS[key], text)
     return text

@@ -30,26 +30,26 @@ initial states, not the model's coupling formulation.
    the onset-phase intensity, the early false events (04, 06), with diagnostics aligned on the observed onset and on
    each member's own onset, to separate timing errors from weak event development (11).
 
-**How the experiments answer them** (main set: CLIM/CLIM, ERA5/DATM, DART/DART; secondary: DART/CLIM, CLIM/DART):
+**How the experiments answer them** (main set: E3SM-CLIM/CLIM, E3SM-ERA5/DATM, E3SM-DART/DART; secondary: E3SM-DART/CLIM, E3SM-CLIM/DART):
 
 | Comparison | Question |
 |---|---|
-| CLIMO_LND - CLIM_BASE (DART/CLIM - CLIM/CLIM) | what does the DART atmosphere change, with a climate-state land? |
-| CLIMO_ATM - CLIM_BASE (CLIM/DART - CLIM/CLIM) | what does the DART land change, with a climate-state atmosphere? |
-| DA_COUPLED - CLIMO_LND (DART/DART - DART/CLIM) | what does the DART land change, under the DART atmosphere? |
-| DA_COUPLED - CLIMO_ATM (DART/DART - CLIM/DART) | what does the DART atmosphere change, under the DART land? |
-| DA_COUPLED - ERA5CLIMFILL (DART/DART - ERA5/DATM) | do the combined changes improve the onset relative to the CAPT-like reference? |
+| CLIMO_LND - CLIM_BASE (E3SM-DART/CLIM - E3SM-CLIM/CLIM) | what does the DART atmosphere change, with a climate-state land? |
+| CLIMO_ATM - CLIM_BASE (E3SM-CLIM/DART - E3SM-CLIM/CLIM) | what does the DART land change, with a climate-state atmosphere? |
+| DA_COUPLED - CLIMO_LND (E3SM-DART/DART - E3SM-DART/CLIM) | what does the DART land change, under the DART atmosphere? |
+| DA_COUPLED - CLIMO_ATM (E3SM-DART/DART - E3SM-CLIM/DART) | what does the DART atmosphere change, under the DART land? |
+| DA_COUPLED - ERA5CLIMFILL (E3SM-DART/DART - E3SM-ERA5/DATM) | do the combined changes improve the onset relative to the CAPT-like reference? |
 
 The factorial interaction (CLIM-DART 2 x 2) tests whether the effect of the land initialization depends on the
-atmospheric initialization, and vice versa; process diagnostics explain that dependence physically. DART/DATM and
-ERA5/DART (`heatwave_2012_strategy`) are supplementary: they ask whether the land response depends on an ERA5 vs a
+atmospheric initialization, and vice versa; process diagnostics explain that dependence physically. E3SM-DART/DATM and
+E3SM-ERA5/DART (`heatwave_2012_strategy`) are supplementary: they ask whether the land response depends on an ERA5 vs a
 DART atmosphere.
 
 **Central hypothesis.** Atmospheric initialization sets the meteorological forcing that maintains or erodes the land
 memory, while land initialization sets the surface-energy partitioning; their combined evolution decides whether
 initialization contributes to realistic onset warming. The results may support this pathway, show that it breaks
-down, or show that the atmospheric trigger dominates; each is a result, whether or not DART/DART outperforms
-ERA5/DATM.
+down, or show that the atmospheric trigger dominates; each is a result, whether or not E3SM-DART/DART outperforms
+E3SM-ERA5/DATM.
 
 **Bounded objective.** The EAM-DART analyses exist for May 2012 only (the cycled DART run ends on 1 June), so the
 onset of 27 June cannot be tested at short range. The defensible objective is: *assess whether EAM-DART
@@ -65,12 +65,12 @@ May 2012 cycle and the DATM-forced land run characterize the initial states.
 ## 2. Experiments and comparison matrix
 
 Four starts (00Z 16, 21, 26, 31 May 2012) x 7 configurations x 20 members = 560 runs of 61 days (to 00Z 16, 21, 26,
-31 July). The seven configurations are not one factorial; they form two 2 x 2 designs that share DART/DART:
+31 July). The seven configurations are not one factorial; they form two 2 x 2 designs that share E3SM-DART/DART:
 
 | Design | Y00 | Y10 (DART atmosphere) | Y01 (DART land) | Y11 | A and L measure |
 |---|---|---|---|---|---|
-| strategy (`dart_vs_capt`) | ERA5/DATM ERA5CLIMFILL | DART/DATM DA_ATM | ERA5/DART DA_LND_CLIMFILL | DART/DART DA_COUPLED | what DART adds over the ERA5 strategy |
-| information (`lnd_vs_atm`) | CLIM/CLIM CLIM_BASE | DART/CLIM CLIMO_LND | CLIM/DART CLIMO_ATM | DART/DART DA_COUPLED | what DART adds over free-running states (close to each component's total contribution) |
+| strategy (`dart_vs_capt`) | E3SM-ERA5/DATM ERA5CLIMFILL | E3SM-DART/DATM DA_ATM | E3SM-ERA5/DART DA_LND_CLIMFILL | E3SM-DART/DART DA_COUPLED | what DART adds over the ERA5 strategy |
+| information (`lnd_vs_atm`) | E3SM-CLIM/CLIM CLIM_BASE | E3SM-DART/CLIM CLIMO_LND | E3SM-CLIM/DART CLIMO_ATM | E3SM-DART/DART DA_COUPLED | what DART adds over free-running states (close to each component's total contribution) |
 
 Atmospheric effect A = Y10 - Y00, land effect L = Y01 - Y00, interaction I = Y11 - Y10 - Y01 + Y00, total
 Y11 - Y00 = A + L + I. I is the non-additivity of the model response, not by itself evidence of more consistent
@@ -124,7 +124,21 @@ hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
 * **Coverage** (`coverage.csv`): every start covers the whole event. Onset at lead day 39, 34, 29, 24 [43, 38, 33,
   28], peak at lead day 44, 39, 34, 29 [50, 45, 40, 35], end at lead day 53, 48, 43, 38 (lead day 1 = start date).
 * The definition is fixed from the observations and applied unchanged to every configuration, start and member; the
-  forecast anomaly is against the observed (`none`) or the AMIP (`amip`) climatology.
+  forecast anomaly is against the AMIP (`amip`, **main since 2026-12-20**) or the observed (`none`, sensitivity)
+  climatology. The four 2012 starts give no lead-dependent model climatology, so the AMIP climatology is the model
+  reference: it removes the model's mean bias (about +0.6 K in Tmax in June and +1.5 K by late June), which under
+  `none` passes into every anomaly, exceeds the observed threshold for most members (matched and chance rates near
+  0.9) and offsets part of the onset deficit. `none` answers the absolute question (did the forecasts reach the
+  observed heat levels) and stays as the sensitivity. Contrasts between configurations of the same quantity are the
+  same under both (the climatology cancels); thresholded counts, anomalies against ERA5's and the bridge change.
+* **AMIP reference** (`amip`): calendar-month means of the three free-running E3SMv3 AMIP members `v3.LR.amip_0101`,
+  `_0151` and `_0201` (observed SST and sea ice, same grid; the definition temperature from their monthly `tas` /
+  `tasmax`), 2001-2014 without 2012, interpolated to the day like the observed climatology. It removes the model's mean
+  bias, not the drift of the initialized runs (no multi-year F20TR hindcasts exist to measure it); the AMIP output has
+  no daily Tmax, so the observed threshold is applied to the AMIP-referenced anomalies. Region, boxes, event rules,
+  overlap years and AMIP members are shared with `../s2s_heatwave_history` (`HEATWAVE_*` in
+  `configs/hind_lead_eval_cases.py`). Until 2026-12-20 two members (0101, 0151) were used; the third changes the
+  AMIP bias by at most 0.14 K (Tmax) and 0.6 m (ridge-box Z500).
 
 ## 3b. Heat wave definition: daily maximum (CTX90) since 2026-12-15
 
@@ -145,19 +159,24 @@ are the same, but **every phase window follows the observed event**, so it moves
 | ERA5 warming across the onset; onset-phase anomaly | 2.58 K; 5.74 K | 2.64 K; 5.29 K |
 | ERA5 ridge-box / eddy ridge, pre-onset (12) | +14 / +8 m | +26 / +26 m |
 | ERA5 ridge-box / eddy ridge, onset phase | +39 / +50 m | +38 / +37 m |
-| matched - chance, pooled over starts (04, `none`) | initialized -0.02 to +0.02 (at chance); CLIM/CLIM +0.08 | 0.05-0.07 (beyond chance); CLIM/CLIM +0.17 |
-| early false events per member | initialized 0.40-0.70; CLIM/CLIM 0.29 | 0.34-0.57; 0.08 |
-| member warming across the onset, minus ERA5's (`none`) | -2.0 to -2.4 K; CLIM/CLIM -1.6 K | -1.8 to -2.4 K; -1.9 K |
-| onset-phase anomaly, minus ERA5's (`none`) | -2.6 to -3.8 K | -2.7 to -3.6 K |
+| matched - chance, pooled over starts (04, `amip`) | initialized -0.03 to +0.01 (at chance); E3SM-CLIM/CLIM +0.04 | -0.04 to +0.05; E3SM-CLIM/CLIM +0.06 |
+| early false events per member | initialized 0.36-0.66; E3SM-CLIM/CLIM 0.19 | 0.30-0.50; 0.05 |
+| member warming across the onset, minus ERA5's (`amip`) | -2.5 to -2.9 K; E3SM-CLIM/CLIM -2.0 K | -2.3 to -2.8 K; -2.4 K |
+| onset-phase anomaly, minus ERA5's (`amip`; `none` in brackets) | -4.0 to -5.2 K [-2.6 to -3.8 K] | -3.8 to -4.8 K [-2.7 to -3.6 K] |
 | eddy ridge, onset phase, ensemble median (12) | +5 to +12 m against +50 m | +6 to +13 m against +37 m |
 | coupled bridge coefficients, s2s window at the detected onset (15) | a = 0.65 K / 10 m, b = -0.49 K / 0.1 EF (23 Jun window) | 0.62 / -0.29 (27 Jun) |
-| onset-phase error = ridge part + EF part + residual (15, mean of the starts) | -2.6 to -3.8 K = -2.6 to -3.2 (81-100 %) + -0.18 to -0.41 + -0.3 to +0.2 | -2.7 to -3.6 K = -1.7 to -2.1 (56-64 %) + -0.17 to -0.31 + -0.8 to -1.2 |
+| onset-phase error = ridge part + EF part + residual (15, mean of the starts, `amip`) | -4.0 to -5.2 K = -2.6 to -3.2 (58-64 %) + -0.18 to -0.41 + -1.3 to -1.8 | -3.8 to -4.8 K = -1.6 to -2.0 (39-46 %) + -0.17 to -0.31 + -2.0 to -2.4 |
+| event probability, main threshold, ERA5 / model threshold height (09, `amip`) | 0.36-0.57 / 0.20-0.43 | 0.24-0.46 / 0.11-0.31 |
 
 Reading. With the daily maximum the event starts on 23 June, four days before the mean-temperature event, with a
 weak pre-onset ridge and an eddy ridge that builds to +50 m in the onset phase. All configurations miss this ridge
-(by 40-49 m) and with it nearly all of the missing onset warming: the residual of the bridge drops from about 1 K to a
-few tenths. Onset timing is no longer better than chance in the initialized runs, which already exceed the Tmax
-threshold more often in June. The land results do not change sign (the EF part is 0.2-0.4 K).
+(by 40-49 m), and with it about 60 % of the missing onset warming against the AMIP reference (40-46 % with the
+daily mean); 1.3-1.8 K [2.0-2.4 K] stays unexplained by the ridge and the pre-onset EF. (Against the observed
+climatology, `none`, the model's warm mean bias offsets that residual and the ridge seemed to explain 81-100 %; that
+reading is superseded.) Onset timing is not better than chance in the initialized runs, which exceed the Tmax
+threshold more often in June. The land results do not change sign (the EF part is 0.2-0.4 K). With the coupled
+model's own (wider) threshold height the event probabilities fall by 0.1-0.3 (09): ERA5's height on AMIP-referenced
+anomalies inflates model events, as `../s2s_heatwave_history` 01 measures (about 1.4 times ERA5's events).
 
 **Windows (decided 2026-12-16).** Every hind window follows the observed event of the definition, as above: the
 onset questions (warming across the onset, pre-onset land, phase composites, 10-14) and the bridge (15). The bridge
@@ -182,25 +201,28 @@ repository).
 | event-window metrics: event-mean and peak anomaly, peak-date error (exact and +-7 days), exceedance days, longest run, accumulated exceedance, area fraction, event precipitation; maps by start | 05 |
 | event probability (exact and timing-tolerant), Brier score, CRPS of the event-mean anomaly | 06 |
 | lead-window scores (bias, RMSE, CRPS) by start (lead-centred, secondary) | 07 |
-| two-configuration contrasts with bootstrap intervals: the single-factor effects against each Y00 (strategy: total, A, L against ERA5/DATM; information: total, A = CLIMO_LND, L = CLIMO_ATM against CLIM/CLIM) and ERA5/DATM − CLIM/CLIM | 08 |
+| two-configuration contrasts with bootstrap intervals: the single-factor effects against each Y00 (strategy: total, A, L against E3SM-ERA5/DATM; information: total, A = CLIMO_LND, L = CLIMO_ATM against E3SM-CLIM/CLIM) and E3SM-ERA5/DATM − E3SM-CLIM/CLIM | 08 |
 | threshold sensitivity (percentile, threshold years) | 09 |
 
-**First results** (04, 08, 12; the primary configurations, 20 members, `none`; 16 Dec 2026):
+**First results** (04, 08, 12; the primary configurations, 20 members, `amip`; 20 Dec 2026):
 
-* Onset timing: the initialized configurations match the event at the chance rate (matched - chance -0.02 to
-  +0.02 pooled over the starts [0.05-0.07]); onset timing at 24-39 days carries no information. CLIM/CLIM is
-  +0.08 [+0.17] above its (low) chance rate only because its members exceed the threshold less often.
-* The initialized runs exceed the threshold through June (0.40-0.70 early false events per member [0.34-0.57];
-  CLIM/CLIM 0.29 [0.08]): with the daily maximum the model's June is hot more often.
-* No configuration captures the abrupt onset: ERA5 warms by +2.6 K across the onset, the member medians 0.2-1.1 K
-  [0.3-0.8 K]; the onset-phase anomaly is 2.6-4.1 K too weak [2.6-3.6 K] in all.
-* Event-mean anomaly and CRPS (08, bootstrap 90% intervals, * = excludes 0): ERA5/DATM is warmer and better than
-  CLIM/CLIM at every start (+0.95 to +1.67 K*, significant at 21, 26, 31 May; CRPS -0.98 to -1.80 K, all
-  significant) [+0.75 to +1.35 K; CRPS -0.76 to -1.43 K]. DART/DART is warmer than CLIM/CLIM at 16 and 21 May
-  (+1.23* and +0.81 K) [+0.85*, +0.92* K]. In the information design the gain is atmospheric (CLIMO_LND - CLIM/CLIM
-  +0.64 to +1.28 K, significant at 16 and 26 May [+0.19 to +0.93 K]), not land (CLIMO_ATM - CLIM/CLIM +0.13 to
+* Onset timing: the initialized configurations match the event at the chance rate (matched - chance -0.03 to
+  +0.01 pooled over the starts [-0.04 to +0.05]); onset timing at 24-39 days carries no information. E3SM-CLIM/CLIM is
+  +0.04 [+0.06] above its (low) chance rate only because its members exceed the threshold less often.
+* The initialized runs exceed the threshold through June (0.36-0.66 early false events per member [0.30-0.50];
+  E3SM-CLIM/CLIM 0.19 [0.05]): with the daily maximum the model's June is hot more often, even with its mean bias
+  removed (the observed threshold height is narrower than the model's spread, `../s2s_heatwave_history` 01).
+* No configuration captures the abrupt onset: ERA5 warms by +2.6 K across the onset, the member medians -0.2 to
+  +0.6 K [-0.1 to +0.3 K]; the onset-phase anomaly is 4.0-5.2 K too weak [3.8-4.8 K] in all (against the observed
+  climatology, 2.6-3.8 K [2.7-3.6 K]).
+* Event-mean anomaly and CRPS (08, bootstrap 90% intervals, * = excludes 0): E3SM-ERA5/DATM is warmer and better than
+  E3SM-CLIM/CLIM at every start (+0.95 to +1.67 K*, significant at 21, 26, 31 May; CRPS -0.99 to -1.91 K,
+  significant at 21, 26, 31 May) [+0.75 to +1.35 K; CRPS -0.76 to -1.55 K]. The anomaly differences are the same
+  under both references; the CRPS differs by up to 0.3 K. E3SM-DART/DART is warmer than E3SM-CLIM/CLIM at 16 and 21 May
+  (+1.23* and +0.81 K) [+0.85*, +0.92* K]. In the information design the gain is atmospheric (CLIMO_LND - E3SM-CLIM/CLIM
+  +0.64 to +1.28 K, significant at 16 and 26 May [+0.19 to +0.93 K]), not land (CLIMO_ATM - E3SM-CLIM/CLIM +0.13 to
   +0.33 K, not significant [+0.03 to +0.50 K]). Strategy design (daily-mean windows): no single factor significant
-  at 16 or 21 May; at 26 May DART/DART and ERA5/DART colder and worse than ERA5/DATM (-1.37 K, -0.85 K).
+  at 16 or 21 May; at 26 May E3SM-DART/DART and E3SM-ERA5/DART colder and worse than E3SM-ERA5/DATM (-1.37 K, -0.85 K).
 * The continuous diagnostics (onset-phase anomaly, warming across the onset, pre-onset anomaly) are therefore
   primary, the binary event metrics secondary.
 
@@ -221,8 +243,8 @@ the heat wave:
 **10, early verification.** Ensemble-mean RMSE, mean error and member spread for lead days 1-5, 6-10, 11-20, the
 pre-onset week and the onset phase; 2-m temperature, column water vapour, T/Q/U/V at 850 hPa, Z500, U200 (ERA5),
 precipitation (GPCP V3.3 and IMERG) and OLR (NOAA CDR); CONUS box and central U.S. land. Contrasts at matched initial
-land (DART/DATM - ERA5/DATM; DART/DART - ERA5/DART) and matched atmosphere (ERA5/DART - ERA5/DATM; DART/DART -
-DART/DATM), the total and the information design; RMSE pooled over the starts, member-resampling intervals; an outcome
+land (E3SM-DART/DATM - E3SM-ERA5/DATM; E3SM-DART/DART - E3SM-ERA5/DART) and matched atmosphere (E3SM-ERA5/DART - E3SM-ERA5/DATM; E3SM-DART/DART -
+E3SM-DART/DATM), the total and the information design; RMSE pooled over the starts, member-resampling intervals; an outcome
 class per contrast and variable (`early_outcomes.csv`). **Reference neutrality:** ERA5 favours the ERA5-started runs
 for the first days (they start on it), a DART analysis would favour the DART runs; GPCP, IMERG and the NOAA OLR are
 independent of both and carry the days 1-10 comparison. A symmetric check against the DART analysis (posterior
@@ -239,8 +261,8 @@ soil-moisture retrievals the DART land analysis assimilated (its land obs_seq fi
 `MODIS_LEAF_AREA_INDEX`; the 2012 source was not confirmed): it is not counted as independent for the DART-land runs.
 Root-zone soil water has no reference here.
 
-**The land-state exchange is already in the matrix.** The 31 May start of ERA5/DART vs ERA5/DATM (and DART/DART vs
-DART/DATM) exchanges land states of documented, different origin (DART land analysis vs ERA5-forced DATM spin-up)
+**The land-state exchange is already in the matrix.** The 31 May start of E3SM-ERA5/DART vs E3SM-ERA5/DATM (and E3SM-DART/DART vs
+E3SM-DART/DATM) exchanges land states of documented, different origin (DART land analysis vs ERA5-forced DATM spin-up)
 under the same atmosphere, which is what a 31 May restart swap would build. It is analysed first (10, 11). A new
 restart experiment that swaps the land states *generated along the forecasts* is worth running only if 11 finds a
 persistent DART-related land signal; if it does, check the surface energy and water budgets after the swap
@@ -250,7 +272,7 @@ coupling.
 **Results** (10, 11; 7 configurations, 20 members, pooled over the four May starts, central U.S. land; 15 Dec 2026).
 RMSE changes are (a - b) / b; "significant" means the 5-95 % member-resampling interval excludes zero.
 
-*DART vs ERA5 atmosphere at matched land* (DART/DATM - ERA5/DATM; DART/DART - ERA5/DART gives the same picture;
+*DART vs ERA5 atmosphere at matched land* (E3SM-DART/DATM - E3SM-ERA5/DATM; E3SM-DART/DART - E3SM-ERA5/DART gives the same picture;
 strategy design: the pre-onset and onset-phase rows use the daily-mean windows):
 
 * Days 1-5: precipitation is worse against both independent references (GPCP and IMERG +4 to +5 %, significant);
@@ -263,17 +285,17 @@ strategy design: the pre-onset and onset-phase rows use the daily-mean windows):
 * Pre-onset week: no significant difference.
 * Onset phase: Z500 is much worse (+49 to +56 %): the DART-started runs have a -31 m Z500 mean error where the
   ERA5-started runs have +8 m. This is mostly a domain-wide height offset, not a weaker ridge: with the domain mean
-  removed the DART-started ridge is as strong as the ERA5-started one (4c, section 5). The total (DART/DART - ERA5/DATM,
+  removed the DART-started ridge is as strong as the ERA5-started one (4c, section 5). The total (E3SM-DART/DART - E3SM-ERA5/DATM,
   onset phase over the region) is worse in 2-m temperature (+12 % [+12 %]) and Z500 (+49 % [+52 %]); in precipitation
   +5 %, not significant [IMERG +8 %, OLR +9 %].
 * Outcome: by the planning table, *some variables improve (large-scale circulation at days 6-20), the onset does
   not*; the independent precipitation shows an early degradation, not a benefit.
 
-*Land at matched atmosphere* (ERA5/DART - ERA5/DATM, DART/DART - DART/DATM; daily-mean windows): no detectable effect on any verified
+*Land at matched atmosphere* (E3SM-ERA5/DART - E3SM-ERA5/DATM, E3SM-DART/DART - E3SM-DART/DATM; daily-mean windows): no detectable effect on any verified
 variable in any window, apart from three isolated small differences (T850 and Q850 -1 to -2 % at days 1-5, OLR +8 %
-pre-onset). *Information design:* the DART atmosphere against climate states (DART/CLIM - CLIM/CLIM) improves
+pre-onset). *Information design:* the DART atmosphere against climate states (E3SM-DART/CLIM - E3SM-CLIM/CLIM) improves
 everything at days 1-10 (-13 to -64 %), and 2-m temperature, T850 and U200 still in the onset phase (-10 to -13 %).
-The DART land against climatological land (CLIM/DART - CLIM/CLIM) improves 2-m temperature by 4-10 % through the
+The DART land against climatological land (E3SM-CLIM/DART - E3SM-CLIM/CLIM) improves 2-m temperature by 4-10 % through the
 pre-onset week. Land initialization matters against a climatological land state (-18.7 kg m-2 of root-zone water
 at day 1), not between the two analysed land states.
 
@@ -300,7 +322,7 @@ at day 1), not between the two analysed land states.
   shortwave -0.79 [-0.80]: drier members repartition a nearly unchanged available energy toward sensible heat. Evaporative
   fraction -> sensible heat (r = -0.98) is no longer used: EF = LH / (LH + SH) makes it largely definitional. The
   last link, evaporative fraction -> warming across the onset, is absent (r = 0.08 [0.04]).
-* The DART atmosphere does leave a land imprint through this pathway (DART/DATM - ERA5/DATM, daily-mean pre-onset week): +2.5 W
+* The DART atmosphere does leave a land imprint through this pathway (E3SM-DART/DATM - E3SM-ERA5/DATM, daily-mean pre-onset week): +2.5 W
   m-2 shortwave, drier surface soil (-0.008 m3 m-3), lower evaporative fraction (-0.019) and +2.9 W m-2 sensible
   heat, all significant. It does not improve the onset: the warming across the onset is 0.54 K weaker (significant).
 * A common model bias dominates: antecedent rain is 1.28-1.66 times GPCP [1.32-1.66] (to 15 [19] June), the
@@ -314,14 +336,14 @@ with 5-95 % member-resampling intervals, which are conditional ensemble-sampling
 uncertainty across independent events; the mean of the starts is descriptive, with the number of starts sharing its
 sign). Rain is also compared over the common calendar period 31 May-19 June:
 
-* DART atmosphere against climate states (DART/CLIM - CLIM/CLIM): common-period rain -0.6 to -13.5 mm (mean -7.1,
+* DART atmosphere against climate states (E3SM-DART/CLIM - E3SM-CLIM/CLIM): common-period rain -0.6 to -13.5 mm (mean -7.1,
   4/4 starts), shortwave +1.9 to +17.4 W m-2 (4/4), pre-onset root-zone water -5.9 to -20.6 kg m-2 (4/4, every start
   significant), pre-onset T2m +0.98 K (3/4), onset-phase T2m +0.3 to +0.8 K (4/4, none significant alone).
-* DART land under the climatological atmosphere (CLIM/DART - CLIM/CLIM): root-zone water -3.7 to -14.9 kg m-2 (4/4),
+* DART land under the climatological atmosphere (E3SM-CLIM/DART - E3SM-CLIM/CLIM): root-zone water -3.7 to -14.9 kg m-2 (4/4),
   sensible heat +3.3 to +9.7 W m-2 (4/4), turbulent flux +0.5 W m-2 (2/4), onset-phase T2m -0.13 to +0.55 K (mean
-  +0.31, 3/4, none significant). Under the DART atmosphere (DART/DART - DART/CLIM): root-zone water -0.2 to -7.4
+  +0.31, 3/4, none significant). Under the DART atmosphere (E3SM-DART/DART - E3SM-DART/CLIM): root-zone water -0.2 to -7.4
   (4/4), sensible heat +1.5 to +6.5 (4/4), onset-phase T2m -0.77 to +0.24 K (mean -0.05).
-* The single starts disagree in sign for several contrasts (e.g. DART/DART - CLIM/DART rain: -13.5, -2.1, +8.0,
+* The single starts disagree in sign for several contrasts (e.g. E3SM-DART/DART - E3SM-CLIM/DART rain: -13.5, -2.1, +8.0,
   -13.5 mm): the pooled intervals of the tables above understate how much one start can differ from another.
 
 **Interpretation (11), defensible readings:**
@@ -331,7 +353,7 @@ sign). Rain is also compared over the common calendar period 31 May-19 June:
 | The DART atmosphere lowers rain, raises shortwave and dries the root zone at every start | Atmospheric initialization substantially shapes the pre-onset land state |
 | DART land lowers soil water and latent heat and raises sensible heat through the pre-onset week | Initial land differences affect surface energy partitioning |
 | No onset-phase T2m land contrast excludes zero at any start | No clearly detected regional temperature benefit under the simulated atmospheric evolution |
-| DART/DART dries less than the sum of the two single changes | The combined drying is less than additive |
+| E3SM-DART/DART dries less than the sum of the two single changes | The combined drying is less than additive |
 | Members warm 2.1-2.7 K around their own onset, 0.2-0.9 K around the observed one | Inflated by event selection; supplementary (`onset_supplement.csv`) |
 | All configurations are too wet | A weak temperature response does not show that land is unimportant; the perturbations may not span the observed preconditioning |
 
@@ -351,17 +373,17 @@ on the observed dates (tested in section 5).
 ## 4c. Onset fidelity: the first analysis (notebook 12)
 
 What each configuration captures decides which question the experiments can answer; it is not a pass/fail gate.
-Member-level and ensemble, `none` reference (`onset_fidelity.csv`, `onset_fidelity.png`):
+Member-level and ensemble, `amip` reference (`onset_fidelity.csv`, `onset_fidelity.png`; T2m rows, the Z500 and land rows do not depend on it):
 
 Daily maximum (CTX90; pre-onset 16-22 June, onset phase 23-28 June); daily mean [CTM90] in the last column.
 
-| | CLIM/CLIM | ERA5/DATM | DART/DART | DART/CLIM | CLIM/DART | ERA5 | [CTM90: initialized / CLIM/CLIM / ERA5] |
+| | E3SM-CLIM/CLIM | E3SM-ERA5/DATM | E3SM-DART/DART | E3SM-DART/CLIM | E3SM-CLIM/DART | ERA5 | [CTM90: initialized / E3SM-CLIM/CLIM / ERA5] |
 |---|---|---|---|---|---|---|---|
-| matched - chance (5-95 %) | 0.08 (0.04-0.13) | 0.02 (-0.01-0.05) | -0.02 (-0.05-0.00) | 0.01 (-0.01-0.04) | 0.02 (0.00-0.05) | | 0.05-0.07 / 0.17 |
-| member fraction above threshold, onset phase / early June | 0.27 / 0.18 | 0.49 / 0.36 | 0.41 / 0.41 | 0.44 / 0.33 | 0.35 / 0.26 | | 0.35-0.48 / 0.15-0.27; 0.29 / 0.08 |
-| early false events per member | 0.29 | 0.50 | 0.70 | 0.48 | 0.40 | | 0.34-0.57 / 0.08 |
-| warming across the onset, member median (K) | 1.09 | 0.21 | 0.29 | 0.58 | 0.52 | 2.58 | 0.30-0.72 / 0.78 / 2.64 |
-| onset-phase anomaly, member median (K) | 1.62 | 3.11 | 2.74 | 3.04 | 2.25 | 5.74 | 2.03-2.71 / 1.66 / 5.29 |
+| matched - chance (5-95 %) | 0.04 (-0.01-0.08) | 0.01 (-0.03-0.04) | -0.03 (-0.08-0.02) | 0.00 (-0.04-0.04) | -0.00 (-0.04-0.04) | | -0.04 to 0.05 / 0.06 |
+| member fraction above threshold, onset phase / early June | 0.14 / 0.13 | 0.30 / 0.30 | 0.22 / 0.34 | 0.25 / 0.26 | 0.22 / 0.20 | | 0.19-0.28 / 0.13-0.23; 0.13 / 0.06 |
+| early false events per member | 0.19 | 0.49 | 0.66 | 0.49 | 0.36 | | 0.30-0.50 / 0.05 |
+| warming across the onset, member median (K) | 0.64 | -0.25 | -0.16 | 0.13 | 0.06 | 2.58 | -0.14 to 0.28 / 0.34 / 2.64 |
+| onset-phase anomaly, member median (K) | 0.22 | 1.70 | 1.34 | 1.64 | 0.84 | 5.74 | 0.86-1.54 / 0.49 / 5.29 |
 | ridge Z500 anomaly (box), pre-onset / onset phase (m) | -5 / +10 | +26 / +27 | -15 / -12 | -18 / -14 | -1 / +10 | +14 / +39 | ERA5 +26 / +38 |
 | domain-mean Z500 anomaly (map box), onset phase (m) | +5 | +15 | -21 | -26 | +7 | -11 | ERA5 +1 |
 | eddy ridge (box minus domain), pre-onset / onset phase (m) | -7 / +5 | +10 / +12 | +7 / +9 | +7 / +12 | -7 / +3 | +8 / +50 | +6 to +13 against +37 |
@@ -370,24 +392,24 @@ Daily maximum (CTX90; pre-onset 16-22 June, onset phase 23-28 June); daily mean 
 | pre-onset evaporative fraction error (EAM vs ERA5) | +0.08 | +0.04 | +0.04 | +0.07 | +0.05 | | +0.06 to +0.10 |
 
 Ridge: box-mean Z500 over 35-50N, 110-80W; model anomalies against the free-running AMIP climatology (mean bias
-removed; against the ERA5 climatology CLIM/CLIM would show a spurious +35 m "ridge"), ERA5 against its own. Eddy
+removed; against the ERA5 climatology E3SM-CLIM/CLIM would show a spurious +35 m "ridge"), ERA5 against its own. Eddy
 ridge: the same anomaly minus the domain-mean anomaly over the CONUS map box (24.5-50.5N, 125.5-65.5W), which removes
 a domain-wide height offset; the `ridge` verdict of `onset_fidelity.csv` needs half of ERA5 on both indices
 (otherwise "heights high, shape weak" or "shape present, heights low").
 
 * **Occurrence and timing:** with the daily maximum the initialized runs match the onset at the chance rate
-  (-0.02 to +0.02 [0.05-0.07]); CLIM/CLIM is above chance (+0.08 [+0.17]) because it rarely exceeds the threshold.
-  The initialized runs exceed it as often in early June as at the onset (false events 0.4-0.7 per member). No
-  timing signal.
-* **Rapid warming and intensity:** not reproduced by any configuration (warming 0.2-1.1 K against 2.6 K;
-  onset-phase anomaly 1.6-3.1 K against 5.7 K [1.7-2.7 against 5.3 K]; 14-32 % of members reach 75 % of the ERA5
-  anomaly).
+  (-0.03 to +0.01 [-0.04 to +0.05]); E3SM-CLIM/CLIM is slightly above chance (+0.04 [+0.06]) because it rarely exceeds
+  the threshold. The initialized runs exceed it as often in early June as at the onset (false events 0.36-0.66 per
+  member). No timing signal.
+* **Rapid warming and intensity:** not reproduced by any configuration (warming -0.2 to +0.6 K against 2.6 K;
+  onset-phase anomaly 0.2-1.7 K against 5.7 K [0.5-1.5 against 5.3 K]; 5-15 % [3-6 %] of members reach 75 % of the
+  ERA5 anomaly). Against the observed climatology (`none`) the model anomalies are about 1.4 K larger (its mean bias).
 * **Physical evolution:** with the daily maximum the observed onset phase (23-28 June) has ERA5's eddy ridge at
   +50 m under CONUS-wide heights 11 m below normal: the ridge builds with the onset, from +8 m in the week before.
-  On the box index ERA5/DATM has a ridge (+27 m against +39 m) and the DART-atmosphere runs have none (-12 to -14 m),
-  mostly a domain-wide offset (-21 to -26 m over the map box; ERA5/DATM +15 m) that at the 26 and 31 May starts
+  On the box index E3SM-ERA5/DATM has a ridge (+27 m against +39 m) and the DART-atmosphere runs have none (-12 to -14 m),
+  mostly a domain-wide offset (-21 to -26 m over the map box; E3SM-ERA5/DATM +15 m) that at the 26 and 31 May starts
   begins 40-60 m low and is never recovered. The ridge shape (eddy index) is weak in *every* configuration: +3 to
-  +12 m against +50 m [+6 to +13 against +37 m], the DART-atmosphere runs (+9 to +12 m) as strong as ERA5/DATM
+  +12 m against +50 m [+6 to +13 against +37 m], the DART-atmosphere runs (+9 to +12 m) as strong as E3SM-ERA5/DATM
   (+12 m) and stronger than the climatological atmosphere (+3 to +5 m); 18-35 % of members reach half of ERA5's eddy
   ridge. Every configuration is too wet before the onset (rain 1.3-1.7 x GPCP) with too much evaporation
   (evaporative fraction +0.04 to +0.08).
@@ -433,17 +455,17 @@ With the daily-maximum windows the land contrast is still significant in the ons
    atmosphere's meteorology erodes the land memory, as the central hypothesis puts it.
 5. **More realistic?** Against ERA5 fluxes (model products), yes: every configuration's latent heat is too high and
    sensible heat too low, and DART land moves both toward ERA5 (e.g. pre-onset sensible heat error -16 W m-2
-   CLIM/CLIM vs -10 CLIM/DART). Against ESA CCI at 5 cm, mixed: the climatological land is too wet (+0.026 at day 1),
+   E3SM-CLIM/CLIM vs -10 E3SM-CLIM/DART). Against ESA CCI at 5 cm, mixed: the climatological land is too wet (+0.026 at day 1),
    the DART land too dry (-0.025); ESA CCI may have been assimilated by the DART land analysis.
 
 **Do the relationships change?** (`relationship_slopes.csv`): the soil water -> evaporative fraction slope differs
 between configurations (steeper with the DART atmosphere and the climatological land, +0.0014 per kg m-2; flatter
-with the DART land, -0.0014; both significant), evaporative fraction -> sensible heat is steeper under DART/DART than
-DART/CLIM (-11 W m-2 per unit EF). Because the configurations sample different soil-water ranges (raw scatter,
+with the DART land, -0.0014; both significant), evaporative fraction -> sensible heat is steeper under E3SM-DART/DART than
+E3SM-DART/CLIM (-11 W m-2 per unit EF). Because the configurations sample different soil-water ranges (raw scatter,
 `relationship_scatter.png`), the slopes are recompared only over the overlapping 5-95 % range of absolute soil water
 (`relationship_overlap.csv`; start fixed effects): the single-change differences of the soil water -> EF slope are
-no longer significant there (CLIM/DART - CLIM/CLIM -0.0016, DART/CLIM - CLIM/CLIM +0.0015 per kg m-2), while
-DART/DART stays flatter than both single changes (-0.0025 to -0.0028, significant) and has a weaker soil water ->
+no longer significant there (E3SM-CLIM/DART - E3SM-CLIM/CLIM -0.0016, E3SM-DART/CLIM - E3SM-CLIM/CLIM +0.0015 per kg m-2), while
+E3SM-DART/DART stays flatter than both single changes (-0.0025 to -0.0028, significant) and has a weaker soil water ->
 sensible heat slope (+0.47 to +0.49 W m-2 per kg m-2). These are supporting diagnostics and hypotheses: part of the
 full-range differences is the operating point on a nonlinear evaporation curve (the DART land is drier), and a
 different slope within the overlap is a hypothesis about coupling strength, not a change of the model's coupling
@@ -460,9 +482,9 @@ inference):
   perturbation file of the matching DART member (consistent, though its file labels differ). CLIMO_ATM's
   atmosphere is FREE_CLIM plus the DART perturbation of the same member; CLIMO_LND's land is one FREE_CLIM state.
   CLIM_BASE members are independent free-running FREE_CLIM states and correspond to none.
-* Empirically (r of member departures with the corresponding DART/DART members, regional T2m): same DART atmosphere
-  0.9-0.99 to day 10, 0.2-0.4 at days 11-20, about 0 after day 20; ERA5/DATM with the metadata mapping 0.8 at days
-  1-5, by label 0.1 (only 11 labels overlap); CLIM/CLIM about 0. Member pairing adds power only in the first 10
+* Empirically (r of member departures with the corresponding E3SM-DART/DART members, regional T2m): same DART atmosphere
+  0.9-0.99 to day 10, 0.2-0.4 at days 11-20, about 0 after day 20; E3SM-ERA5/DATM with the metadata mapping 0.8 at days
+  1-5, by label 0.1 (only 11 labels overlap); E3SM-CLIM/CLIM about 0. Member pairing adds power only in the first 10
   days and none at the onset (leads 28-43). **All inference in these notebooks is unpaired** (members resampled
   independently per configuration; `init_benefit` pairs start dates, not members).
 
@@ -489,7 +511,7 @@ heat wave onset**, not to calibrate these experiments. Both directories define h
   +1.6 K): there is no clear evidence of a deficient conditional temperature response; the 2012 members lack the
   observed ridge (a third have it displaced 800-1400 km, half have none) and the root-zone deficit (half from the
   initial state, half from later re-wetting);
-* skill and drift do not transfer: the coupled May-1 runs drift +2.3 to +2.8 K by 27 June against the +1.0 K AMIP
+* skill and drift do not transfer: the coupled May-1 runs drift +2.4 to +3.0 K in Tmax by 27 June against the +1.5 K AMIP
   bias removed here, and they predict the SST and sea ice the F20TR runs are given.
 
 ## 5. Circulation on the observed dates and the circulation-conditioned land response (notebook 14)
@@ -527,7 +549,7 @@ outcome), so step 3 generates hypotheses.
   ridge -6 to +21 m, Z500 pattern correlation with ERA5 -0.11 to 0.30, T850 +0.4 to +2.7 K, shortwave 287-305
   W m-2, T2m +1.3 to +3.9 K. Temperature advection is close to ERA5 (-1.2 to +0.1 vs -0.9 K day-1): the deficit is
   in the ridge and the cloud / shortwave, not in the advection.
-* *A domain-wide height offset in the DART-atmosphere runs.* DART/DART and DART/CLIM have a domain-mean Z500 anomaly
+* *A domain-wide height offset in the DART-atmosphere runs.* E3SM-DART/DART and E3SM-DART/CLIM have a domain-mean Z500 anomaly
   of -7 to -45 m in the onset phase (CLIM and ERA5 atmospheres 0 to +17 m; ERA5 -8 m) and a ridge centroid up to 2
   degrees north of ERA5's. Their low box-mean ridge (the "weaker ridge" of 10 and 12) is mostly this uniform offset:
   their eddy ridge (1-21 m) is as large as the other configurations'. The cause of the offset (a column-mean
@@ -539,8 +561,8 @@ outcome), so step 3 generates hypotheses.
   nearly uncorrelated, r = -0.06): the circulation accounts for most of the member spread of the onset
   temperature, with a smaller, separate soil-water association.
 * *Circulation-conditioned land response (exploratory) is not robust to the definition.* Members building the
-  ridge (box / eddy index, half of ERA5's: 20 / 26 m [19 / 20 m], of 80): CLIM/CLIM 28 / 14, ERA5/DATM 47 / 28,
-  DART/DART 14 / 15, DART/CLIM 10 / 21, CLIM/DART 34 / 16. Under the climatological atmosphere DART land is warmer
+  ridge (box / eddy index, half of ERA5's: 20 / 26 m [19 / 20 m], of 80): E3SM-CLIM/CLIM 28 / 14, E3SM-ERA5/DATM 47 / 28,
+  E3SM-DART/DART 14 / 15, E3SM-DART/CLIM 10 / 21, E3SM-CLIM/DART 34 / 16. Under the climatological atmosphere DART land is warmer
   among ridge members on the box index (+0.63 K, -0.38 to +1.61) but not on the eddy index (-0.74 K, -2.00 to
   +0.52; only 12 against 12 members at 3 starts), against no-ridge members -0.44 / +0.38 K. With the daily mean the
   same contrast was +0.58 K (0.05 to 1.09) and +0.61 K (0.05 to 1.14) among ridge members on both indices. The
@@ -578,8 +600,8 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   has the model's usual onset sensitivity, estimated far more precisely from the coupled set.
 * **Bridge 1, expected land effect** (`bridge_expected_contrasts.csv`). DART land lowers pre-onset EF by 0.03-0.04
   (mean of the starts), so the expected land part of the onset-phase T2m is b x dEF = +0.17 K (0.12-0.22) under the
-  climatological atmosphere (CLIM/DART - CLIM/CLIM; simulated +0.18 K, -0.41 to +0.75) [+0.11 K; simulated +0.31 K]
-  and +0.15 K (0.10-0.20) under the DART atmosphere (DART/DART - DART/CLIM; simulated -0.31 K, -0.80 to +0.18)
+  climatological atmosphere (E3SM-CLIM/DART - E3SM-CLIM/CLIM; simulated +0.18 K, -0.41 to +0.75) [+0.11 K; simulated +0.31 K]
+  and +0.15 K (0.10-0.20) under the DART atmosphere (E3SM-DART/DART - E3SM-DART/CLIM; simulated -0.31 K, -0.80 to +0.18)
   [+0.06 K; simulated -0.05 K]; at most +0.45 K [+0.24 K] at one start. The member-resampling intervals of one start
   are +-0.8 to 1 K, of the mean of the starts +-0.4 to 0.6 K: an effect of 0.1-0.2 K is below what these ensembles
   can detect, so its non-detection (section 4b) is what the model's physics implies for the EF change DART land
@@ -587,21 +609,27 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   of the four starts needs a standard error near 0.05 K against about 0.25-0.3 K now: about 25-35 times the members
   (several hundred per configuration and start). The start-to-start swings of the simulated differences follow the
   circulation part a x dridge (-1.0 to +1.35 K by start [-1.0 to +0.9 K]), not the land part.
-* **Bridge 2, error decomposition** (`bridge_error_decomposition.csv`). The onset-phase T2m is 2.6-3.8 K below ERA5
-  [2.7-3.6 K] (mean of the starts). With the coupled coefficients: the ridge deficit (eddy ridge 40-49 m below
-  ERA5's [27-34 m]) accounts for 2.6-3.2 K (81-100 % [56-64 %]), the too-wet pre-onset surface (EF +0.04 to +0.08
-  above ERA5's 2012 value) for 0.18-0.41 K [0.17-0.31 K] (0.14-0.32 K with the wettest-tercile slope), and -0.3 to
-  +0.2 K is left [0.8-1.2 K]. With the daily maximum the onset is earlier and the observed ridge stronger, and the
-  ridge deficit accounts for nearly all of the missing warming. ERA5/DATM has the smallest error (-2.6 K) because of
-  its smaller ridge and EF deficits; CLIM/CLIM the largest (-3.8 K).
-* **Reading.** The missing onset warming is mainly a circulation deficit (under both definitions; almost entirely
-  with the daily maximum); the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
+* **Bridge 2, error decomposition** (`bridge_error_decomposition.csv`, `amip` reference since 2026-12-20, the
+  reference the coupled coefficients correspond to: own-climate anomalies, mean bias removed). The onset-phase T2m
+  anomaly is 4.0-5.2 K below ERA5's [3.8-4.8 K] (mean of the starts). With the coupled coefficients: the ridge
+  deficit (eddy ridge 40-49 m below ERA5's [27-34 m]) accounts for 2.6-3.2 K (58-64 % [39-46 %]), the too-wet
+  pre-onset surface (EF +0.04 to +0.08 above ERA5's 2012 value) for 0.18-0.41 K [0.17-0.31 K] (0.14-0.32 K with the
+  wettest-tercile slope), and 1.3-1.8 K is left [2.0-2.4 K]. E3SM-ERA5/DATM has the smallest error (-4.0 K) because of
+  its smaller ridge and EF deficits; E3SM-CLIM/CLIM the largest (-5.2 K). Against the observed climatology (`none`,
+  before 2026-12-20) the errors were 2.6-3.8 K [2.7-3.6 K] and the residual -0.3 to +0.2 K [0.8-1.2 K]: the model's
+  warm mean bias (about +1.5 K in late-June Tmax) had filled most of the residual, so "the ridge explains nearly all
+  of it" does not hold once the bias is removed.
+* **Reading.** The missing onset warming is mainly, but not only, a circulation deficit: the ridge accounts for about
+  60 % with the daily maximum and 40-46 % with the daily mean, and 1.3-2.4 K is not explained by the ridge and
+  pre-onset EF (candidates: the F20TR drift beyond the AMIP bias, which these runs cannot measure; cloud and radiation;
+  processes the two predictors miss); the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
   0.15 K [0.1 K]. Land matters in the model at about 0.4-0.5 K per 0.1 EF for the daily maximum [0.3 K for the
   daily mean], so recovering the observed 2012 preconditioning (EF 0.66, against 0.70-0.74 simulated) would add
   about 0.2-0.4 K, but only a ridge of the observed strength recovers most of the observed warming.
 * **Caveats.** Within-model associations (EF and T2m share the same weather), not causal effects; b applied to a
   mean-state bias assumes linearity across EF 0.64-0.75 (supported by the coupled binned curve); the coupled runs
-  carry ocean feedback; the residual is not attributed; the s2s and hind onset phases differ in length (8 days
+  carry ocean feedback; the residual is not attributed and depends on the reference (AMIP removes the mean bias but
+  not the F20TR drift); the s2s and hind onset phases differ in length (8 days
   against onset to peak).
 
 ## 6. Land preconditioning and energy partitioning (WP4)

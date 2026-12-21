@@ -1,7 +1,7 @@
 # `s2s_heatwave_history`
 
 Heat-wave onset over the central U.S. (35-45N, 105-85W land) in the 1980-2018 May-1 fully coupled E3SMv3 S2S
-hindcasts (WCYCL20TR; Reanalysis = BruteForce and FOSIRL = JRA55_FOSIRL; 39 years x 10 members, daily output
+hindcasts (WCYCL20TR; E3SM-Reanalysis = BruteForce and E3SM-FOSIRL = JRA55_FOSIRL; 39 years x 10 members, daily output
 1 May-31 July), against ERA5 and ERA5-Land. This analysis is the first three steps of a broader story; the fourth,
 targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_2012/README.md).
 
@@ -14,17 +14,33 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
    1-3-month lead, so the forecast target is the season's heat wave statistics (HWF: heat-wave days, HWN: heat waves
    per summer) judged from the ensemble distribution, not the calendar dates of individual events; onset dates anchor
    the composites and are verified only against chance.
-1. **Heat-wave and process representation (Part 1: 10-13; onset development, Part 2A: 20-23).** Can E3SMv3 reproduce central U.S. heat-wave characteristics? In the
-   study's adapted five-aspect metrics, HWN (event count), HWF (total event days) and HWD (longest event duration)
-   are broadly represented; HWM (mean daily anomaly across events) and HWA (hottest-day anomaly in the highest-mean
-   event) are about 22-25% too high for CTX90 (the CTM90 sensitivity is smaller). The land-atmosphere coupling is
-   misrepresented beyond the member spread: soil water drives latent heat too strongly (TCI), and temperature follows
-   evaporative fraction too weakly in the humid East (EF-T). Grid-point (local) CTX90pct heat waves (12) give the
-   same picture: local HWN and HWF are realistic, local event-mean anomalies about 1.3 K too warm, and the model's
-   heat waves cover a larger share of the central U.S. at their peak and decay faster. This establishes what the model can generate, not whether
-   it can forecast the observed events.
+1. **Heat-wave representation (00, 10-13).** Does E3SMv3 reproduce the clustering, persistence and severity of
+   locally unusual central-U.S. heat, after accounting for its evolving climatological temperature distribution?
+   Every result uses the configuration decided in 01 (CTX90, own-climate lead-dependent thresholds, evaluated year
+   left out). Own percentiles fix the exceedance frequency near 10 % of days by construction, so matching event
+   counts and durations is a narrower achievement than matching observed absolute extremes.
+   - *Temperature drift* (00): the model's daily-maximum climatology drifts warm with lead (+2.4 to +3.0 K by 27
+     June); absolute exceedance of observed heat levels is a mean-state result and stays there and in 01.
+   - *Occurrence and persistence* (10, 11): HWN 0.85-0.86 against ERA5's 0.87 events per summer, HWF 3.9-4.1 against
+     4.5 days, HWD 2.7-2.8 against 2.9 days, mean event duration 4.6-4.8 against 5.2 days (intervals including 1).
+   - *Severity* (10, 11), as temperature anomalies against each dataset's own climatology: peak magnitude is too large
+     (per-event peak anomaly 5.9-6.0 against 4.8 K, ratio 1.23-1.25; HWA 6.3-6.4 against 5.2 K; HWM, the mean event
+     anomaly, 5.2-5.3 against 4.2 K); accumulated exceedance above the own threshold is closer (ratio 1.26 for
+     E3SM-Reanalysis, 1.09 for E3SM-FOSIRL with an interval including 1). These are percentages of anomalies, not of
+     temperature.
+   - *Spatial characteristics* (12): grid-point CTX90pct heat waves have realistic local HWN and HWF, local event-mean
+     anomalies about 1.3 K too warm, a larger share of the central U.S. at their peak and a faster decay.
+   - *Coupling* (13): soil water drives latent heat too strongly (TCI) and temperature follows evaporative fraction too
+     weakly in the humid East (EF-T), beyond the member spread.
+   - *Robustness* (01): with the daily mean (CTM90) the HWM / HWA excess is 16-19 %; event counts, HWF skill and the
+     2012 placement hold under every one-at-a-time rule change.
+
+   E3SMv3 generates persistent central U.S. heat-wave events with broadly observed-like frequency and duration
+   relative to its own evolving climatology, but exhibits warm temperature drift and excessive CTX90 event severity.
+   These distributional similarities do not establish successful prediction of observed events or fidelity of the
+   underlying physical mechanisms.
 2. **Seasonal heat-wave prediction (14) and onset timing (24).** Does realistic event generation translate into prediction of the
-   observed seasons? Weakly: the ensemble-mean HWF has ACC 0.27 (Reanalysis) and 0.11 (FOSIRL), ROC area 0.62 / 0.52
+   observed seasons? Weakly: the ensemble-mean HWF has ACC 0.27 (E3SM-Reanalysis) and 0.11 (E3SM-FOSIRL), ROC area 0.62 / 0.52
    for an upper-tercile summer, and no probabilistic skill (CRPSS about 0) (14). Other June-July aggregates are
    similarly weak, highest in the West and Southwest and, within regions, where the model's own coupling is strong
    (14). Grid-point HWF and HWN have about the regional skill, but the seasonal maximum heat-wave area does not
@@ -32,8 +48,8 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
    onsets with every member kept, the onset probability within +-7 days is 0.21 / 0.24 against a calendar chance of
    0.18 / 0.19, and missing events (no onset in the season) outnumber mistimed ones.
 3. **Physical diagnosis: 2012 (Part 3: 30-32, against the all-event diagnosis of Part 2C: 25-26).** Which conditions associated with the observed 2012 event were missing?
-   Seasonally the Reanalysis ensemble ranked 2012 as its most heat-wave-prone summer of 1980-2018, but ERA5's 33
-   heat-wave days exceeded every member (largest 22): the direction was right, the magnitude missed (FOSIRL did not
+   Seasonally the E3SM-Reanalysis ensemble ranked 2012 as its most heat-wave-prone summer of 1980-2018, but ERA5's 33
+   heat-wave days exceeded every member (largest 22): the direction was right, the magnitude missed (E3SM-FOSIRL did not
    stand out); ERA5 above every member also happened in 1980 and 2011. The event was exceptional in observed land
    dryness and peak intensity, while the timing miss was typical. Forecasts lacked the observed ridge and dry land state; after controlling for event selection, there is
    no clear evidence of a deficient conditional temperature response.
@@ -69,38 +85,51 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
 
 ### Shared: reference and method (00-01)
 
-- `00_compute_and_plot_reference_and_drift.ipynb` - lead-dependent reference, drift and 90th percentile (leave one
-   year out); compatibility of the May-1 drift with the AMIP bias of the 2012 study. *Message*: the coupled runs drift
-   warm with lead (daily maximum +2.4 to +3.0 K, daily mean +2.3 to +2.8 K by 27 June against +1.0 K AMIP); the
-   May-1 reference stays in this directory, and the AMIP check is context, not a correction of the F20TR runs.
+- `00_compute_and_plot_reference_and_drift.ipynb` - the reference every later notebook is measured against (leave one
+   year out, lead dependent): climatology and threshold (`history_reference_threshold`), drift by lead
+   (`history_reference_drift`), compatibility with the AMIP bias of the 2012 study (`history_reference_compatibility`)
+   and the absolute land-surface state (`history_absolute_climatology`), ending in the decision to measure 01-32
+   against each dataset's own reference. *Message*: the coupled runs drift warm with lead (daily maximum +2.5 / +2.4 K
+   by 27 June and +5.0 / +4.8 K by 31 July in the 1980-2018 reference; in the 2001-2014 compatibility
+   years close to the AMIP bias in May, then above it: Tmax +1.9 / +1.4 against +0.6 K in June, +4.3 / +4.1 against +2.7 K
+   in July, Z500 +56 / +52 against +39 m in July; three AMIP members, shared with the 2012 study); the model's 90th percentile sits higher above its mean than
+   ERA5's (June-July 3.9-4.0 against 3.2 K); the May-1 reference stays in this directory, and the AMIP check is
+   context, not a correction of the F20TR runs.
    Absolute context: model EF about 0.1 below ERA5's from the first days; ELM root-zone water varies less than half
    as much as ERA5-Land's (soil-water anomalies are compared in SD units).
 - `01_compute_and_plot_method_and_target.ipynb` - the method and the verification target: the definition and the
    study adaptations, the detection step by step on ERA5 example years (2012, 1980, 2011, 1992;
-   `history_method_detection`), the model and ERA5 thresholds on one 2012 member (`history_method_thresholds`), the
-   ERA5 catalogue of 1980-2018 (`history_method_catalogue`), why a May-1 start is judged on seasonal HWF / HWN, and
-   criteria sensitivity (85th / 95th percentile, >= 2 / 5 days, CTM90, CTN90; `history_method_criteria`).
+   `history_method_detection`), the ERA5 catalogue of
+   1980-2018 (`history_method_catalogue`), why a May-1 start is judged on seasonal HWF / HWN, the threshold reference
+   (own-climate against ERA5's percentile on raw model Tmax: `history_method_thresholds`,
+   `history_method_threshold_choice`), criteria sensitivity (85th / 95th percentile, >= 2 / 5 days, CTM90, CTN90;
+   `history_method_criteria`) and the decision every later notebook uses.
    *Message*: the detection finds the known heat summers (2012 33 days, 1980 23, 2011 14) and 2012 is first under
    every rule (24-35 days; year-ranking Spearman r 0.76-0.93); model/ERA5 HWF, HWF skill and the 2012 placement are
-   about the same under every rule.
+   about the same under every rule. On ERA5's threshold the drifting model would have 3.5-3.7 times ERA5's events
+   and 5.1-5.5 times its heat-wave days (HWA close to ERA5's, consistent with compensating effects): own-climate
+   thresholds are the decided reference, the ERA5-threshold numbers stay in 01 as the mean-state complement. ERA5's
+   threshold height on the model's own climatology (the 2012 study's construction) still gives about 1.4 times ERA5's
+   events, heat-wave days and duration: the model's wider upper tail.
 
 ### Part 1. Heat-wave representation and seasonal prediction (10-14)
 
-- `10`-`12`: event representation (dates ignored, heat wave events with onset 1 June-31 July against ERA5, model
-   and ERA5 thresholds), grouped by topic. Each notebook reads the regional series, the reference and the event table,
+- `10`-`12`: event representation (dates ignored, heat wave events with onset 1 June-31 July against ERA5, each on
+   its own-climate threshold), grouped by topic. Each notebook reads the regional series, the reference and the event table,
    then has one section per metric: compute and save its table (read back when saved with the same settings, unless
    `FORCE_COMPUTE`), a short figure-setup block and the plot; shared figure settings (PDF by default) come first.
    - `10_compute_and_plot_heatwave_aspects.ipynb` - the five heat wave aspects, Perkins-Alexander labels with
      study-specific definitions (`history_aspect_<HWx>.csv/.pdf`: summary, ratio to ERA5, year by year); also builds
      the event table (`history_events.csv`) and the per-season aspects (`history_aspects.csv`). *Message*: HWN
      0.85-0.86 against 0.87, HWF 3.9-4.1 against 4.5 days, HWD 2.7-2.8 against 2.9 days; HWM 23-25 % and HWA 22-25 %
-     too strong: amplitude, not occurrence (daily mean CTM90: 16-19 %).
+     larger (+1.0 to +1.3 K; anomalies against each dataset's own climatology, not exceedances above the threshold):
+     severity, not occurrence (daily mean CTM90: 16-19 %).
    - `11_compute_and_plot_event_temperature.ipynb` - event metrics, each labeled separately: mean event duration
      (distinct from HWD), event-mean T2m anomaly, peak anomaly, cumulative threshold exceedance (K day), warming
      across the onset and onset-phase T2m (`history_metric_<name>.csv/.pdf`). *Message*: duration 4.6-4.8 against
      5.2 days (intervals including 1); event-mean anomaly 5.2 against 4.2 K (ratio 1.24) and peak 6.0 / 5.9 against
-     4.8 K; cumulative exceedance closer (ratio 1.26 Reanalysis, 1.09 FOSIRL, intervals including 1 for FOSIRL);
-     onset warming 14-16 % stronger; ERA5-threshold events are drift.
+     4.8 K; cumulative exceedance closer (ratio 1.26 E3SM-Reanalysis, 1.09 E3SM-FOSIRL, intervals including 1 for E3SM-FOSIRL);
+     onset warming 14-16 % stronger.
    - `12_compute_and_plot_local_heatwaves.ipynb` - local (grid-point) CTX90pct heat waves on the 1-degree CONUS
      land cells, each cell with its own leave-one-year-out (ERA5) or lead-dependent (model) threshold: per-cell
      seasonal climatology maps (local HWN, HWF, HWD, HWM; `history_local_climatology`), distributions over the
@@ -140,7 +169,7 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    - `21_compute_and_plot_ridge.ipynb` - ridge-box, eddy-ridge and CONUS-mean Z500. *Message*: box +13.5-14.6 m too
      strong in the onset phase; the wave (eddy ridge) +4.6-5.5 m, about a third, the CONUS mean +5.6-7.0 m, about
      half: a warmer, thicker column rather than a much stronger wave.
-   - `22_compute_and_plot_onset_composites.ipynb` - onset-aligned composites (model and observed thresholds).
+   - `22_compute_and_plot_onset_composites.ipynb` - onset-aligned composites (each series on its own threshold).
      *Message*: model soil dries later than ERA5's, and the CONUS-mean height grows through model events. Spatial
      development around the regional onset (`history_local_coverage_composite`, `history_local_onset_lags`):
      coverage jumps from about 0.1 to 0.29-0.32 at the regional onset in ERA5 and the model, peaks higher in the
@@ -156,7 +185,7 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    each observed onset a fixed anchor, every member matched / mistimed / no event within +-3, +-7 (primary) and
    +-14 days, against the calendar chance of the other years. *Message*: no onset timing (event-day BSS -0.03 /
    -0.05; P - chance at +-7 days +0.02 / +0.06, intervals including 0); 42-46 % of members have no onset in the
-   season, 30-38 % one at another time; a hint only for late June (Reanalysis ROC 0.69). 2012: 6 of 10 Reanalysis
+   season, 30-38 % one at another time; a hint only for late June (E3SM-Reanalysis ROC 0.69). 2012: 6 of 10 E3SM-Reanalysis
    members within +-7 days of 23 June (chance 0.17), 2 within +-3; one season, not skill.
 
 *C. Onset response and member diagnosis (25-26).*
@@ -180,8 +209,8 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
 - `30_compute_and_plot_2012_placement.ipynb` - 2012 in its seasonal forecast (`history_2012_seasonal_rank`: forecast
    rank, ERA5 in the ensemble, P(upper tercile)), 2012 among the observed events and their forecasts; the implication
    table; 2012 ranked among one population of 31 events (`history_2012_ranking.csv`: rank, n, direction, root-zone
-   absolute and calendar percentile). *Message*: Reanalysis ranked 2012 first of 39 summers (ensemble-mean HWF 9.9 days, 6 of 10
-   members upper tercile) but ERA5's 33 days exceeded every member; FOSIRL rank 0.63. The 2012 timing miss is typical; the observed 2012 event (Tmax: 23 June-7 July, the highest peak and
+   absolute and calendar percentile). *Message*: E3SM-Reanalysis ranked 2012 first of 39 summers (ensemble-mean HWF 9.9 days, 6 of 10
+   members upper tercile) but ERA5's 33 days exceeded every member; E3SM-FOSIRL rank 0.63. The 2012 timing miss is typical; the observed 2012 event (Tmax: 23 June-7 July, the highest peak and
    largest cumulative threshold exceedance (K days) of 1980-2018) is extreme in land preconditioning, with the eddy ridge building with
    the onset (93rd percentile in the onset phase) under low CONUS-wide heights.
 - `31_compute_and_plot_2012_member_diagnosis.ipynb` - why the 2012 onset signal is weak, member by member on the
@@ -202,7 +231,7 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    dryness and sunshine improve held-out predictions in all years, and ERA5 2012 is then consistent with the
    extended regression (Tmax residual +3.3 -> +0.8 K; daily mean +2.3 -> +0.5 K). Local 2012 view
    (`history_2012_local`): ERA5 20.9 local heat-wave days per central-U.S. cell (coverage up to 0.90), the most of 39
-   years; Reanalysis member mean 6.9, also its most, but a third of ERA5's. The regression terms are statistical
+   years; E3SM-Reanalysis member mean 6.9, also its most, but a third of ERA5's. The regression terms are statistical
    associations, not causal land sensitivities.
 
 ## Running

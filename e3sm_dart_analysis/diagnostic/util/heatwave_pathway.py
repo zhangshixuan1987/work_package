@@ -409,11 +409,11 @@ class LandPathway:
                                          **{col: float(x[k]) for col, x in vals.items()}))
             m = pd.DataFrame(rows)
             om = self.case.onset_metrics()
-            om = om[om.bias == "none"][["config", "init", "member", "pre_onset_anomaly", "onset_phase_anomaly",
+            om = om[om.bias == self.cfg.primary_bias][["config", "init", "member", "pre_onset_anomaly", "onset_phase_anomaly",
                                         "onset_warming"]]
             om["init"] = om.init.str[:10]
             return m.merge(om, on=["config", "init", "member"], how="left", validate="one_to_one")
-        return cached_table(self.case.data_dir / "pathway_members.csv", build, self.stamp + "members2",
+        return cached_table(self.case.data_dir / "pathway_members.csv", build, self.stamp + "members2" + f"|{self.cfg.primary_bias}",
                             force=self.case.force)
 
     def observed_chain(self) -> dict:
@@ -844,7 +844,7 @@ def onset_composites(lp: "LandPathway", lags=range(-14, 11), window: int = 7) ->
     warming in both points to weak event development rather than timing."""
     case, s = lp.case, lp.series
     om = case.onset_metrics()
-    om = om[(om.bias == "none")].copy()
+    om = om[(om.bias == case.cfg.primary_bias)].copy()
     om["init"] = om.init.str[:10]
     lags = np.asarray(list(lags))
     obs_on = np.datetime64(pd.Timestamp(case.obs.window[0]), "ns")
@@ -854,7 +854,7 @@ def onset_composites(lp: "LandPathway", lags=range(-14, 11), window: int = 7) ->
         warm_own, warm_obs = [], []
         for init in s.init.values:
             i10 = str(pd.Timestamp(init).date())
-            key = next(k for k in case.series.anom if k[0] == "none" and k[1] == c
+            key = next(k for k in case.series.anom if k[0] == case.cfg.primary_bias and k[1] == c
                        and str(pd.Timestamp(k[2]).date()) == i10)
             anom = case.series.anom[key]
             mem = list(case.members[c])
@@ -1019,12 +1019,12 @@ def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.Da
     physical evolution, each with the ERA5 value where one exists (see ``METHODS.md`` section 4c)."""
     o, cfg = case.obs, case.cfg
     om = case.onset_metrics()
-    om = om[om.bias == "none"]
+    om = om[om.bias == cfg.primary_bias]
     oo = case.obs_onset
     on = pd.Timestamp(o.window[0])
     pre = (on - pd.Timedelta(days=cfg.pre_onset_days), on - pd.Timedelta(days=1))
     phase = (on, pd.Timestamp(o.peak))
-    ex = case.exceedance()["p_none"]
+    ex = case.exceedance()[f"p_{cfg.primary_bias}"]
     m = lp.members()
     rows = []
     for c in lp.configs:
@@ -1323,13 +1323,13 @@ def onset_supplement(lp: "LandPathway") -> pd.DataFrame:
     from util.heatwave_case import series_events
     case = lp.case
     om = case.onset_metrics()
-    om = om[om.bias == "none"]
+    om = om[om.bias == case.cfg.primary_bias]
     thr = case.obs.thr_anom
     rows = []
     for c in lp.configs:
         onsets, days, peaks, n_mem = [], [], [], 0
         for (b, cc, init), a in case.series.anom.items():
-            if b != "none" or cc != c:
+            if b != case.cfg.primary_bias or cc != c:
                 continue
             th = thr.reindex(time=a.time).values
             for k in range(a.sizes["member"]):

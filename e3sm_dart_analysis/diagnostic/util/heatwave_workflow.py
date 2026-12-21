@@ -418,13 +418,48 @@ class HeatwaveCase:
         print(f"[PAIRS] {pairs}")
         return cached_table(self.data_dir / "contrasts.csv", build, stamp, force=self.force)
 
+    def model_threshold_height(self) -> xr.DataArray | None:
+        """The coupled model's own threshold height above its own climatology (K) on the calendar days of the target
+        year: ``model_thr - model_clim`` of ``../s2s_heatwave_history`` (``history_reference.nc``, the target-year
+        row, built without it; mean of the S2S sources), same definition and percentile. None when that reference
+        has not been built (run s2s_heatwave_history 00 first)."""
+        cfg = self.cfg
+        data_dir, _ = workflow_output_dirs("s2s_heatwave_history", *definition_subdirs(cfg.heatwave_definition),
+                                           output_root=cfg.paths.diagnostic_output_root, create=False)
+        f = data_dir / "history_reference.nc"
+        if not f.exists():
+            print(f"[SKIP] model threshold height: {f} not found")
+            return None
+        with xr.open_dataset(f) as ref:
+            if float(ref.attrs.get("percentile", cfg.percentile)) != cfg.percentile:
+                print(f"[SKIP] model threshold height: {f} has another percentile")
+                return None
+            ty = int(cfg.exclude_years[0])
+            h = (ref.model_thr_TREFHT - ref.model_clim_TREFHT).sel(year=ty).mean("source").load()
+        dates = pd.Timestamp(f"{ty}-05-01") + pd.to_timedelta(h.day.values - 1, unit="D")
+        return xr.DataArray(h.values, coords={"time": dates.values}, dims="time", name="model_height")
+
     def threshold_sensitivity(self) -> pd.DataFrame:
-        """Observed hot days and longest run, and the event probability of each scored experiment and start,
-        with the threshold recomputed from other reference periods and percentiles (fixed event window)."""
+        """Observed hot days and longest run, and the event probability of each scored experiment and start, on the
+        fixed event window, for each model anomaly reference (``biases``: ``reference``) and threshold:
+
+        * ERA5 thresholds recomputed from other reference periods and percentiles (``sens_threshold_years``,
+          ``sens_percentiles``), applied as their height above the ERA5 climatology (``height`` = ERA5): the model
+          anomaly against ``reference`` above it (for ``none`` the same as absolute temperature above the absolute
+          threshold);
+        * the coupled model's own threshold height (``height`` = model, ``model_threshold_height``) on the main
+          period and percentile: the construction of ``../s2s_heatwave_history`` (own-climate threshold) as far as
+          these runs allow, the counterpart of its ``obs_height`` sensitivity."""
         cfg, o = self.cfg, self.obs
 
+        def p_event(a: xr.DataArray, thr: xr.DataArray) -> float:
+            hot_m = (a > thr.sel(time=a.time)).sel(time=slice(*o.window)).values    # (member, time)
+            longest = [max((e - s + 1 for s, e in runs(h)), default=0) for h in hot_m]
+            return float(np.mean(np.array(longest) >= cfg.min_event_days))
+
         def build():
-            rows = []
+            rows, base_years = [], tuple(cfg.clim_years)
+            choices = []
             for y0, y1 in cfg.sens_threshold_years:
                 ys = [y for y in range(y0, y1 + 1) if y not in cfg.exclude_years]
                 for q in cfg.sens_percentiles:
@@ -432,17 +467,23 @@ class HeatwaveCase:
                                               half_window=cfg.half_window,
                                               observation_root=cfg.paths.observation_root).thr_region
                     hot = (o.s > th).sel(time=slice(*o.window)).values
-                    base = dict(threshold_years=f"{y0}-{y1}", percentile=q, obs_hot_days=int(hot.sum()),
-                                obs_longest_run=max((e - s + 1 for s, e in runs(hot)), default=0))
+                    choices.append((dict(threshold_years=f"{y0}-{y1}", percentile=q, height="ERA5",
+                                         obs_hot_days=int(hot.sum()),
+                                         obs_longest_run=max((e - s + 1 for s, e in runs(hot)), default=0)),
+                                    th - o.c_reg["none"]))
+            mh = self.model_threshold_height()
+            if mh is not None:
+                choices.append((dict(threshold_years=f"{base_years[0]}-{base_years[1]}", percentile=cfg.percentile,
+                                     height="model", obs_hot_days=np.nan, obs_longest_run=np.nan), mh))
+            for base, thr in choices:
+                for b in cfg.biases:
                     for c in self.scored:
                         for init in self.inits:
-                            x = self.series.absT[c, init]
-                            hot_m = (x > th.sel(time=x.time)).sel(time=slice(*o.window)).values   # (member, time)
-                            longest = [max((e - s + 1 for s, e in runs(h)), default=0) for h in hot_m]
-                            rows.append(dict(base, config=c, init=str(init),
-                                             p_event=float(np.mean(np.array(longest) >= cfg.min_event_days))))
+                            rows.append(dict(base, reference=b, config=c, init=str(init),
+                                             p_event=p_event(self.series.anom[b, c, init], thr)))
             return pd.DataFrame(rows)
-        stamp = self.metrics_stamp + cfg.stamp("sens_threshold_years", "sens_percentiles", "ic_defect")
+        stamp = (self.metrics_stamp + cfg.stamp("sens_threshold_years", "sens_percentiles", "ic_defect", "biases")
+                 + "|sens2")
         return cached_table(self.data_dir / "threshold_sensitivity.csv", build, stamp, force=self.force)
 
 

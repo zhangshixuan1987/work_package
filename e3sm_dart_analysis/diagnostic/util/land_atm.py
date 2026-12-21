@@ -321,7 +321,7 @@ def combo_stats_windows(summaries: dict, weights: dict) -> xr.Dataset:
 
 
 def contrast_text(weights: dict) -> str:
-    """'DART/DART - ERA5/DATM'; terms in the order given, figure labels of the configurations."""
+    """'E3SM-DART/DART - E3SM-ERA5/DATM'; terms in the order given, figure labels of the configurations."""
     out = ""
     for c, w in weights.items():
         if w == 0:
