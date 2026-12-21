@@ -62,12 +62,13 @@ def _flags(t: np.ndarray, thr: np.ndarray, k_lo: int, k_hi: int, min_days: int) 
 # ---------------------------------------------------------------------------
 # The detection, step by step
 # ---------------------------------------------------------------------------
-def detection_examples(cfg, model: dict, obs: xr.Dataset, ref: xr.Dataset, years, member: int = 0) -> pd.DataFrame:
+def detection_examples(cfg, model: dict, obs: xr.Dataset, ref: xr.Dataset, years, member: int = 0,
+                       model_year: int | None = None) -> pd.DataFrame:
     """One row per (group, year, member, day): raw temperature ``t``, the leave-one-year-out climatology ``clim``
     and percentile ``thr`` of the series (model: its own lead-dependent ones), ``thr_era5`` (ERA5's percentile),
     ``exceed``, ``event`` (0 none, 1 run of >= ``min_event_days`` with onset outside ``search_window``, 2 counted),
     ``onset`` and, for the model, ``event_era5`` (the same with ERA5's percentile on the raw temperature). ERA5 for
-    each of ``years``; ``member`` of every source for the target year."""
+    each of ``years``; ``member`` of every source for ``model_year`` (default the target year)."""
     k_lo, k_hi = _window(cfg)
     days = calendar_days(cfg)
     y0 = int(cfg.years[0])
@@ -85,10 +86,11 @@ def detection_examples(cfg, model: dict, obs: xr.Dataset, ref: xr.Dataset, years
         i = int(y) - y0
         thr = ref["obs_thr_TREFHT"].values[i]
         add("ERA5", y, -1, obs["TREFHT"].values[i], ref["obs_clim_TREFHT"].values[i], thr, thr)
-    i = int(cfg.target_year) - y0
+    my = int(cfg.target_year if model_year is None else model_year)
+    i = my - y0
     for s in model:
         r = ref.sel(source=s)
-        add(s, cfg.target_year, member, model[s]["TREFHT"].values[i, member], r["model_clim_TREFHT"].values[i],
+        add(s, my, member, model[s]["TREFHT"].values[i, member], r["model_clim_TREFHT"].values[i],
             r["model_thr_TREFHT"].values[i], ref["obs_thr_TREFHT"].values[i])
     return pd.concat(rows, ignore_index=True)
 
@@ -337,18 +339,19 @@ def plot_detection(cfg, ex: pd.DataFrame, labels: dict, *, title=None, figsize=N
     return fig
 
 
-def plot_two_thresholds(cfg, ex: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+def plot_two_thresholds(cfg, ex: pd.DataFrame, labels: dict, *, year: int | None = None, title=None, figsize=None):
     """One member of every source in the target year, and ERA5 (one panel each, stacked): detection with the model's
     own threshold (primary; gold runs, onset triangles) and with ERA5's percentile on the raw temperature (black
-    dotted line, black bars at the bottom)."""
+    dotted line, black bars at the bottom). ``year``: default the target year."""
+    year = int(cfg.target_year if year is None else year)
     groups = ["ERA5"] + [g for g in dict.fromkeys(ex.group) if g != "ERA5"]
     fig, axes = _panel_grid(len(groups), 1, figsize=figsize, sharey=True, panel_width=14.0, aspect=0.22)
     for k, (ax, g) in enumerate(zip(axes[:, 0], groups)):
-        d = ex[(ex.group == g) & (ex.year == cfg.target_year)]
+        d = ex[(ex.group == g) & (ex.year == year)]
         _detection_panel(ax, cfg, d, era5_threshold=g != "ERA5")
         n, f = int(d.onset.sum()), int((d.event == 2).sum())
         name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)}, member {int(d.member.iloc[0])}"
-        _style_panel(ax, cfg, f"({chr(97 + k)}) {name} {cfg.target_year}: HWN {n}, HWF {f} days", "°C")
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {name} {year}: HWN {n}, HWF {f} days", "°C")
     _shared_legend(fig, _detection_handles(cfg, era5_threshold=True), title)
     return fig
 
@@ -409,14 +412,16 @@ def plot_era5_catalogue(cfg, events: pd.DataFrame, seasons: pd.DataFrame, *, tit
 # ---------------------------------------------------------------------------
 # The target year in context (after McKinnon et al. 2016, Fig. 1): peak-day maps, the season, every year
 # ---------------------------------------------------------------------------
-def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Dataset, model_grids: dict) -> xr.Dataset:
+def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Dataset, model_grids: dict,
+                    year: int | None = None) -> xr.Dataset:
     """At the peak day of every counted ERA5 event of the target year (onset order), every analysed cell
     (``lref``: the local reference of ``heatwave_local``): ``anomaly``, the Tmax anomaly against the cell's
     leave-one-year-out calendar-day climatology (ERA5) or lead-day climatology (each source, its own; member mean),
     and ``exceed``, the share above the cell's own ``percentile`` threshold (ERA5 0 or 1; each source the share of
-    members). (group, event, cell); ``heatwave_local.to_map`` puts the cells on the map grid."""
+    members). (group, event, cell); ``heatwave_local.to_map`` puts the cells on the map grid. ``year``: default the
+    target year."""
     from util.heatwave_local import _flat
-    ty = int(cfg.target_year)
+    ty = int(cfg.target_year if year is None else year)
     e = events[(events.group == "ERA5") & (events.year == ty)].sort_values("onset_index")
     i = int(np.nonzero(lref.year.values == ty)[0][0])
     f = lref.cell_flat.values
@@ -497,7 +502,7 @@ def plot_event_maps(cfg, maps: xr.Dataset, lref: xr.Dataset, labels: dict, *, ti
             ax.set_yticks([])
             d = pd.Timestamp(f"2001-{str(m.peak_date.values)}").strftime("%-d %b")
             name = "ERA5" if g == "ERA5" else f"{labels.get(g, g)} mean"
-            ax.set_title(f"({chr(97 + r)}{j + 1}) {name}, {d} (L{int(m.peak_index) + 1}d)", fontsize=fs("title") * 0.72,
+            ax.set_title(f"({chr(97 + r)}{j + 1}) {name}, {d} {int(maps.attrs['year'])} (L{int(m.peak_index) + 1}d)", fontsize=fs("title") * 0.72,
                          loc="left")
     cb = fig.colorbar(pc, ax=axes, shrink=0.6, pad=0.01, extend="both")
     cb.set_label("Tmax anomaly (K)", fontsize=fs("label") * 0.9)

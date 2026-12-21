@@ -1975,14 +1975,24 @@ class HeatwaveHistory:
                                             force=self.force_inputs)
         return self._grid_obs
 
-    def event_maps(self) -> xr.Dataset:
-        """Tmax anomaly and local exceedance of ERA5 and every source at the peak day of every counted ERA5
-        target-year event (``heatwave_method.event_peak_maps``): ``history_method_event_maps.nc``."""
+    def event_maps(self, year: int | None = None) -> xr.Dataset:
+        """Tmax anomaly and local exceedance of ERA5 and every source at the peak day of every counted ERA5 event of
+        ``year`` (default the target year; ``heatwave_method.event_peak_maps``): ``history_method_event_maps.nc``
+        (other years ``history_method_event_maps_<year>.nc``)."""
         from util import heatwave_method as M
-        return cached_dataset(self.data_dir / "history_method_event_maps.nc",
+        year = int(self.cfg.target_year if year is None else year)
+        name = "history_method_event_maps" + ("" if year == int(self.cfg.target_year) else f"_{year}") + ".nc"
+        return cached_dataset(self.data_dir / name,
                               lambda: M.event_peak_maps(self.cfg, self.events(), self._obs_grid(),
-                                                        self.local_reference(), self._model_grids()),
-                              self.local_stamp + self.event_stamp + "|evmaps2", force=self._force("event_maps"))
+                                                        self.local_reference(), self._model_grids(), year),
+                              self.local_stamp + self.event_stamp + f"|evmaps2|{year}",
+                              force=self._force("event_maps", name))
+
+    def contrast_examples(self, member: int = 0) -> pd.DataFrame:
+        """``detection_examples`` of ``contrast_year``: ERA5 and ``member`` of every source (not cached: cheap)."""
+        from util import heatwave_method as M
+        y = int(self.cfg.contrast_year)
+        return M.detection_examples(self.cfg, self.model(), self.obs(), self.reference(), (y,), member, model_year=y)
 
     def grid_coupling(self) -> xr.Dataset:
         """ERA5 and model (member and member-mean) land-atmosphere coupling per cell, June-July
