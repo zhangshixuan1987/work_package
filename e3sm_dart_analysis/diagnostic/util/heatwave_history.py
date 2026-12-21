@@ -377,7 +377,7 @@ def event_metrics(detect_t: np.ndarray, thr: np.ndarray, diag_t: np.ndarray, pro
         seg = a[max(i0, 0):max(i1, 0)]
         return float(np.nanmean(seg)) if seg.size and np.isfinite(seg).any() else np.nan
 
-    for e in series_events(detect_t, days, thr, cfg.min_event_days):
+    for e in series_events(detect_t, days, thr, cfg.min_event_days, gap_days=int(getattr(cfg, "onset_gap_merge", 0))):
         k0 = int((e["onset"] - days[0]).days)
         if not k_lo <= k0 <= k_hi:
             continue
@@ -435,6 +435,85 @@ def event_table(cfg, model: dict, obs: xr.Dataset, an: dict, modes=("model", "ob
                                          detect_reference="ERA5 climatology" if mode == "observed" else "own climatology",
                                          **r))
     return pd.DataFrame(rows)
+
+
+def add_onset_flags(cfg, events: pd.DataFrame, an: dict) -> pd.DataFrame:
+    """``events`` with the onset-quality flags of the onset analyses: ``clean_days_before``, the number of days
+    before the onset without a regional heat-wave day of the same series (any onset date, so May events count; the
+    days back to 1 May when there is none), and ``isolated``: at least ``onset_isolation_days`` of them (the
+    pre-onset window is not the tail of an earlier event). Derived from the cached events and anomalies, so adding
+    them changes no other column or product."""
+    y0 = int(cfg.years[0])
+    gap = int(getattr(cfg, "onset_gap_merge", 0))
+    cache, clean = {}, np.zeros(len(events), int)
+    for n, r in enumerate(events.itertuples()):
+        key = (r.group, r.threshold, r.year, r.member)
+        if key not in cache:
+            i = r.year - y0
+            if r.group == "ERA5":
+                a, t = an["obs"]["TREFHT"][i], an["thr_obs"][i]
+            elif r.threshold == "observed":
+                a, t = an[(r.group, "obsclim")][i, r.member], an[(r.group, "thr_obs")][i]
+            else:
+                a, t = an[r.group]["TREFHT"][i, r.member], an[(r.group, "thr_model")][i]
+            cache[key] = _event_days(a, t, cfg.min_event_days, gap)
+        hw = cache[key][:int(r.onset_index)]
+        before = np.nonzero(hw)[0]
+        clean[n] = int(r.onset_index) - 1 - before[-1] if before.size else int(r.onset_index)
+    return events.assign(clean_days_before=clean, isolated=clean >= int(cfg.onset_isolation_days))
+
+
+def onset_sample(events: pd.DataFrame, cfg, sample: str | None = None) -> pd.DataFrame:
+    """The events of the onset analyses: ``sample`` (default ``cfg.onset_sample``) "isolated" keeps the onsets
+    with a clean pre-onset window (``add_onset_flags``), "all" every event."""
+    sample = sample or cfg.onset_sample
+    if sample == "all":
+        return events
+    if sample == "isolated":
+        return events[events.isolated.astype(bool)]
+    raise ValueError(f"unknown onset sample {sample!r}: 'isolated' or 'all'")
+
+
+ONSET_VARIANTS = ("main", "all onsets", "1-day gaps bridged", "June onsets", "July onsets", "ending by 31 July")
+
+
+def onset_variant_events(cfg, events: pd.DataFrame, events_gap: pd.DataFrame | None = None) -> dict:
+    """{variant: events} of the onset robustness check (``ONSET_VARIANTS``): the main onset sample
+    (``onset_sample``); every onset; the main sample of the event table with 1-day cool spells bridged
+    (``events_gap``); onsets in June and in July (forecast weeks 5-9 and 9-13); events ending by 31 July (not
+    censored)."""
+    main = onset_sample(events, cfg)
+    june = main.onset.astype(str).str.startswith("06")
+    out = {"main": main, "all onsets": events, "June onsets": main[june], "July onsets": main[~june],
+           "ending by 31 July": main[~main.censored.astype(bool)]}
+    if events_gap is not None:
+        out["1-day gaps bridged"] = onset_sample(events_gap, cfg)
+    return {k: out[k] for k in ONSET_VARIANTS if k in out}
+
+
+def onset_robustness(cfg, variants: dict, series: pd.DataFrame, metrics) -> pd.DataFrame:
+    """Each ``REP_METRICS`` column of ``metrics`` in every onset variant (``onset_variant_events``): the statistic of
+    ERA5 and of each source and the source against ERA5 with its year-resampled 5-95 % interval
+    (``representation_summary``); ``robust``: the variant gives the main sample's verdict, an interval that
+    excludes no effect (1 for a ratio, 0 for a difference) with the same sign, or one that includes it."""
+    unknown = set(metrics) - set(REP_METRICS)
+    if unknown:
+        raise KeyError(f"not REP_METRICS columns: {sorted(unknown)}")
+    rows = []
+    for name, ev in variants.items():
+        s = representation_summary(ev, series, cfg, metrics=list(metrics))
+        rows.append(s.assign(variant=name, n_events=s.n))
+    out = pd.concat(rows, ignore_index=True)
+    m = out[out.group != "ERA5"].copy()
+    null = np.where(m["compare"] == "ratio", 1.0, 0.0)
+    m["excludes_null"] = (m.vs_lo > null) | (m.vs_hi < null)
+    m["sign"] = np.sign(m.vs_era5 - null)
+    ref = m[m.variant == "main"].set_index(["metric", "group"])[["excludes_null", "sign"]]
+    j = m.join(ref, on=["metric", "group"], rsuffix="_main")
+    m["robust"] = (j.excludes_null == j.excludes_null_main) & (~j.excludes_null_main | (j.sign == j.sign_main))
+    return pd.concat([out[out.group == "ERA5"], m], ignore_index=True)[
+        ["variant", "metric", "group", "threshold", "n_events", "value", "lo", "hi", "compare", "vs_era5", "vs_lo",
+         "vs_hi"] + [c for c in ("excludes_null", "robust") if c in m]]
 
 
 def add_event_mean(cfg, events: pd.DataFrame, an: dict) -> pd.DataFrame:
@@ -954,13 +1033,15 @@ def plot_soil_composites(cfg, comp: xr.Dataset, labels: dict, *, samples=SOIL_SA
 # ---------------------------------------------------------------------------
 # Forecast skill: daily probabilities and observed events
 # ---------------------------------------------------------------------------
-def _event_days(anom: np.ndarray, thr: np.ndarray, min_days: int) -> np.ndarray:
-    """(…, day) -> bool: the day lies in a run of at least ``min_days`` days above ``thr``."""
+def _event_days(anom: np.ndarray, thr: np.ndarray, min_days: int, gap_days: int = 0) -> np.ndarray:
+    """(…, day) -> bool: the day lies in a run of at least ``min_days`` days above ``thr`` (cool spells of at most
+    ``gap_days`` days bridged first, as ``event_metrics`` with ``onset_gap_merge``)."""
+    from util.heatwave_case import bridge_gaps
     flat = anom.reshape(-1, anom.shape[-1])
     out = np.zeros(flat.shape, bool)
     t = np.broadcast_to(thr, anom.shape).reshape(-1, anom.shape[-1])
     for i in range(flat.shape[0]):
-        for a, b in runs(np.isfinite(flat[i]) & (flat[i] > t[i])):
+        for a, b in runs(bridge_gaps(np.isfinite(flat[i]) & (flat[i] > t[i]), gap_days)):
             if b - a + 1 >= min_days:
                 out[i, a:b + 1] = True
     return out.reshape(anom.shape)
@@ -1726,7 +1807,8 @@ class HeatwaveHistory:
     @property
     def event_stamp(self) -> str:
         """Stamp of the event products (events, representation, composites): they carry the eddy ridge."""
-        return self.stamp + self.cfg.stamp("map_box") + "|eddy1|ref2"
+        gap = int(getattr(self.cfg, "onset_gap_merge", 0))   # 0 (CTX90) keeps the stamps of the saved products
+        return self.stamp + self.cfg.stamp("map_box") + "|eddy1|ref2" + (f"|gap{gap}" if gap else "")
 
     @property
     def product_stamp(self) -> str:
@@ -1743,12 +1825,40 @@ class HeatwaveHistory:
         return pd.DataFrame(rows)
 
     def events(self) -> pd.DataFrame:
-        """Every regional event (``event_table``) with ``event_mean_anomaly`` (``add_event_mean``)."""
+        """Every regional event (``event_table``) with ``event_mean_anomaly`` (``add_event_mean``) and the onset
+        flags (``add_onset_flags``)."""
         ev = cached_table(self.data_dir / "history_events.csv",
                           lambda: event_table(self.cfg, self.model(), self.obs(), self.anomalies_eddy()),
                           self.event_stamp,
                           force=self._force("events"))
-        return add_event_mean(self.cfg, ev, self.anomalies())
+        return add_onset_flags(self.cfg, add_event_mean(self.cfg, ev, self.anomalies()), self.anomalies())
+
+    def events_gap(self, gap_days: int = 1) -> pd.DataFrame:
+        """The event table with cool spells of at most ``gap_days`` bridged (the onset robustness variant):
+        ``history_events_gap<gap_days>.csv``, with the same derived columns as ``events``."""
+        import dataclasses
+        cfg = dataclasses.replace(self.cfg, onset_gap_merge=int(gap_days))
+        ev = cached_table(self.data_dir / f"history_events_gap{int(gap_days)}.csv",
+                          lambda: event_table(cfg, self.model(), self.obs(), self.anomalies_eddy()),
+                          self.stamp + self.cfg.stamp("map_box") + f"|eddy1|ref2|gap{int(gap_days)}",
+                          force=self._force("events_gap"))
+        return add_onset_flags(cfg, add_event_mean(cfg, ev, self.anomalies()), self.anomalies())
+
+    def onset_variants(self) -> dict:
+        """{variant: events} of the onset robustness check (``onset_variant_events``)."""
+        return onset_variant_events(self.cfg, self.events(), self.events_gap(1))
+
+    @property
+    def onset_stamp(self) -> str:
+        """Stamp of the products built on the onset sample."""
+        return self.product_stamp + self.cfg.stamp("onset_isolation_days", "onset_sample") + "|onset1"
+
+    def onset_robustness(self, metrics, name: str) -> pd.DataFrame:
+        """``onset_robustness`` of ``metrics`` (``REP_METRICS`` columns): ``history_onset_robustness_<name>.csv``."""
+        f = f"history_onset_robustness_{name}.csv"
+        return cached_table(self.data_dir / f,
+                            lambda: onset_robustness(self.cfg, self.onset_variants(), self.series(), metrics),
+                            self.onset_stamp + "|" + ",".join(metrics), force=self._force("onset_robustness", f))
 
     def events_obs_height(self) -> pd.DataFrame:
         """Model events on the own climatology plus ERA5's threshold height (``obs_height``, notebook 01's threshold
@@ -2935,7 +3045,8 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
            "plot_reference_compatibility", "plot_absolute_climatology", "temperature_name", "plot_event_metric", "plot_aspects", "plot_aspect_years", "plot_event_temperature", "plot_composites", "plot_onset_skill",
            "plot_activity_skill", "plot_2012", "add_event_mean", "SOIL_VARS", "SOIL_LABELS", "soil_series",
            "soil_common_years", "soil_composites", "soil_summary", "plot_soil_composites", "run_onsets", "onset_forecast",
-           "onset_forecast_summary", "plot_onset_forecast"]
+           "onset_forecast_summary", "plot_onset_forecast", "add_onset_flags", "onset_sample", "ONSET_VARIANTS",
+           "onset_variant_events", "onset_robustness"]
 
 
 # ---------------------------------------------------------------------------

@@ -293,6 +293,13 @@ class HeatwaveHistorySettings(_Settings):
     # local (grid-point) CTX90pct heat waves on map_box (s2s_heatwave_history 12, 14, 20, 32; util.heatwave_local):
     # the regional event rules applied to each cell's own daily series and LOYO threshold; no regional events built
     local_lag_window: int = 15                  # local onset searched within +- this many days of a regional onset
+    # onset sample of the onset analyses (s2s_heatwave_history 20-23, 25, 26, 31, 32): an onset is ``isolated`` when no
+    # regional heat-wave day falls in the ``onset_isolation_days`` before it (the pre-onset window is not the tail of
+    # an earlier event); ``onset_sample`` "isolated" (main) or "all". ``onset_gap_merge``: cool days bridged inside
+    # an event (0 = CTX90 as published; 1 = the robustness variant)
+    onset_isolation_days: int = 7
+    onset_sample: str = "isolated"
+    onset_gap_merge: int = 0
     # observed-onset forecast (s2s_heatwave_history 24): onset-match tolerances (days), primary onset_tolerance_days
     onset_windows: tuple = (3, 7, 14)
 

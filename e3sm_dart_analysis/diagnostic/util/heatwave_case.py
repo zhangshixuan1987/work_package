@@ -264,11 +264,23 @@ def heat_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, area: np.ndarray
 # ---------------------------------------------------------------------------
 # Onset: events of each member against the observed onset
 # ---------------------------------------------------------------------------
-def series_events(anom: np.ndarray, times, thr_anom: np.ndarray, min_days: int = 3) -> list[dict]:
+def bridge_gaps(flag: np.ndarray, gap_days: int) -> np.ndarray:
+    """``flag`` with every run of at most ``gap_days`` False days between two True days set True."""
+    if gap_days <= 0:
+        return flag
+    out = flag.copy()
+    for a, b in runs(~flag):
+        if a > 0 and b < flag.size - 1 and b - a + 1 <= gap_days:
+            out[a:b + 1] = True
+    return out
+
+
+def series_events(anom: np.ndarray, times, thr_anom: np.ndarray, min_days: int = 3, gap_days: int = 0) -> list[dict]:
     """Runs of at least ``min_days`` days with ``anom`` above ``thr_anom`` (the observed event definition applied
-    to any regional anomaly series): onset, end, length, peak anomaly and date."""
+    to any regional anomaly series): onset, end, length, peak anomaly and date. ``gap_days``: cool spells of at most
+    this many days inside a run are bridged (0: none, the CTX90 rule)."""
     t = pd.DatetimeIndex(times)
-    flag = np.isfinite(anom) & (anom > thr_anom)
+    flag = bridge_gaps(np.isfinite(anom) & (anom > thr_anom), gap_days)
     out = []
     for a, b in runs(flag):
         if b - a + 1 >= min_days:
