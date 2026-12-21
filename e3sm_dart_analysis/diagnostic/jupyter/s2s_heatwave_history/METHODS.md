@@ -251,7 +251,7 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   exactly. Figures `history_method_detection.pdf`, `history_method_thresholds.pdf`, `history_method_catalogue.pdf`,
   `history_method_criteria.pdf`, and `history_method_target_year.pdf` (after McKinnon et al. 2016, Fig. 1): the
   ERA5 Tmax anomaly on the peak day of each counted 2012 event with the cells above their own 90th percentile
-  (`history_method_event_maps.nc`, from the local reference of 12), the 2012 regional series against its threshold,
+  (`history_method_event_maps.nc`, from the local reference of 12),
   and the daily June-July regional anomaly of every year. At the three largest 2012 peaks 77-89 % of the central-U.S.
   area is above its local threshold; 2012 is the only summer whose median June-July day (3.5 K) is above the mean
   threshold anomaly (3.3 K).

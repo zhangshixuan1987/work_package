@@ -443,9 +443,8 @@ def event_peak_maps(cfg, events: pd.DataFrame, obs_grid: xr.Dataset, lref: xr.Da
 def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict, *, title=None, figsize=None,
                               map_lim: float = 10.0):
     """The target year in context, after McKinnon et al. (2016, Fig. 1). (a) one map per counted ERA5 event: Tmax
-    anomaly on its peak day, cells above their own percentile outlined black, the central-U.S. region magenta;
-    (b) the regional-mean Tmax anomaly through the season against its threshold anomaly, counted heat-wave days
-    filled, events numbered at their peak as in (a); (c) every year's distribution of the daily regional Tmax
+    anomaly on its peak day, cells above their own percentile outlined black, the central-U.S. region magenta (the
+    season itself is the target-year panel of ``plot_detection``); (b) every year's distribution of the daily regional Tmax
     anomaly in the onset window (median: black line; dashed: the mean threshold anomaly of the window); colours as
     in the catalogue (gold target year, red the other ``method_years``, grey the rest)."""
     import matplotlib.pyplot as plt
@@ -453,7 +452,6 @@ def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict,
 
     from util.fcst_init_plotting import fs
     from util.heatwave_grid_skill import _states
-    from util.heatwave_history import _date_ticks
     from util.heatwave_local import grid_coords, to_map
     ty, red, grey = int(cfg.target_year), "#d62728", "0.62"
     y0 = int(cfg.years[0])
@@ -465,9 +463,9 @@ def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict,
     ncol = max(nev, 1)
     W = 2 * (8.0 + (fs("tick") * 3.2 + fs("label") * 1.6) / 72) + 0.45
     map_h = (W - 1.2) / ncol * 0.62
-    fig = plt.figure(figsize=figsize or (W, map_h + 2 * 0.3 * W + 3.2), layout="constrained")
+    fig = plt.figure(figsize=figsize or (W, map_h + 0.3 * W + 2.6), layout="constrained")
     fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.02, hspace=0.03)
-    gs = fig.add_gridspec(3, ncol, height_ratios=(map_h, 0.3 * W, 0.3 * W))
+    gs = fig.add_gridspec(2, ncol, height_ratios=(map_h, 0.3 * W))
     # (a) peak-day maps
     st = _states()
     lon, lat = grid_coords(lref)
@@ -494,32 +492,8 @@ def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict,
         cb = fig.colorbar(pc, ax=mx, shrink=0.9, pad=0.01, extend="both")
         cb.set_label("Tmax anomaly (K)", fontsize=fs("label") * 0.85)
         cb.ax.tick_params(labelsize=fs("tick") * 0.85)
-    # (b) the target-year season
-    ax = fig.add_subplot(gs[1, :])
-    i = ty - y0
-    a, th = a_all[i], th_all[i]
-    x = np.arange(1, a.size + 1)
-    cls, _ = _flags(a, th, k_lo, k_hi, cfg.min_event_days)
-    ax.axvspan(k_lo + 0.5, k_hi + 1.5, color="0.94", zorder=0)
-    ax.fill_between(x, th, a, where=(a > th) & (cls == 2), interpolate=True, color=red, alpha=0.85, lw=0, zorder=2)
-    ax.fill_between(x, th, a, where=(a > th) & (cls != 2), interpolate=True, color="#f4a9a8", lw=0, zorder=2)
-    ax.plot(x, a, color="k", lw=_lw(1.6), zorder=3)
-    ax.plot(x, th, "--", color="0.35", lw=_lw(1.4), zorder=3)
-    for j in range(nev):
-        kp = int(maps.peak_index.values[j])
-        ax.plot(kp + 1, a[kp] + 0.9, "o", color="k", ms=7 * _lw(1.0), zorder=4)
-        ax.text(kp + 1.8, a[kp] + 0.9, str(j + 1), fontsize=fs("tick"), va="center", zorder=4)
-    ax.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
-    ax.set_xlim(0.5, a.size + 0.5)
-    ax.set_ylim(top=np.nanmax(a) + 2.2)
-    ax.set_title(f"(b) ERA5 {ty}: central-U.S. Tmax anomaly (leave-one-year-out climatology)", fontsize=fs("title"),
-                 loc="left")
-    ax.set_ylabel("K", fontsize=fs("label"))
-    ax.grid(alpha=0.3, lw=_lw(0.6))
-    ax.tick_params(labelsize=fs("tick"))
-    _date_ticks(ax, cfg)
-    # (c) every year
-    bx = fig.add_subplot(gs[2, :])
+    # (b) every year
+    bx = fig.add_subplot(gs[1, :])
     data = [a_all[k][k_lo:k_hi + 1] for k in range(years.size)]
     parts = bx.violinplot(data, positions=years, widths=0.85, showextrema=False, bw_method=0.35)
     for y, body in zip(years, parts["bodies"]):
@@ -536,21 +510,19 @@ def plot_target_year_overview(cfg, maps: xr.Dataset, lref: xr.Dataset, an: dict,
     bx.set_xlim(years[0] - 0.8, years[-1] + 0.8)
     bx.set_xticks(years[::2] if years[0] % 2 == 0 else years[1::2])
     bx.tick_params(labelsize=fs("tick"))
-    bx.set_title(f"(c) ERA5 daily central-U.S. Tmax anomaly, "
+    bx.set_title(f"(b) ERA5 daily central-U.S. Tmax anomaly, "
                  f"{pd.Timestamp('2001-' + cfg.search_window[0]).strftime('%-d %b')}-"
                  f"{pd.Timestamp('2001-' + cfg.search_window[1]).strftime('%-d %b')}, every year",
                  fontsize=fs("title"), loc="left")
     bx.set_ylabel("K", fontsize=fs("label"))
     bx.grid(alpha=0.3, lw=_lw(0.6), axis="y")
-    for z in (ax, bx):
-        for sp in z.spines.values():
-            sp.set_visible(True)
-    handles = [_line("k", "daily Tmax anomaly"), _line("0.35", "90th-percentile threshold (anomaly)", ls="--", lw=1.4),
-               _patch(red, "counted heat-wave days"), _patch("#f4a9a8", "other days above the threshold"),
-               Line2D([], [], color="k", lw=_lw(1.4), label="(a) cells above their own 90th percentile"),
+    for sp in bx.spines.values():
+        sp.set_visible(True)
+    handles = [Line2D([], [], color="k", lw=_lw(1.4), label="(a) cells above their own 90th percentile"),
                Line2D([], [], color="m", lw=_lw(2.2), label="(a) central-U.S. region"),
-               _patch("gold", f"(c) {ty}"), _patch(red, "(c) example heat summers"), _patch(grey, "(c) other years"),
-               Line2D([], [], color="k", lw=_lw(2.0), label="(c) median")]
+               _patch("gold", f"(b) {ty}"), _patch(red, "(b) example heat summers"), _patch(grey, "(b) other years"),
+               Line2D([], [], color="k", lw=_lw(2.0), label="(b) median"),
+               _line("0.35", "(b) mean 90th-percentile threshold anomaly", ls="--", lw=1.4)]
     _shared_legend(fig, handles, title)
     return fig
 
