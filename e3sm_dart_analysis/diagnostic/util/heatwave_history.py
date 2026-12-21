@@ -2548,10 +2548,11 @@ def _box_colors(color) -> tuple:
     return tuple(c + (1 - c) * 0.35), tuple(c * 0.55)
 
 
-def _member_box(ax, x, v, color, width, *, zorder=3):
-    """Box (25-75 %), capped min-max whiskers and black median of the member values ``v`` at ``x``."""
+def _member_box(ax, x, v, color, width, *, zorder=3, whis=(0, 100)):
+    """Box (25-75 %), capped whiskers (percentiles ``whis``, default min-max) and black median of the values ``v``
+    at ``x``."""
     from matplotlib.patches import Rectangle
-    q0, q25, q50, q75, q100 = np.percentile(v, [0, 25, 50, 75, 100])
+    q0, q25, q50, q75, q100 = np.percentile(v, [whis[0], 25, 50, 75, whis[1]])
     fc, ec = _box_colors(color)
     lw = _lw(1.6)
     ax.vlines(x, q0, q25, color=ec, lw=lw, zorder=zorder - 1)
@@ -2569,10 +2570,12 @@ def _errorbar(ax, x, v, lo, hi, color, *, marker="o", mfc=None):
                 capsize=10 * _lw(1.0), mew=_lw(2.6), elinewidth=_lw(2.6), capthick=_lw(2.6), zorder=4)
 
 
-def plot_aspects(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+def plot_aspects(cfg, summ: pd.DataFrame, asp: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """The five aspects on the own-climate threshold (``summ``: every aspect's ``aspect_summary`` rows). Top row
-    (a)-(e): bars of the mean over June-July seasons with its year-cluster 5-95 % interval, ERA5 and each source;
-    grey band and dashed line: ERA5's interval and mean across the panel. Bottom (f): each source minus ERA5 in % of
+    (a)-(c), occurrence: bars of the mean over June-July seasons with its year-cluster 5-95 % interval, ERA5 and each
+    source (about half the seasons have no event, so a box of the seasons would sit on 0); grey band and dashed line:
+    ERA5's interval and mean. (d)-(e), intensity: box plots of the seasons with an event (``asp``: per-season aspects;
+    box 25-75 %, whiskers 5-95 %, black bar the median, white circle the mean); dashed: ERA5's median. Bottom (f): each source minus ERA5 in % of
     ERA5 (ratio - 1) with its interval, occurrence aspects (HWN, HWF, HWD) beside intensity aspects (HWM, HWA,
     labelled)."""
     from util.fcst_init_plotting import fs
@@ -2599,9 +2602,24 @@ def plot_aspects(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=N
         ax.errorbar(x, v, yerr=[[v - lo], [hi - v]], fmt="none", ecolor=ec, capsize=8 * _lw(1.0),
                     elinewidth=_lw(2.4), capthick=_lw(2.4), zorder=3)
 
+    intensity = ("HWM", "HWA")
     for i, k in enumerate(keys):
         ax = ax_d[k]
         e = row(k, "ERA5")
+        if k in intensity:
+            for j, g in enumerate(groups):
+                d = asp[(asp.group == g) & (asp.threshold == ("observed" if g == "ERA5" else PRIMARY_THRESHOLD))]
+                v = d[k].dropna().values
+                if not v.size:
+                    continue
+                _member_box(ax, j, v, COLORS[g] if g != "ERA5" else "0.45", 0.6, whis=(5, 95))
+                ax.plot(j, v.mean(), "o", mfc="white", mec="k", mew=_lw(1.6), ms=10 * _lw(1.0), zorder=6)
+                if g == "ERA5":
+                    ax.axhline(np.median(v), color="k", ls="--", lw=_lw(1.2), zorder=1)
+            _style_panel(ax, cfg, f"({chr(97 + i)}) {ASPECT_SHORT[k]}", ASPECT_PANELS[k][1], dates=False, grid="y")
+            ax.set_xlim(-0.6, len(groups) - 0.4)
+            ax.set_xticks([])
+            continue
         if e is not None:
             ax.axhspan(e.lo, e.hi, color="0.9", lw=0, zorder=0)
             ax.axhline(e.value, color="k", ls="--", lw=_lw(1.2), zorder=1)
@@ -2641,7 +2659,9 @@ def plot_aspects(cfg, summ: pd.DataFrame, labels: dict, *, title=None, figsize=N
     handles = [Patch(facecolor=_box_colors(COLORS[g] if g != "ERA5" else "0.45")[0],
                      edgecolor=_box_colors(COLORS[g] if g != "ERA5" else "0.45")[1], lw=_lw(1.6),
                      label="ERA5" if g == "ERA5" else labels.get(g, g)) for g in groups]
-    handles.append(Patch(facecolor="0.88", edgecolor="k", ls="--", lw=_lw(1.2), label="ERA5 mean and 5-95 % interval"))
+    handles.append(Patch(facecolor="0.9", edgecolor="k", ls="--", lw=_lw(1.2), label="(a)-(c) ERA5 mean and 5-95 % interval"))
+    handles.append(Patch(facecolor="white", edgecolor="0.3", lw=_lw(1.4), label="(d)-(e) seasons 25-75 %, whiskers 5-95 %"))
+    handles.append(_marker("o", "k", "(d)-(e) mean", mfc="white", ms=10, mew=1.6))
     ax.set_xlabel(" ", fontsize=fs("label"), labelpad=fs("label") * 0.3)   # room between the panels and the legend
     _shared_legend(fig, handles, title)
     return fig
