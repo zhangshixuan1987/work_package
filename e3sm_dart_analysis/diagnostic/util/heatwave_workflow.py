@@ -48,7 +48,7 @@ TOLERANT_METRICS = ["peak_anomaly_tol", "peak_date_error_tol_days", "longest_run
 START_METRICS = ["event_mean_T_error", "event_mean_anomaly", "exceedance_days", "accumulated_exceedance",
                  "area_fraction_mean", "event_precip_mm"]
 CONTRAST_METRICS = ["event_mean_anomaly", "exceedance_days", "event_precip_mm", "crps_event_mean"]
-SERIES_YLABELS = {"TREFHT": "T2m anomaly (K; heat wave definition temperature)", "PRECT": "precipitation since start (mm)"}
+SERIES_YLABELS = {"TREFHT": "anomaly (K)", "PRECT": "since the start (mm)"}   # y labels; panel titles name the variable
 
 # settings each product depends on
 _OBS_KEYS = ("map_box", "region", "obs_period", "clim_years", "exclude_years", "amip_cases", "percentile",

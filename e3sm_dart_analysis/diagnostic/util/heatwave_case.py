@@ -475,328 +475,399 @@ def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, thre
     return fig
 
 
-@readable
-def plot_series(panels: dict, obs: dict, window, styles: dict, flagged=(), *, ylabels: dict, title: str,
-                spread=(0.1, 0.9)):
-    """Rows: starts; columns: variables. ``panels[var][init][config]`` is (member, time) on calendar days;
-    ``obs[var]`` the observed series (time), or ``{init: series}`` when it depends on the start
-    (e.g. precipitation accumulated from the start)."""
-    variables = list(panels)
-    inits = list(panels[variables[0]])
-    fig, axes = plt.subplots(len(inits), len(variables), figsize=fig_size(6.2 * len(variables), 2.6 * len(inits)),
-                             sharex=True, squeeze=False)
-    for i, init in enumerate(inits):
-        for j, v in enumerate(variables):
-            ax = axes[i, j]
-            ax.axvspan(pd.Timestamp(window[0]), pd.Timestamp(window[1]), color="0.9", zorder=0)
-            for c, da in panels[v][init].items():
-                st = dict(styles.get(c, {}))
-                if c in flagged:
-                    st["linestyle"] = "--"
-                t = pd.DatetimeIndex(da.time.values)
-                lo, hi = (da.quantile(q, "member") for q in spread)
-                ax.fill_between(t, lo, hi, color=st.get("color"), alpha=0.12, lw=0)
-                ax.plot(t, da.mean("member"), label=config_label(c) + (" (IC defect)" if c in flagged else ""), **st)
-            o = obs[v][init] if isinstance(obs[v], dict) else obs[v].sel(time=slice(pd.Timestamp(init), None))
-            ax.plot(pd.DatetimeIndex(o.time.values), o, **styles.get("OBS", dict(color="k")), label="OBS")
-            ax.set_ylabel(ylabels[v])
-            if j == 0:
-                ax.text(0.01, 0.95, f"start {str(init)[:10]}", transform=ax.transAxes, va="top")
-            _date_axis(ax)
-    axes[0, 0].legend(ncol=3, **LEGEND_BOX, loc="lower left")
-    fig.suptitle(title)
-    return fig
+METRIC_NAMES = dict(
+    onset_error_days="onset error", end_error_days="end error", onset_phase_anomaly="onset-phase anomaly",
+    pre_onset_anomaly="pre-onset anomaly", onset_warming="warming across the onset", matched_days="matched days",
+    matched_peak_anomaly="matched peak anomaly", event_mean_T_error="event-mean error",
+    event_mean_anomaly="event-mean anomaly", peak_anomaly="peak anomaly", peak_date_error_days="peak-date error",
+    exceedance_days="days above the threshold", longest_run_days="longest run",
+    accumulated_exceedance="accumulated exceedance", area_fraction_mean="area fraction above the threshold",
+    event_precip_mm="event precipitation", peak_anomaly_tol="peak anomaly (tolerant)",
+    peak_date_error_tol_days="peak-date error (tolerant)", longest_run_tol_days="longest run (tolerant)",
+    crps_event_mean="CRPS of the event mean")
+START_MARKERS = "osD^vP"
 
 
 def _metric_title(m: str, units: dict | None) -> str:
+    """Readable panel title of a metric column with its unit."""
     u = (units or {}).get(m, "")
-    return m.replace("_", " ") + (f" ({u})" if u else "")
+    return METRIC_NAMES.get(m, m.replace("_", " ")) + (f" ({u})" if u else "")
 
 
-@readable
-def plot_by_start(table: pd.DataFrame, obs_metrics: dict, metrics: list[str], configs: list[str], styles: dict, *,
-                  title: str, units: dict | None = None, spread=(0.1, 0.9)):
-    """Start-resolved metrics: for each start (x) and configuration, the member median (point) and the
-    ``spread`` member quantiles (bar); the observed value as a black line."""
+def _letter(k: int) -> str:
+    return f"({chr(97 + k)})"
+
+
+def _start_label(init) -> str:
+    return f"{pd.Timestamp(init):%-d %b}"
+
+
+def _hide_spare(axes, n: int):
+    for ax in list(axes.flat)[n:]:
+        ax.set_visible(False)
+
+
+def _config_handles(H, configs, styles, flagged=(), *, kind="line"):
+    out = []
+    for c in configs:
+        col = styles.get(c, {}).get("color", "0.3")
+        lab = config_label(c) + (" (IC defect)" if c in flagged else "")
+        out.append(H._line(col, lab, ls="--" if c in flagged else "-") if kind == "line" else H._marker("o", col, lab))
+    return out
+
+
+SERIES_NAMES = {"PRECT": "precipitation"}
+
+
+def plot_series(cfg, panels: dict, obs: dict, window, styles: dict, flagged=(), *, ylabels: dict, spread=(0.1, 0.9),
+                title=None, figsize=None):
+    """Rows: starts; columns: variables. ``panels[var][init][config]`` is (member, time) on calendar days, drawn as
+    the ensemble mean and the ``spread`` member range; ``obs[var]`` the observed series (time), or ``{init: series}``
+    when it depends on the start (precipitation accumulated from the start); grey, the observed event."""
+    H = _hw_style()
+    variables = list(panels)
+    inits = list(panels[variables[0]])
+    fig, axes = H._panel_grid(len(inits), len(variables), figsize=figsize, sharex=True, dates=False, aspect=0.4)
+    names = {"TREFHT": f"{H.temperature_name(cfg)} anomaly", **SERIES_NAMES}
+    half = pd.Timedelta(hours=12)
+    k = 0
+    for i, init in enumerate(inits):
+        for j, v in enumerate(variables):
+            ax = axes[i, j]
+            ax.axvspan(pd.Timestamp(window[0]) - half, pd.Timestamp(window[1]) + half, color="0.9", zorder=0, lw=0)
+            for c, da in panels[v][init].items():
+                col = styles.get(c, {}).get("color", "0.3")
+                t = pd.DatetimeIndex(da.time.values)
+                lo, hi = (da.quantile(q, "member") for q in spread)
+                ax.fill_between(t, lo, hi, color=col, alpha=0.12, lw=0)
+                ax.plot(t, da.mean("member"), color=col, lw=H._lw(2.0), ls="--" if c in flagged else "-",
+                        zorder=styles.get(c, {}).get("zorder", 3))
+            o = obs[v][init] if isinstance(obs[v], dict) else obs[v].sel(time=slice(pd.Timestamp(init), None))
+            ax.plot(pd.DatetimeIndex(o.time.values), o, color="k", lw=H._lw(2.4), zorder=6)
+            H._style_panel(ax, cfg, f"{_letter(k)} {names.get(v, v)}, start {_start_label(init)}", ylabels[v],
+                           zero=v == "TREFHT", dates=False)
+            _half_month_axis(ax)
+            k += 1
+    handles = _config_handles(H, list(panels[variables[0]][inits[0]]), styles, flagged)
+    handles += [H._line("k", "ERA5 (temperature), GPCP (precipitation)", lw=2.4), H._patch("0.9", "observed event"),
+                H._patch("tab:blue", f"{int(spread[0] * 100)}-{int(spread[1] * 100)} % of members (in the line colour)",
+                         alpha=0.15)]
+    H._shared_legend(fig, handles, title)
+    return fig
+
+
+def plot_by_start(cfg, table: pd.DataFrame, obs_metrics: dict, metrics: list[str], configs: list[str], styles: dict, *,
+                  units: dict | None = None, spread=(0.1, 0.9), title=None, figsize=None):
+    """Start-resolved metrics, one panel per metric: for each start (x) and configuration the member median (marker)
+    and the ``spread`` member quantiles (whiskers); ERA5's value as a black line."""
+    H = _hw_style()
     inits = sorted(table.init.unique())
-    ncol = min(3, len(metrics))
+    ncol = min(2, len(metrics))
     nrow = int(np.ceil(len(metrics) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.3 * ncol, 3.0 * nrow), squeeze=False)
-    for ax, m in zip(axes.flat, metrics):
-        for k, c in enumerate(configs):
-            col = styles.get(c, {}).get("color")
-            off = (k - (len(configs) - 1) / 2) * 0.15
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=True, dates=False, aspect=0.45)
+    w = 0.8 / max(len(configs), 1)
+    for k, (ax, m) in enumerate(zip(axes.flat, metrics)):
+        for j, c in enumerate(configs):
+            col = styles.get(c, {}).get("color", "0.3")
+            off = (j - (len(configs) - 1) / 2) * w
             for x, init in enumerate(inits):
                 v = table[(table.config == c) & (table.init == init)][m].dropna()
                 if v.empty:
                     continue
-                lo, hi = v.quantile(spread[0]), v.quantile(spread[1])
-                ax.plot([x + off] * 2, [lo, hi], color=col, lw=1.2)
-                ax.plot(x + off, v.median(), "o", color=col, ms=4, label=config_label(c) if x == 0 else None)
-        if m in obs_metrics:
-            ax.axhline(obs_metrics[m], color="k", lw=1.4, label="OBS")
-        ax.set_xticks(range(len(inits)), [f"start {str(i)[5:10]}" for i in inits])
-        ax.set_title(_metric_title(m, units))
-    for ax in list(axes.flat)[len(metrics):]:
-        ax.set_visible(False)
-    axes[0, 0].legend(**LEGEND_BOX)
-    fig.suptitle(title)
+                med = v.median()
+                ax.errorbar(x + off, med, yerr=[[med - v.quantile(spread[0])], [v.quantile(spread[1]) - med]], fmt="o",
+                            color=col, ms=10 * H._lw(1.0), capsize=5 * H._lw(1.0), elinewidth=H._lw(2.2),
+                            capthick=H._lw(2.2), zorder=3)
+        if m in obs_metrics and np.isfinite(obs_metrics[m]):
+            ax.axhline(obs_metrics[m], color="k", lw=H._lw(2.0), zorder=2)
+        H._style_panel(ax, cfg, f"{_letter(k)} {_metric_title(m, units)}", "", dates=False, grid="y",
+                       xlabel="start" if k + ncol >= len(metrics) else "")
+        ax.set_xticks(range(len(inits)), [_start_label(i) for i in inits])
+        ax.set_xlim(-0.6, len(inits) - 0.4)
+    _hide_spare(axes, len(metrics))
+    for k in range(len(metrics)):
+        if k + ncol >= len(metrics):
+            axes.flat[k].tick_params(labelbottom=True)
+    handles = _config_handles(H, configs, styles, kind="marker")
+    handles += [H._line("k", "ERA5", lw=2.0),
+                H._line("0.4", f"member median, {int(spread[0] * 100)}-{int(spread[1] * 100)} %", lw=2.2)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_lead_scores(scores: pd.DataFrame, configs: list[str], styles: dict, columns: dict, *, title: str,
-                     event_leads: dict | None = None):
-    """Rows: scores (``columns``: {column: y label}); columns: starts; x: lead windows. Windows that
-    overlap the observed event's leads of a start (``event_leads[init] = (first, last)``) are shaded."""
+def plot_lead_scores(cfg, scores: pd.DataFrame, configs: list[str], styles: dict, columns: dict, *,
+                     event_leads: dict | None = None, title=None, figsize=None):
+    """Rows: scores (``columns``: {column: y label}); columns: starts; x: lead windows. Windows that overlap the
+    observed event's leads of a start (``event_leads[init] = (first, last)``) are shaded."""
+    H = _hw_style()
     inits = sorted(scores.init.unique())
     wins = list(dict.fromkeys(scores.sort_values("lead_first").window))
-    fig, axes = plt.subplots(len(columns), len(inits), figsize=fig_size(3.4 * len(inits), 2.5 * len(columns)),
-                             sharex=True, sharey="row", squeeze=False)
-    for j, init in enumerate(inits):
-        s = scores[scores.init == init]
-        for i, (col, ylab) in enumerate(columns.items()):
+    fig, axes = H._panel_grid(len(columns), len(inits), figsize=figsize, sharex=True, sharey="row", dates=False,
+                              aspect=0.75, panel_width=4.8)
+    k = 0
+    for i, (col, ylab) in enumerate(columns.items()):
+        for j, init in enumerate(inits):
             ax = axes[i, j]
+            s = scores[scores.init == init]
             if event_leads and init in event_leads:
                 e0, e1 = event_leads[init]
                 for x, w in enumerate(wins):
                     r = s[s.window == w]
                     if not r.empty and r.lead_first.iloc[0] <= e1 and r.lead_last.iloc[0] >= e0:
-                        ax.axvspan(x - 0.5, x + 0.5, color="0.9", zorder=0)
+                        ax.axvspan(x - 0.5, x + 0.5, color="0.9", zorder=0, lw=0)
             for c in configs:
                 r = s[s.config == c].set_index("window").reindex(wins)
-                ax.plot(range(len(wins)), r[col], marker="o", ms=4, label=config_label(c), **styles.get(c, {}))
-            if col == "ens_mean_error":
-                ax.axhline(0, color="0.5", lw=0.8)
-            if j == 0:
-                ax.set_ylabel(ylab)
-            if i == 0:
-                ax.set_title(f"start {str(init)[:10]}")
-            ax.set_xticks(range(len(wins)), wins, rotation=30)
-    axes[0, 0].legend(**LEGEND_BOX)
-    fig.suptitle(title)
+                ax.plot(range(len(wins)), r[col], marker="o", ms=7 * H._lw(1.0), lw=H._lw(2.0),
+                        color=styles.get(c, {}).get("color", "0.3"))
+            H._style_panel(ax, cfg, f"{_letter(k)} start {_start_label(init)}", ylab if j == 0 else "",
+                           zero=col == "ens_mean_error", dates=False, grid="y")
+            ax.set_xticks(range(len(wins)), [str(w).replace("week", "wk").replace("weeks", "wk") for w in wins],
+                          rotation=40, ha="right")
+            k += 1
+    handles = _config_handles(H, configs, styles) + [H._patch("0.9", "windows with event days")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_event_probability(prob: pd.DataFrame, configs: list[str], styles: dict, *, title: str):
-    """Grouped bars: the member fraction with the event (``p_event``) per start and configuration;
-    the Brier score of each bar is written above it."""
+def plot_event_probability(cfg, prob: pd.DataFrame, configs: list[str], styles: dict, *, title=None, figsize=None):
+    """Grouped bars: the member fraction with the event (``p_event``) per start and configuration; the Brier score of
+    each bar above it."""
+    H = _hw_style()
     inits = sorted(prob.init.unique())
-    fig, ax = plt.subplots(figsize=fig_size(2.2 * len(inits) + 2, 3.4))
+    fig, axes = H._panel_grid(1, 1, figsize=figsize, dates=False, aspect=0.4, panel_width=14.0)
+    ax = axes[0, 0]
     width = 0.8 / len(configs)
     for k, c in enumerate(configs):
         r = prob[prob.config == c].set_index("init").reindex(inits)
         x = np.arange(len(inits)) + (k - (len(configs) - 1) / 2) * width
-        ax.bar(x, r.p_event, width * 0.9, color=styles.get(c, {}).get("color"), label=config_label(c))
+        fc, ec = H._box_colors(styles.get(c, {}).get("color", "0.3"))
+        ax.bar(x, r.p_event, width * 0.9, color=fc, edgecolor=ec, lw=H._lw(1.4))
         for xi, (p, bs) in zip(x, zip(r.p_event, r.brier)):
             if np.isfinite(p):
-                ax.text(xi, p + 0.02, f"{bs:.2f}", ha="center", fontsize=fs("cell"), rotation=90)
-    ax.set_xticks(range(len(inits)), [f"start {str(i)[:10]}" for i in inits])
-    ax.set_ylim(0, 1.15)
-    ax.set_ylabel("member fraction with the event")
-    ax.legend(**LEGEND_BOX, ncol=len(configs), loc="upper left")
-    ax.set_title(title)
+                ax.text(xi, p + 0.02, f"{bs:.2f}", ha="center", va="bottom", fontsize=fs("cell"), rotation=90)
+    ax.set_ylim(0, 1.18)
+    H._style_panel(ax, cfg, "member fraction with the event (numbers: Brier score)", "fraction", dates=False,
+                   grid="y", xlabel="start")
+    ax.set_xticks(range(len(inits)), [_start_label(i) for i in inits])
+    handles = [H._patch(H._box_colors(styles.get(c, {}).get("color", "0.3"))[0], config_label(c)) for c in configs]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_exceedance_probability(prob: xr.DataArray, obs_flag: xr.DataArray, configs: list[str], styles: dict, window,
-                                *, title: str, days_before: int = 21, days_after: int = 10):
-    """One panel per start: daily fraction of members above the threshold (``prob``: config, init, time),
-    the observed hot days (black ticks at the top), the observed event (grey) and its onset (dashed)."""
+def plot_exceedance_probability(cfg, prob: xr.DataArray, obs_flag: xr.DataArray, configs: list[str], styles: dict,
+                                window, *, days_before: int = 21, days_after: int = 10, title=None, figsize=None):
+    """One panel per start: the daily fraction of members above the threshold (``prob``: config, init, time), the
+    observed hot days (black ticks at the top), the observed event (grey) and its onset (dashed)."""
+    H = _hw_style()
     inits = list(prob.init.values)
     w0, w1 = pd.Timestamp(window[0]), pd.Timestamp(window[1])
     x0, x1 = w0 - pd.Timedelta(days=days_before), w1 + pd.Timedelta(days=days_after)
-    fig, axes = plt.subplots(1, len(inits), figsize=fig_size(3.6 * len(inits), 3.6), sharey=True, squeeze=False)
-    for ax, init in zip(axes[0], inits):
-        ax.axvspan(w0 - pd.Timedelta(hours=12), w1 + pd.Timedelta(hours=12), color="0.88", zorder=0, lw=0)
-        ax.axvline(w0, color="k", ls="--", lw=1)
+    ncol = 2
+    nrow = int(np.ceil(len(inits) / ncol))
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=True, sharey=True, dates=False, aspect=0.42)
+    for k, (ax, init) in enumerate(zip(axes.flat, inits)):
+        ax.axvspan(w0 - pd.Timedelta(hours=12), w1 + pd.Timedelta(hours=12), color="0.9", zorder=0, lw=0)
+        ax.axvline(w0, color="k", ls="--", lw=H._lw(1.2))
         for c in configs:
             p = prob.sel(config=c, init=init).sel(time=slice(x0, x1))
-            ax.plot(pd.DatetimeIndex(p.time.values), p, label=config_label(c), **styles.get(c, {}))
+            ax.plot(pd.DatetimeIndex(p.time.values), p, color=styles.get(c, {}).get("color", "0.3"), lw=H._lw(2.0))
         of = obs_flag.sel(time=slice(x0, x1))
         hot = pd.DatetimeIndex(of.time.values)[of.values.astype(bool)]
-        ax.plot(hot, np.full(len(hot), 1.04), "|", color="k", ms=10, mew=2, clip_on=False)
+        ax.plot(hot, np.full(len(hot), 1.04), "|", color="k", ms=12 * H._lw(1.0), mew=H._lw(2.4), clip_on=False)
         i0 = pd.Timestamp(init)
-        ax.set_title(f"start {i0:%d %b} (onset in {lead_label((w0 - i0).days + 1)})", fontsize=fs("legend"))
         ax.set_xlim(x0, x1)
-        ax.set_ylim(0, 1.08)
+        ax.set_ylim(0, 1.09)
+        H._style_panel(ax, cfg, f"{_letter(k)} start {i0:%-d %b} (onset in {lead_label((w0 - i0).days + 1)})",
+                       "member fraction" if k % ncol == 0 else "", dates=False)
         ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO))
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-        ax.tick_params(axis="x", rotation=45)
-    axes[0, 0].set_ylabel("member fraction above threshold")
-    h, l = axes[0, 0].get_legend_handles_labels()
-    h += [plt.Line2D([], [], color="k", marker="|", ls="none", ms=10, mew=2), plt.Rectangle((0, 0), 1, 1, color="0.88")]
-    l += ["observed hot day", "observed event"]
-    fig.legend(h, l, loc="outside lower center", ncol=min(len(l), 7), **LEGEND_BOX)
-    fig.suptitle(title)
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    _hide_spare(axes, len(inits))
+    handles = _config_handles(H, configs, styles)
+    handles += [H._marker("|", "k", "ERA5 hot day", ms=12), H._patch("0.9", "observed event"),
+                H._line("k", "observed onset", ls="--", lw=1.2)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_onset_outcomes(members: pd.DataFrame, configs: list[str], styles: dict, *, title: str, tolerance_days: int):
-    """Per start and configuration: (a) fraction of members with an event matching the observed one,
-    (b) onset error of the matched members (median, 10-90 % bar, member dots), (c) early false events per member."""
+def plot_onset_outcomes(cfg, members: pd.DataFrame, configs: list[str], styles: dict, *, tolerance_days: int,
+                        title=None, figsize=None):
+    """Per start and configuration: (a) member fraction with an event matching the observed one (black: the chance
+    rate), (b) onset error of the matched members (median, 10-90 %, member dots), (c) early false events per member."""
+    H = _hw_style()
     inits = sorted(members.init.unique())
-    fig, axes = plt.subplots(1, 3, figsize=fig_size(15, 4.4))
+    fig, axes = H._panel_grid(1, 3, figsize=figsize, sharex=False, dates=False, aspect=0.8, panel_width=6.0)
+    axes = axes[0]
     width = 0.8 / max(len(configs), 1)
     for k, c in enumerate(configs):
-        col = styles.get(c, {}).get("color")
+        fc, ec = H._box_colors(styles.get(c, {}).get("color", "0.3"))
+        col = styles.get(c, {}).get("color", "0.3")
         off = (k - (len(configs) - 1) / 2) * width
         for x, init in enumerate(inits):
             g = members[(members.config == c) & (members.init == init)]
             if g.empty:
                 continue
-            lab = config_label(c) if x == 0 else None
-            axes[0].bar(x + off, g.matched.mean(), width, color=col, label=lab)
-            axes[0].plot([x + off - width / 2, x + off + width / 2], [g.chance_match.mean()] * 2, color="k", lw=2.5)
+            axes[0].bar(x + off, g.matched.mean(), width, color=fc, edgecolor=ec, lw=H._lw(1.2))
+            axes[0].plot([x + off - width / 2, x + off + width / 2], [g.chance_match.mean()] * 2, color="k",
+                         lw=H._lw(2.6))
             e = g.onset_error_days.dropna()
             if not e.empty:
-                axes[1].plot(np.full(len(e), x + off), e, ".", color=col, alpha=0.35, ms=5)
-                axes[1].plot([x + off] * 2, [e.quantile(0.1), e.quantile(0.9)], color=col, lw=1.5)
-                axes[1].plot(x + off, e.median(), "o", color=col, mec="k", ms=7)
-            axes[2].bar(x + off, g.n_false_early_events.mean(), width, color=col)
-    labels = [f"{pd.Timestamp(i):%d %b}" for i in inits]
-    for ax in axes:
-        ax.set_xticks(range(len(inits)), labels)
-        ax.set_xlabel("start")
+                axes[1].plot(np.full(len(e), x + off), e, ".", color=col, alpha=0.35, ms=7 * H._lw(1.0))
+                axes[1].errorbar(x + off, e.median(), yerr=[[e.median() - e.quantile(0.1)],
+                                                            [e.quantile(0.9) - e.median()]],
+                                 fmt="o", color=col, mec="k", ms=10 * H._lw(1.0), capsize=4 * H._lw(1.0),
+                                 elinewidth=H._lw(2.0), capthick=H._lw(2.0), zorder=4)
+            axes[2].bar(x + off, g.n_false_early_events.mean(), width, color=fc, edgecolor=ec, lw=H._lw(1.2))
     axes[0].set_ylim(0, 1)
-    axes[0].set_title(f"(a) matched event (±{tolerance_days} d); black: chance", loc="left")
-    axes[0].set_ylabel("member fraction")
-    axes[1].axhline(0, color="k", lw=1.2)
     axes[1].axhspan(-tolerance_days, tolerance_days, color="0.93", zorder=0)
-    axes[1].set_title("(b) onset error of matched members", loc="left")
-    axes[1].set_ylabel("days (member - observed)")
-    axes[2].set_title("(c) early false events", loc="left")
-    axes[2].set_ylabel("events per member")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncol=len(configs), **LEGEND_BOX)
-    fig.suptitle(title)
+    titles = [(f"(a) matched event (±{tolerance_days} d)", "member fraction", False),
+              ("(b) onset error of matched members", "days (member - ERA5)", True),
+              ("(c) early false events", "events per member", False)]
+    for ax, (t, y, z) in zip(axes, titles):
+        H._style_panel(ax, cfg, t, y, zero=z, dates=False, grid="y", xlabel="start")
+        ax.set_xticks(range(len(inits)), [_start_label(i) for i in inits])
+    handles = [H._patch(H._box_colors(styles.get(c, {}).get("color", "0.3"))[0], config_label(c)) for c in configs]
+    handles += [H._line("k", "chance rate", lw=2.6), H._patch("0.93", f"±{tolerance_days} d")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_contrasts(table: pd.DataFrame, metrics: list[str], *, title: str, units: dict | None = None):
-    """One panel per metric: each contrast (y) and start (marker), the difference and its bootstrap
-    interval; zero marked."""
+def plot_contrasts(cfg, table: pd.DataFrame, metrics: list[str], *, units: dict | None = None, title=None,
+                   figsize=None):
+    """One panel per metric: each contrast a - b (y) and start (marker), the difference with its bootstrap interval;
+    dashed lines where the reference b changes."""
+    H = _hw_style()
     contrasts = list(dict.fromkeys(table.contrast))
     inits = sorted(table.init.unique())
-    markers = dict(zip(inits, "o^sDvP"))
-    fig, axes = plt.subplots(1, len(metrics), figsize=fig_size(4.0 * len(metrics), 0.55 * len(contrasts) + 1.6),
-                             sharey=True, squeeze=False)
-    for ax, m in zip(axes[0], metrics):
+    markers = dict(zip(inits, START_MARKERS))
+    ncol = min(2, len(metrics))
+    nrow = int(np.ceil(len(metrics) / ncol))
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=False, sharey=True, dates=False,
+                              aspect=max(0.5, 0.075 * len(contrasts)), panel_width=6.5)
+    for k, (ax, m) in enumerate(zip(axes.flat, metrics)):
         for y, con in enumerate(contrasts):
-            for k, init in enumerate(inits):
+            for j, init in enumerate(inits):
                 r = table[(table.contrast == con) & (table.init == init) & (table.metric == m)]
                 if r.empty:
                     continue
-                yy = y + (k - (len(inits) - 1) / 2) * 0.15
-                ax.plot([r.lo.iloc[0], r.hi.iloc[0]], [yy, yy], color="0.4", lw=1)
-                ax.plot(r["diff"].iloc[0], yy, markers[init], color="tab:blue", ms=4,
-                        label=f"start {str(init)[:10]}" if y == 0 else None)
-        ax.axvline(0, color="k", lw=0.8)
-        for y in range(1, len(contrasts)):             # dashed line where the reference (b) changes
+                yy = y + (j - (len(inits) - 1) / 2) * 0.17
+                d, lo, hi = r["diff"].iloc[0], r.lo.iloc[0], r.hi.iloc[0]
+                sig = lo > 0 or hi < 0
+                ax.errorbar(d, yy, xerr=[[d - lo], [hi - d]], fmt=markers[init], color="#1f6fbf",
+                            mfc="#1f6fbf" if sig else "white", ms=8 * H._lw(1.0), elinewidth=H._lw(1.6),
+                            capsize=3 * H._lw(1.0), mew=H._lw(1.6), zorder=3)
+        ax.axvline(0, color="k", lw=H._lw(1.0))
+        for y in range(1, len(contrasts)):
             if str(contrasts[y]).split(" - ")[-1] != str(contrasts[y - 1]).split(" - ")[-1]:
-                ax.axhline(y - 0.5, color="0.5", lw=0.8, ls="--")
-        ax.set_title(_metric_title(m, units))
+                ax.axhline(y - 0.5, color="0.5", lw=H._lw(0.9), ls="--")
+        H._style_panel(ax, cfg, f"{_letter(k)} {_metric_title(m, units)}", "", dates=False, grid="x")
     axes[0, 0].set_yticks(range(len(contrasts)), [relabel(str(c)) for c in contrasts])
-    axes[0, 0].set_ylim(len(contrasts) - 0.5, -0.5)     # first contrast at the top (shared axis: set once)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=len(inits), **LEGEND_BOX)
-    fig.suptitle(title)
+    axes[0, 0].set_ylim(len(contrasts) - 0.5, -0.5)
+    _hide_spare(axes, len(metrics))
+    handles = [H._marker(markers[i], "#1f6fbf", f"start {_start_label(i)}") for i in inits]
+    handles += [H._marker("o", "#1f6fbf", "90 % interval excludes 0 (filled)"),
+                H._marker("o", "#1f6fbf", "includes 0 (open)", mfc="white")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_metrics(table: pd.DataFrame, obs_metrics: dict, metrics: list[str], configs: list[str], styles: dict,
-                 flagged=(), *, title: str, units: dict | None = None):
-    """Member values (points, one marker per start) and the observed value (black line) of each metric."""
+def plot_metrics(cfg, table: pd.DataFrame, obs_metrics: dict, metrics: list[str], configs: list[str], styles: dict,
+                 flagged=(), *, units: dict | None = None, title=None, figsize=None):
+    """Member values of each metric pooled over the starts (one marker per start), the median of all members (bar)
+    and ERA5's value (black line)."""
+    H = _hw_style()
     inits = sorted(table.init.unique())
-    markers = dict(zip(inits, "o^sDvP"))
+    markers = dict(zip(inits, START_MARKERS))
     ncol = min(3, len(metrics))
     nrow = int(np.ceil(len(metrics) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.3 * ncol, 3.2 * nrow), squeeze=False)
-    for ax, m in zip(axes.flat, metrics):
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=True, dates=False, aspect=0.6, panel_width=6.0)
+    for k, (ax, m) in enumerate(zip(axes.flat, metrics)):
         for x, c in enumerate(configs):
-            col = styles.get(c, {}).get("color")
-            for k, init in enumerate(inits):
+            col = styles.get(c, {}).get("color", "0.3")
+            for j, init in enumerate(inits):
                 v = table[(table.config == c) & (table.init == init)][m].values
-                jitter = (k - (len(inits) - 1) / 2) * 0.12
-                ax.scatter(np.full(v.size, x + jitter), v, s=10, color=col, marker=markers[init], alpha=0.55,
-                           label=str(init)[:10] if x == 0 else None)
-            ens = table[table.config == c][m]
-            ax.hlines(ens.median(), x - 0.32, x + 0.32, color=col, lw=2.5)
-        if m in obs_metrics:
-            ax.axhline(obs_metrics[m], color="k", lw=1.6)
-        ax.set_xticks(range(len(configs)), [config_label(c) + ("*" if c in flagged else "") for c in configs], rotation=30)
-        ax.set_title(_metric_title(m, units))
-    for ax in list(axes.flat)[len(metrics):]:
-        ax.set_visible(False)
-    axes[0, 0].legend(**LEGEND_BOX, title="start")
-    fig.suptitle(title + ("  (* IC defect: missing radiative tracers)" if flagged else ""))
+                ax.scatter(np.full(v.size, x + (j - (len(inits) - 1) / 2) * 0.13), v, s=22 * H._lw(1.0), color=col,
+                           marker=markers[init], alpha=0.5, lw=0)
+            ax.hlines(table[table.config == c][m].median(), x - 0.34, x + 0.34, color=col, lw=H._lw(3.0), zorder=4)
+        if m in obs_metrics and np.isfinite(obs_metrics[m]):
+            ax.axhline(obs_metrics[m], color="k", lw=H._lw(2.0))
+        H._style_panel(ax, cfg, f"{_letter(k)} {_metric_title(m, units)}", "", dates=False, grid="y")
+        ax.set_xticks(range(len(configs)), [config_label(c) + ("*" if c in flagged else "") for c in configs],
+                      rotation=35, ha="right")
+    _hide_spare(axes, len(metrics))
+    for k in range(len(metrics)):
+        if k + ncol >= len(metrics):
+            axes.flat[k].tick_params(labelbottom=True)
+    handles = [H._marker(markers[i], "0.4", f"start {_start_label(i)}") for i in inits]
+    handles += [H._line("0.4", "median of all members", lw=3.0), H._line("k", "ERA5 / GPCP", lw=2.0)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-@readable
-def plot_maps(obs_map: xr.DataArray, model_maps: dict, region: dict, flagged=(), *, title: str, vmax: float = 6.0,
-              units: str = "K"):
-    """Event-window mean anomaly: observations and each configuration's ensemble mean."""
+def _map_panel(ax, f, region, vmax, *, cmap="RdBu_r"):
     import cartopy.crs as ccrs
     import cartopy.feature as cfeature
+    im = ax.pcolormesh(f.lon, f.lat, f, transform=ccrs.PlateCarree(), cmap=cmap, vmin=-vmax, vmax=vmax,
+                       shading="auto", rasterized=True)
+    ax.coastlines(lw=0.6)
+    ax.add_feature(cfeature.STATES, lw=0.35, edgecolor="0.5")
+    (a0, a1), (o0, o1) = region["lat"], region["lon"]
+    ax.plot([o0, o1, o1, o0, o0], [a0, a0, a1, a1, a0], color="k", lw=1.4, transform=ccrs.PlateCarree())
+    ax.set_extent([float(f.lon.min()), float(f.lon.max()), float(f.lat.min()), float(f.lat.max())], ccrs.PlateCarree())
+    return im
 
-    names = ["OBS", *model_maps]
+
+def _map_grid(nrow, ncol, figsize, panel=(5.2, 3.3)):
+    import cartopy.crs as ccrs
+    proj = ccrs.LambertConformal(central_longitude=-97, standard_parallels=(33, 45))
+    fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (panel[0] * ncol + 0.8, panel[1] * nrow + 1.6),
+                             subplot_kw=dict(projection=proj), squeeze=False, layout="constrained")
+    return fig, axes
+
+
+def plot_maps(cfg, obs_map: xr.DataArray, model_maps: dict, region: dict, flagged=(), *, vmax: float = 6.0,
+              units: str = "K", title=None, figsize=None):
+    """Event-window mean anomaly: ERA5 and each configuration's ensemble mean; the region boxed."""
+    names = ["ERA5", *model_maps]
     fields = [obs_map, *model_maps.values()]
     ncol = 3
     nrow = int(np.ceil(len(names) / ncol))
-    proj = ccrs.LambertConformal(central_longitude=-97, standard_parallels=(33, 45))
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.6 * ncol, 3.2 * nrow), subplot_kw=dict(projection=proj), squeeze=False)
-    for ax, n, f in zip(axes.flat, names, fields):
-        im = ax.pcolormesh(f.lon, f.lat, f, transform=ccrs.PlateCarree(), cmap="RdBu_r", vmin=-vmax, vmax=vmax,
-                           shading="auto")
-        ax.coastlines(lw=0.5)
-        ax.add_feature(cfeature.STATES, lw=0.3, edgecolor="0.5")
-        (a0, a1), (o0, o1) = region["lat"], region["lon"]
-        ax.plot([o0, o1, o1, o0, o0], [a0, a0, a1, a1, a0], color="k", lw=1, transform=ccrs.PlateCarree())
-        ax.set_extent([float(f.lon.min()), float(f.lon.max()), float(f.lat.min()), float(f.lat.max())], ccrs.PlateCarree())
-        ax.set_title(config_label(n) + (" (IC defect)" if n in flagged else ""))
-    for ax in list(axes.flat)[len(names):]:
-        ax.set_visible(False)
-    fig.colorbar(im, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5, pad=0.04, label=f"anomaly ({units})")
-    fig.suptitle(title)
+    fig, axes = _map_grid(nrow, ncol, figsize)
+    im = None
+    for k, (ax, n, f) in enumerate(zip(axes.flat, names, fields)):
+        im = _map_panel(ax, f, region, vmax)
+        ax.set_title(f"{_letter(k)} " + (n if n == "ERA5" else config_label(n) + (" (IC defect)" if n in flagged else "")),
+                     loc="left", fontsize=fs("title"))
+    _hide_spare(axes, len(names))
+    cb = fig.colorbar(im, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5, extend="both")
+    cb.set_label(f"anomaly ({units})", fontsize=fs("label"))
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
     return fig
 
 
-@readable
-def plot_maps_by_start(obs_map: xr.DataArray, maps: dict, region: dict, *, title: str, vmax: float = 6.0,
-                       units: str = "K"):
-    """Rows: starts; columns: OBS (first row only) and each configuration's ensemble-mean map
-    (``maps[init][config]``)."""
-    import cartopy.crs as ccrs
-    import cartopy.feature as cfeature
-
+def plot_maps_by_start(cfg, obs_map: xr.DataArray, maps: dict, region: dict, *, vmax: float = 6.0, units: str = "K",
+                       title=None, figsize=None):
+    """Rows: starts; columns: ERA5 (first row only) and each configuration's ensemble-mean map
+    (``maps[init][config]``); the region boxed."""
     inits = list(maps)
     configs = list(maps[inits[0]])
     ncol = len(configs) + 1
-    proj = ccrs.LambertConformal(central_longitude=-97, standard_parallels=(33, 45))
-    fig, axes = plt.subplots(len(inits), ncol, figsize=fig_size(3.6 * ncol, 2.5 * len(inits)),
-                             subplot_kw=dict(projection=proj), squeeze=False)
-    im = None
+    fig, axes = _map_grid(len(inits), ncol, figsize, panel=(4.4, 2.9))
+    im, k = None, 0
     for i, init in enumerate(inits):
-        for j, (n, f) in enumerate([("OBS", obs_map if i == 0 else None), *maps[init].items()]):
+        for j, (n, f) in enumerate([("ERA5", obs_map if i == 0 else None), *maps[init].items()]):
             ax = axes[i, j]
             if f is None:
                 ax.set_visible(False)
                 continue
-            im = ax.pcolormesh(f.lon, f.lat, f, transform=ccrs.PlateCarree(), cmap="RdBu_r", vmin=-vmax, vmax=vmax,
-                               shading="auto")
-            ax.coastlines(lw=0.5)
-            ax.add_feature(cfeature.STATES, lw=0.3, edgecolor="0.5")
-            (a0, a1), (o0, o1) = region["lat"], region["lon"]
-            ax.plot([o0, o1, o1, o0, o0], [a0, a0, a1, a1, a0], color="k", lw=1, transform=ccrs.PlateCarree())
-            ax.set_extent([float(f.lon.min()), float(f.lon.max()), float(f.lat.min()), float(f.lat.max())],
-                          ccrs.PlateCarree())
-            ax.set_title(n if n == "OBS" else f"{config_label(n)}, start {str(init)[5:10]}")
-    fig.colorbar(im, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5, pad=0.03, label=f"anomaly ({units})")
-    fig.suptitle(title)
+            im = _map_panel(ax, f, region, vmax)
+            ax.set_title(f"{_letter(k)} " + (n if n == "ERA5" else f"{config_label(n)}, {_start_label(init)}"),
+                         loc="left", fontsize=fs("legend"))
+            k += 1
+    cb = fig.colorbar(im, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.45, extend="both")
+    cb.set_label(f"{_hw_style().temperature_name(cfg)} anomaly ({units})", fontsize=fs("label"))
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
     return fig
 
 
