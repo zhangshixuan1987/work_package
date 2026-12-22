@@ -785,9 +785,17 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   1 May-31 August 2001-2018, `CERES_SYN1deg/1x1/daily` in the reference archive): the daily anomalies agree
   (r = 0.95 all-sky, 0.96 cloud effect, 0.73 clear-sky; RMSE 10.5 W m-2; 2012 alone r = 0.93). On the onset phase
   ERA5 is brighter than CERES: 23-28 June +44 against +38 W m-2 (cloud effect +36 / +31, clear-sky +7.4 / +6.8)
-  [27 June-4 July: +34.5 against +21; cloud effect +31 / +28, clear-sky +3.5 / -7.1]. From about 27 June CERES has
-  a clear-sky dimming of 10-15 W m-2 that ERA5 lacks (ERA5 uses climatological aerosol; smoke or water vapour are
-  possible causes, not examined), so the daily-mean window, which runs into July, loses more. *Climatology*: the
+  [27 June-4 July: +34.5 against +21; cloud effect +31 / +28, clear-sky +3.5 / -7.1]. After the onset phase CERES has
+  a clear-sky dimming that ERA5 lacks, so the daily-mean window, which runs into July, loses more. *Clear-sky
+  dimming* (step 4b, `synthesis_clear_sky_check.pdf`, `clear_sky_check_windows.csv`; SYN1deg clear-sky split into the
+  pristine flux, no cloud and no aerosol, and the aerosol effect, clear minus pristine, with the MATCH aerosol optical
+  depth and the precipitable water of the CERES flux calculation): from 29 June to about 5 July the clear sky is
+  12-15 W m-2 darker than normal (30 June-3 July), nearly all aerosol effect (-12 to -15 W m-2; pristine -0.2 to
+  -2.8); AOD 0.17 on 27 June, 0.44 on 1 July (climatology 0.29); precipitable water near normal. 27 June-7 July:
+  CERES clear-sky -6.7 W m-2 (16th of 18 years), ERA5 +2.4 (fixed aerosol climatology). The onset phase is bright and
+  clean in both (clear-sky +6.8 / +7.4 W m-2, AOD -0.07, precipitable water -0.45 cm, 16th of 18), so the Tmax bridge
+  is not affected and ERA5's brighter onset phase is cloud; the daily-mean window (27 June-4 July) takes in the
+  aerosol event. The source of the aerosol (for example the late-June Colorado fires) is not examined. *Climatology*: the
   study's climatologies (ERA5 and AMIP alike, `reference_climatology` / `model_climatology`) are monthly means
   interpolated between mid-month values, which near the solstice run below a daily climatology: by 10 W m-2 for
   ERA5 on the onset phase (+54 against +44 W m-2 [+43 against +34.5]; CERES +49 against +38 [+30 against +21]),
@@ -840,6 +848,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 | 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.pdf`) | 15, section 5b |
 | 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.pdf`); member relations (`synthesis_relations.pdf`) | 16, section 7 |
 | 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.pdf`) | 16, section 7 |
+| 7c | CERES clear-sky budget of 2012: clear-sky, pristine and aerosol-effect anomalies with ERA5 clear-sky, aerosol optical depth, precipitable water (`synthesis_clear_sky_check.pdf`) | 16, section 7 |
 | S1 | Strategy-design attribution: A, L, I, total per start and mean (`synthesis_attribution_strategy.pdf`, `figure/hind_heatwave_2012_strategy/`) | 16 (strategy group), section 7 |
 | 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.pdf`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.pdf`) | 16, section 7 |
 
@@ -856,9 +865,9 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 4. Synthesis: attribution and member relations, bridge 3, comparison with DeAngelis et al. (2020), figures (16,
    section 7): done 2026-12-21; drift of the runs bounded with the drift-free control (15, section 5b).
    Surface shortwave against CERES (16, step 4): EBAF monthly and SYN1deg daily (archived for 1 May-31 August
-   2001-2018), bridge 3 with CERES, done 2026-12-21.
-5. Open: the AMIP seasonal cycle of the shortwave near the solstice (daily AMIP FSDS not archived); the late-June
-   clear-sky dimming in CERES; an AMIP OMEGA500 climatology for subsidence anomalies. Strategy design in the
+   2001-2018), bridge 3 with CERES, done 2026-12-21; the clear-sky dimming after the onset phase is aerosol
+   (SYN1deg pristine flux, AOD and precipitable water added to the archive), done 2026-12-22.
+5. Open: the AMIP seasonal cycle of the shortwave near the solstice (daily AMIP FSDS not archived); an AMIP OMEGA500 climatology for subsidence anomalies. Strategy design in the
    attribution: done 2026-12-21 (section 7, strategy tree).
 
 ## 10. Cautions

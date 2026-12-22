@@ -562,6 +562,119 @@ def plot_shortwave_check(cfg, monthly: pd.DataFrame, summary: pd.DataFrame, dail
     return fig
 
 
+# --------------------------------------------------------------------------
+# What dims the CERES clear sky late in the onset: aerosol or water vapour (step 4b)
+# --------------------------------------------------------------------------
+CLEAR_SKY_VARIABLES = {"clear": "FSDSC", "pristine": "FSDSP", "AOD": "AOD550", "PW": "PW"}
+CLEAR_SKY_LABELS = {"clear": "clear-sky", "pristine": "pristine (no cloud, no aerosol)",
+                    "aerosol": "aerosol effect (clear minus pristine)", "AOD": "aerosol optical depth, 0.55 um",
+                    "PW": "precipitable water (cm)"}
+
+
+def clear_sky_check(observation_root, land_support_dir, region: dict, *, years=(2001, 2018), clim_years=(2001, 2014),
+                    exclude_years=(2012,), target: int = 2012, windows: dict | None = None):
+    """Split the CERES SYN1deg-Day clear-sky surface shortwave over ``region`` (land) into the pristine flux (no cloud,
+    no aerosol; moved by water vapour and insolation) and the aerosol effect (clear minus pristine), with the MATCH
+    aerosol optical depth and the precipitable water that enter the flux calculation. ERA5 uses a fixed aerosol
+    climatology, so a clear-sky dimming that sits in the aerosol effect is one ERA5 cannot have.
+
+    Returns ``daily`` (the target year: value, climatology and anomaly of each quantity; climatology = calendar-day
+    mean over ``clim_years`` without ``exclude_years``, 15-day running; and the 10th and 90th percentiles of the
+    climatology years' daily values) and ``table``: for each of ``windows`` ({name: (start, end)}, dates of the target
+    year) the target-year anomaly of each quantity, its rank among ``years`` (the same calendar window in each year)
+    and the interannual SD of the window mean."""
+    import xarray as xr
+    from pathlib import Path
+    from util.fcst_init_data import region_masks
+    from util.heatwave_case import region_mean, region_weights
+
+    root = Path(observation_root)
+    files = [f for y in range(years[0], years[1] + 1) for f in sorted(root.glob(CERES_DAILY.format(year=y)))]
+    if not files:
+        raise FileNotFoundError(f"no CERES SYN1deg daily files under {root}")
+    parts, w = [], None
+    for f in files:
+        with xr.open_dataset(f) as ds:
+            missing = [v for v in CLEAR_SKY_VARIABLES.values() if v not in ds]
+            if missing:
+                raise KeyError(f"{f.name} lacks {missing}: rebuild with CERES_SYN1deg/scripts/syn1deg_daily.py --force")
+            if w is None:
+                w = region_weights(region_masks([region], ds.lat.values, ds.lon.values,
+                                                land_support_dir=land_support_dir).isel(region=0, drop=True))
+            parts.append(pd.DataFrame({k: region_mean(ds[v], w).load().to_series()
+                                       for k, v in CLEAR_SKY_VARIABLES.items()}))
+    days = pd.concat(parts).sort_index()
+    days["aerosol"] = days["clear"] - days["pristine"]
+    days = days[["clear", "pristine", "aerosol", "AOD", "PW"]]
+    base = [y for y in range(clim_years[0], clim_years[1] + 1) if y not in exclude_years]
+    anom, _ = _daily_anomalies(days, base)
+    clim = days - anom
+    inb = days.index.year.isin(base)
+    q = days[inb].groupby(days.index.dayofyear[inb]).quantile([0.1, 0.9]).unstack()
+    t = days.index.year == target
+    doy = days.index[t].dayofyear
+    daily = pd.concat({"value": days[t], "climatology": clim[t], "anomaly": anom[t],
+                       "p10": q.xs(0.1, axis=1, level=1).reindex(doy).set_axis(days.index[t]),
+                       "p90": q.xs(0.9, axis=1, level=1).reindex(doy).set_axis(days.index[t])}, axis=1,
+                      names=["statistic", "quantity"])
+    rows = []
+    for n, (a, b) in (windows or {}).items():
+        a, b = pd.Timestamp(a), pd.Timestamp(b)
+        per_year = {}
+        for y in range(years[0], years[1] + 1):
+            ya, yb = a.replace(year=y), b.replace(year=y)
+            per_year[y] = anom.loc[ya:yb].mean()
+        per_year = pd.DataFrame(per_year).T
+        for qn in days.columns:
+            s = per_year[qn].dropna()
+            rows.append(dict(window=n, start=a.date(), end=b.date(), quantity=qn, anomaly=s[target],
+                             climatology=clim.loc[a:b, qn].mean(), rank=int((s >= s[target]).sum()), n_years=len(s),
+                             sd=s.drop(index=target).std()))
+    return daily, pd.DataFrame(rows)
+
+
+def plot_clear_sky_check(cfg, daily: pd.DataFrame, *, era5_clear: pd.Series | None = None, windows: dict | None = None,
+                         title=None, figsize=None):
+    """(a) Target-year daily anomalies of the CERES clear-sky surface shortwave, its pristine part and the aerosol
+    effect (clear minus pristine), and ERA5 clear-sky when given; (b) aerosol optical depth and (c) precipitable
+    water of the target year against the climatology (line) and its 10-90 % daily range (band). Windows shaded."""
+    import matplotlib.dates as mdates
+    fig, axes = _panel_grid(1, 3, figsize=figsize, dates=False, sharex=True, aspect=0.75)
+    a0, a1 = (pd.Timestamp(x) for x in getattr(cfg, "obs_period", (daily.index[0], daily.index[-1])))
+    d = daily.loc[a0:a1]
+    cer = _PRODUCT_STYLE["CERES"]["color"]
+    for ax in axes[0]:
+        for n, (a, b) in (windows or {}).items():
+            ax.axvspan(pd.Timestamp(a), pd.Timestamp(b) + pd.Timedelta(days=1),
+                       color="#f2c14e" if n == "onset" else "0.88", zorder=0, lw=0)
+    ax = axes[0, 0]
+    ax.plot(d.index, d[("anomaly", "clear")], color=cer, lw=_lw(2.0), zorder=3)
+    ax.plot(d.index, d[("anomaly", "pristine")], color="#5e3c99", lw=_lw(1.6), ls="--", zorder=3)
+    ax.plot(d.index, d[("anomaly", "aerosol")], color="#1a9641", lw=_lw(1.8), zorder=3)
+    if era5_clear is not None:
+        e = era5_clear.loc[a0:a1]
+        ax.plot(e.index, e, color="k", lw=_lw(1.4), ls=":", zorder=3)
+    _style_panel(ax, cfg, "(a) clear-sky surface shortwave anomaly", "W/m2", zero=True, dates=False)
+    for ax, qn, letter in ((axes[0, 1], "AOD", "b"), (axes[0, 2], "PW", "c")):
+        ax.fill_between(d.index, d[("p10", qn)], d[("p90", qn)], color="0.85", lw=0, zorder=1)
+        ax.plot(d.index, d[("climatology", qn)], color="0.4", lw=_lw(1.4), zorder=2)
+        ax.plot(d.index, d[("value", qn)], color=cer, lw=_lw(2.0), zorder=3)
+        _style_panel(ax, cfg, f"({letter}) {CLEAR_SKY_LABELS[qn]}", "", dates=False)
+    for ax in axes[0]:
+        ax.set_xlim(a0, a1 + pd.Timedelta(days=1))
+        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+    handles = [_line(cer, "CERES clear-sky / 2012 value", lw=2.0), _line("#5e3c99", "CERES pristine", ls="--"),
+               _line("#1a9641", "CERES aerosol effect"), _line("0.4", "climatology", lw=1.4),
+               _patch("0.85", "10-90 % of daily values")]
+    if era5_clear is not None:
+        handles.insert(3, _line("k", "ERA5 clear-sky", ls=":", lw=1.4))
+    if windows:
+        handles += [_patch("0.88", "pre-onset week"), _patch("#f2c14e", "onset phase")]
+    _shared_legend(fig, handles, title, ncol=4)
+    return fig
+
+
 __all__ = ["TERMS", "SYNTHESIS_METRICS", "RELATION_PREDICTORS", "member_frame", "attribution", "member_relations",
            "residual_decomposition", "plot_attribution", "plot_relations", "plot_synthesis",
-           "shortwave_check", "plot_shortwave_check"]
+           "shortwave_check", "plot_shortwave_check", "clear_sky_check", "plot_clear_sky_check"]
