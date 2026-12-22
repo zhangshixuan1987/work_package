@@ -746,20 +746,29 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   acts mainly on the afternoon maximum; the night-time part of the daily-mean deficit is not explained by these
   predictors).
 * **Satellite check of the observed shortwave** (step 4 of 16, `synthesis_shortwave_check.png`,
-  `shortwave_check_*.csv`; CERES EBAF Ed4.1 monthly, 2001-2018, anomalies against 2001-2014 without 2012, region
-  land). ERA5's monthly surface downward shortwave anomalies follow CERES: interannual r = 0.94 in June (all-sky,
-  without 2012), 0.96 in May, 0.94 in July. June 2012 is the sunniest June of 2001-2018 in both, +29 W m-2 in ERA5
-  against +32 in CERES (May +27 / +28, July +15 / +13), and in both nearly all of it is cloud: clear-sky +4.6 /
-  +6.2, cloud effect +25 / +26 W m-2. ERA5 is 5-6 W m-2 brighter than CERES in the mean, which cancels in anomalies.
-  The observed anomaly bridge 3 rests on is therefore supported at the monthly scale; the onset week itself cannot
-  be checked with monthly EBAF (daily CERES SYN1deg is not in the archive). *Climatology*: the study's
-  climatologies (ERA5 and AMIP alike, `reference_climatology` / `model_climatology`) are monthly means interpolated
-  between mid-month values, which near the solstice run below a daily climatology: for ERA5 by 10 W m-2 on the
-  onset phase (+54 against +44 W m-2 [+43 against +34.5]; 4 W m-2 clear-sky, from the insolation peak, and 6
-  W m-2 cloud). The runs' anomalies are against an AMIP climatology built the same way, so the ERA5 - model
-  deficit and bridge 3 are affected only by the difference between the two seasonal cycles near the solstice (not
-  measurable here: no daily AMIP shortwave is archived); the absolute anomalies of both sides are about 10 W m-2
-  too large (ERA5 about +44 W m-2 against a daily climatology).
+  `shortwave_check_*.csv`, `bridge3_residual_ceres.csv`; region land; anomalies against 2001-2014 without 2012).
+  *Monthly* (CERES EBAF Ed4.1, 2001-2018): ERA5's surface downward shortwave anomalies follow CERES (June r = 0.94,
+  May 0.96, July 0.94); June 2012 is the sunniest June of 2001-2018 in both, +29 W m-2 in ERA5 against +32 in CERES
+  (May +27 / +28, July +15 / +13), nearly all of it cloud (clear-sky +4.6 / +6.2, cloud effect +25 / +26 W m-2).
+  ERA5 is 5-6 W m-2 brighter than CERES in the mean, which cancels in anomalies. *Daily* (CERES SYN1deg-Day Ed4B,
+  1 May-31 August 2001-2018, `CERES_SYN1deg/1x1/daily` in the reference archive): the daily anomalies agree
+  (r = 0.95 all-sky, 0.96 cloud effect, 0.73 clear-sky; RMSE 10.5 W m-2; 2012 alone r = 0.93). On the onset phase
+  ERA5 is brighter than CERES: 23-28 June +44 against +38 W m-2 (cloud effect +36 / +31, clear-sky +7.4 / +6.8)
+  [27 June-4 July: +34.5 against +21; cloud effect +31 / +28, clear-sky +3.5 / -7.1]. From about 27 June CERES has
+  a clear-sky dimming of 10-15 W m-2 that ERA5 lacks (ERA5 uses climatological aerosol; smoke or water vapour are
+  possible causes, not examined), so the daily-mean window, which runs into July, loses more. *Climatology*: the
+  study's climatologies (ERA5 and AMIP alike, `reference_climatology` / `model_climatology`) are monthly means
+  interpolated between mid-month values, which near the solstice run below a daily climatology: by 10 W m-2 for
+  ERA5 on the onset phase (+54 against +44 W m-2 [+43 against +34.5]; CERES +49 against +38 [+30 against +21]),
+  4 W m-2 clear-sky (the insolation peak) and 6 cloud. The runs' anomalies are against an AMIP climatology built
+  the same way, so the ERA5 - model deficit is affected only by the difference between the two seasonal cycles
+  near the solstice (not measurable here: no daily AMIP shortwave is archived); absolute anomalies of every side
+  are about 10 W m-2 too large. *Bridge 3 with CERES* (ERA5's onset-phase anomaly lowered by ERA5 - CERES under
+  the study's climatology, 4.6 W m-2 [12.9]): the orthogonal deficit is 29-32 W m-2 [10-15], the shortwave part
+  -1.56 to -1.71 K (32-39 % of the error) [-0.32 to -0.47 K, 7-11 %], and the left part -0.09 to +0.30 K under
+  `amip`, -0.20 to -0.05 K under `control-based` [-1.7 to -2.0 / -1.9 to -2.1 K]. With the daily maximum the
+  shortwave deficit still accounts for the whole residual; with the daily mean it accounts for less than with ERA5,
+  and about 2 K of night-time deficit is left unexplained.
 * **Synthesis** (`synthesis_onset_error.png`). The onset-phase Tmax shortfall of 4.0-5.2 K against ERA5 is, in the
   model's own sensitivities, about 60 % the missed ridge (55-64 %), 4-8 % the too-wet surface and about 40 % the
   missed clear-sky shortwave beyond the ridge (37-45 %); nothing substantial is left [daily mean: 39-46 %, 4-7 %,
@@ -770,8 +779,8 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   therefore the circulation and its clear skies, not the land initial state; the land states DART provides are
   drier and act in the expected direction, at the size the model's coupling implies. These are within-model
   associations applied to the ERA5 departures: the shortwave deficit is not independent of the circulation and the
-  land (clear skies follow subsidence and dry soils); ERA5's surface shortwave anomaly agrees with CERES EBAF at
-  the monthly scale (June 2012 +29 against +32 W m-2, cloud in both), not checked within the onset week.
+  land (clear skies follow subsidence and dry soils). Taking the observed anomaly from CERES instead of ERA5
+  (satellite check above) lowers the shortwave share to 32-39 % [7-11 %] and leaves the Tmax residual near zero.
 * **Comparison with DeAngelis et al. (2020)** (J. Climate 33, 6229-6253, doi:10.1175/JCLI-D-19-0863.1; SubX
   hindcasts of the 2012 Great Plains flash drought, 1999-2015 reference). Their abstract: skillful predictions are
   restricted to the first two forecast weeks in most models, better (3-4 weeks or more) for certain models and
@@ -800,7 +809,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 | 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.png`) | 15, section 5b |
 | 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.png`); member relations (`synthesis_relations.png`) | 16, section 7 |
 | 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.png`) | 16, section 7 |
-| 7b | ERA5 against CERES EBAF surface shortwave anomalies (June, all-sky and clear-sky), 2012 monthly anomalies and the ERA5 daily series (`synthesis_shortwave_check.png`) | 16, section 7 |
+| 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.png`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.png`) | 16, section 7 |
 
 ## 9. Status and order of work
 
@@ -814,9 +823,10 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
    shortwave anomaly added to 14 (2026-12-21).
 4. Synthesis: attribution and member relations, bridge 3, comparison with DeAngelis et al. (2020), figures (16,
    section 7): done 2026-12-21; drift of the runs bounded with the drift-free control (15, section 5b).
-   Surface shortwave against CERES EBAF (16, step 4): monthly agreement done 2026-12-21.
-5. Open: the onset week against daily CERES SYN1deg (not archived); the AMIP seasonal cycle of the shortwave near
-   the solstice (daily AMIP FSDS not archived); an AMIP OMEGA500 climatology for subsidence anomalies; the strategy
+   Surface shortwave against CERES (16, step 4): EBAF monthly and SYN1deg daily (archived for 1 May-31 August
+   2001-2018), bridge 3 with CERES, done 2026-12-21.
+5. Open: the AMIP seasonal cycle of the shortwave near the solstice (daily AMIP FSDS not archived); the late-June
+   clear-sky dimming in CERES; an AMIP OMEGA500 climatology for subsidence anomalies; the strategy
    design in the attribution (read DA_ATM and DA_LND_CLIMFILL).
 
 ## 10. Cautions
