@@ -32,6 +32,7 @@ import pandas as pd
 from matplotlib.gridspec import GridSpec
 
 from util.heatwave_case import series_events
+from util.heatwave_history import _date_ticks, _line, _lw, _marker, _panel_grid, _patch, _shared_legend, _style_panel
 from util.heatwave_history import _REF_YEAR, COLORS, _mmdd_index, calendar_days
 
 GROUP_ORDER = ("ERA5", "BruteForce", "JRA55_FOSIRL")
@@ -556,48 +557,50 @@ def criteria_sensitivity(cfg, mem: pd.DataFrame, event: str | None, fractions=(0
     return pd.DataFrame(rows)
 
 
-def plot_conditioning(cfg, cres: pd.DataFrame, csum: pd.DataFrame, own: pd.DataFrame, *, title: str):
-    """Left: residual distributions under each conditioning (box: 25-75 %, whiskers 5-95 %, dot: median with
-    the year-resampled interval). Right: residual against pre-onset EF anomaly for ERA5 events and model own
-    events, with binned medians."""
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(20, 7.5), gridspec_kw=dict(width_ratios=[1.3, 1]))
+def plot_conditioning(cfg, cres: pd.DataFrame, csum: pd.DataFrame, own: pd.DataFrame, *, title=None, figsize=None):
+    """(a) Residual distributions under each conditioning (box: 25-75 %, whiskers 5-95 %, dot: median with the
+    year-resampled interval; dashed: ERA5 events' median). (b) Residual against pre-onset EF anomaly for ERA5 events and
+    model own events, with quintile medians."""
+    import textwrap
+    from util.fcst_init_plotting import fs
+    fig, axes = _panel_grid(1, 2, figsize=figsize, sharex=False, dates=False, aspect=0.6, panel_width=8.0,
+                            width_ratios=(1.4, 1))
+    a1, a2 = axes[0]
     order = list(csum["sample"])
+    era5, own_c, obs_c = "k", "#e4572e", "#1f6fbf"
     for k, smp in enumerate(order):
         d = cres[cres["sample"] == smp].residual.dropna().values
         q = np.quantile(d, [0.05, 0.25, 0.5, 0.75, 0.95])
-        col = "k" if smp.startswith("ERA5") else ("#e4572e" if "own" in smp else "#1f6fbf")
-        a1.add_patch(plt.Rectangle((k - 0.3, q[1]), 0.6, q[3] - q[1], fc=col, alpha=0.25, ec=col))
-        a1.plot([k, k], [q[0], q[1]], color=col)
-        a1.plot([k, k], [q[3], q[4]], color=col)
+        col = era5 if smp.startswith("ERA5") else (own_c if "own" in smp else obs_c)
+        a1.add_patch(plt.Rectangle((k - 0.3, q[1]), 0.6, q[3] - q[1], fc=col, alpha=0.25, ec=col, lw=_lw(1.0)))
+        a1.plot([k, k], [q[0], q[1]], color=col, lw=_lw(1.4))
+        a1.plot([k, k], [q[3], q[4]], color=col, lw=_lw(1.4))
         r = csum[csum["sample"] == smp].iloc[0]
         a1.errorbar(k, r.median_residual, yerr=[[r.median_residual - r.lo], [r.hi - r.median_residual]], fmt="o",
-                    color=col, capsize=5, ms=8)
-        a1.text(k, q[4] + 0.15, f"n={r.n}", ha="center", fontsize="small")
-    a1.axhline(0, color="k", lw=0.8)
+                    color=col, mec="k", mew=_lw(0.8), capsize=5 * _lw(1.0), ms=11 * _lw(1.0), elinewidth=_lw(2.0))
+        a1.text(k, q[4] + 0.15, f"n={r.n}", ha="center", fontsize=fs("legend") * 0.75)
     e_med = csum.loc[csum["sample"] == "ERA5 events", "median_residual"].iloc[0]
-    a1.axhline(e_med, color="k", ls="--", lw=0.8)
-    a1.set_xticks(range(len(order)))
-    a1.set_xticklabels([o.replace(", ", ",\n") for o in order], fontsize="small")
+    a1.axhline(e_med, color="k", ls="--", lw=_lw(1.0))
+    a1.set_xticks(range(len(order)), ["\n".join(textwrap.wrap(o.replace(",", ""), 13)) for o in order],
+                  fontsize=fs("tick") * 0.8)
     a1.set_xlim(-0.6, len(order) - 0.4)
-    a1.set_ylabel("onset-phase T2m minus the model's ridge-EF regression (K)")
-    a1.set_title("residual under each conditioning (dashed: ERA5 events' median)")
-    for smp, col in (("model own events", "#e4572e"), ("ERA5 events", "k")):
+    _style_panel(a1, cfg, "(a) residual under each conditioning", "residual (K)", zero=True, dates=False, grid="y")
+    for smp, col in (("model own events", own_c), ("ERA5 events", era5)):
         d = own[own["sample"] == smp].dropna(subset=["EF_pre", "residual"])
-        a2.scatter(d.EF_pre, d.residual, s=8 if smp.startswith("model") else 40, c=col,
-                   alpha=0.25 if smp.startswith("model") else 0.9, label=smp)
+        a2.scatter(d.EF_pre, d.residual, s=(10 if smp.startswith("model") else 55) * _lw(1.0), c=col,
+                   alpha=0.25 if smp.startswith("model") else 0.9)
         bins = np.quantile(d.EF_pre, np.linspace(0, 1, 6))
         idx = np.clip(np.digitize(d.EF_pre, bins[1:-1]), 0, 4)
         mx = [d.EF_pre[idx == i].median() for i in range(5)]
         my = [d.residual[idx == i].median() for i in range(5)]
-        a2.plot(mx, my, "-o", color=col, lw=2.5, ms=7, mec="w")
-    a2.axhline(0, color="0.6", lw=0.8)
-    a2.axvline(0, color="0.6", lw=0.8)
-    a2.set_xlabel("pre-onset EF anomaly")
-    a2.set_ylabel("residual (K)")
-    a2.set_title("residual against antecedent dryness, each on its own events (lines: quintile medians)")
-    a2.legend(frameon=False)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
+        a2.plot(mx, my, "-o", color=col, lw=_lw(2.6), ms=9 * _lw(1.0), mec="w")
+    a2.axvline(0, color="0.6", lw=_lw(0.8))
+    _style_panel(a2, cfg, "(b) residual against antecedent dryness", "residual (K)", zero=True, dates=False,
+                 xlabel="pre-onset EF anomaly")
+    handles = [_marker("o", era5, "ERA5 events"), _marker("o", own_c, "model members on their own events"),
+               _marker("o", obs_c, "model members on the observed dates"), _line("k", "ERA5 events' median", ls="--", lw=1.0),
+               _patch("0.75", "25-75 % (box), 5-95 % (whiskers)"), _line("0.3", "(b) quintile medians", lw=2.6)]
+    _shared_legend(fig, handles, title)
     return fig
 
 

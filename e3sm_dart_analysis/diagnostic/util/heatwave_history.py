@@ -1226,57 +1226,56 @@ def activity_skill(cfg, model: dict, an: dict, modes=None) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def plot_onset_skill(cfg, skill: pd.DataFrame, per_event: pd.DataFrame, labels: dict, *, title: str):
+def plot_onset_skill(cfg, skill: pd.DataFrame, per_event: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """(a) BSS and (b) ROC area of the event-day probability by window (own-climate threshold; an ERA5-threshold
-    row, if present, open); (c) matched - chance of every observed event against its year; (d) member warming at the observed onset
-    against the observed warming (2012 highlighted)."""
-    fig, axes = plt.subplots(2, 2, figsize=(16, 11))
+    row, if present, open); (c) matched - chance of every observed event against its year; (d) member warming at the
+    observed onset against the observed warming (stars: the target year's events)."""
+    fig, axes = _panel_grid(2, 2, figsize=figsize, sharex=False, dates=False, aspect=0.55, panel_width=8.0)
     wins = list(cfg.skill_windows) + ["Jun-Jul"]
-    for ax, score in ((axes[0, 0], "BSS"), (axes[0, 1], "ROC area")):
+    present = set(skill.threshold)
+    for ax, score, letter in ((axes[0, 0], "BSS", "a"), (axes[0, 1], "ROC area", "b")):
         for k, s in enumerate(cfg.sources):
-            present = set(skill.threshold)
             for mode, off, mfc in (("model", -0.15 if len(present) > 1 else 0.0, None), ("observed", 0.15, "white")):
                 if mode not in present:
                     continue
-                for ev, mk in (("event day", "o"), ("exceedance", "s")):
+                for j, (ev, mk) in enumerate((("event day", "o"), ("exceedance", "s"))):
                     d = skill[(skill.source == s) & (skill.threshold == mode) & (skill.event == ev) & (skill.score == score)]
                     d = d.set_index("window").reindex(wins)
-                    x = np.arange(len(wins)) + off + 0.06 * k
-                    ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt=mk, color=COLORS[s], capsize=3,
-                                mfc=mfc or COLORS[s], ms=7, alpha=1 if ev == "event day" else 0.5,
-                                label=f"{labels[s]}, {ev}" + (f", {THRESHOLD_LABELS[mode]}" if len(present) > 1 else ""))
-        ax.axhline(0 if score == "BSS" else 0.5, color="0.5", ls="--")
+                    x = np.arange(len(wins)) + off + 0.12 * (2 * k + j) - 0.18
+                    ax.errorbar(x, d.value, yerr=[d.value - d.lo, d.hi - d.value], fmt=mk, color=COLORS[s],
+                                mfc=mfc or COLORS[s], ms=9 * _lw(1.0), capsize=3 * _lw(1.0), elinewidth=_lw(1.6),
+                                alpha=1 if ev == "event day" else 0.55)
+        ax.axhline(0 if score == "BSS" else 0.5, color="0.45", ls="--", lw=_lw(1.2))
         if score == "BSS" and "observed" in present:   # raw model on the ERA5 threshold scores far below 0: clip
             ax.set_ylim(max(ax.get_ylim()[0], -1.0), min(ax.get_ylim()[1], 0.5))
-            ax.text(0.01, 0.02, "clipped at -1", transform=ax.transAxes, fontsize="small", color="0.4")
-        ax.set_xticks(range(len(wins)))
-        ax.set_xticklabels(wins)
-        ax.set_title(f"({'a' if score == 'BSS' else 'b'}) {score} of the member fraction")
-    axes[0, 0].legend(frameon=False, fontsize="x-small", ncol=2)
+        ax.set_xticks(range(len(wins)), wins)
+        _style_panel(ax, cfg, f"({letter}) {score} of the member fraction", score, dates=False, grid="y")
     ax = axes[1, 0]
     for s in cfg.sources:
         p = per_event[per_event.source == s]
-        ax.scatter(p.year, p.matched_minus_chance, color=COLORS[s], s=30, alpha=0.7, label=labels[s])
+        ax.scatter(p.year, p.matched_minus_chance, color=COLORS[s], s=45 * _lw(1.0), alpha=0.75)
         p12 = p[p.year == cfg.target_year]
-        ax.scatter(p12.year, p12.matched_minus_chance, color=COLORS[s], s=160, marker="*", edgecolor="k", zorder=5)
-    ax.axhline(0, color="0.5", ls="--")
-    ax.set_title("(c) matched - chance of each observed event (members averaged); stars: the 2012 events")
-    ax.set_xlabel("year")
-    ax.legend(frameon=False)
+        ax.scatter(p12.year, p12.matched_minus_chance, color=COLORS[s], s=260 * _lw(1.0), marker="*", edgecolor="k", zorder=5)
+    _style_panel(ax, cfg, "(c) matched - chance per observed event", "member fraction", zero=True, dates=False,
+                 xlabel="year")
     ax = axes[1, 1]
     for s in cfg.sources:
         p = per_event[per_event.source == s]
-        ax.scatter(p.obs_warming, p.member_warming, color=COLORS[s], s=30, alpha=0.7, label=labels[s])
+        ax.scatter(p.obs_warming, p.member_warming, color=COLORS[s], s=45 * _lw(1.0), alpha=0.75)
         p12 = p[p.year == cfg.target_year]
-        ax.scatter(p12.obs_warming, p12.member_warming, color=COLORS[s], s=160, marker="*", edgecolor="k", zorder=5)
+        ax.scatter(p12.obs_warming, p12.member_warming, color=COLORS[s], s=260 * _lw(1.0), marker="*", edgecolor="k",
+                   zorder=5)
     lim = np.nanmax(np.abs(per_event[["obs_warming", "member_warming"]].values)) * 1.05
-    ax.plot([-lim, lim], [-lim, lim], color="0.6", lw=0.8)
-    ax.axhline(0, color="0.8", lw=0.8)
-    ax.set_xlabel("ERA5 warming across the onset (K)")
-    ax.set_ylabel("member-mean warming at that date (K)")
-    ax.set_title("(d) warming at the observed onsets; stars: the 2012 events")
-    fig.suptitle(title)
-    fig.tight_layout()
+    ax.plot([-lim, lim], [-lim, lim], color="0.45", ls="--", lw=_lw(1.2))
+    ax.set_xlim(-lim, lim)
+    _style_panel(ax, cfg, "(d) warming at the observed onsets", "member mean (K)", zero=True, dates=False,
+                 xlabel="ERA5 warming across the onset (K)")
+    handles = [_line(COLORS[s], labels[s], lw=6) for s in cfg.sources]
+    handles += [_marker("o", "0.35", "event day"), _marker("s", "0.65", "exceedance day"),
+                _marker("*", "0.6", f"{cfg.target_year} events", ms=16), _line("0.45", "no skill / 1:1", ls="--", lw=1.2)]
+    if "observed" in present:
+        handles.append(_marker("o", "0.35", THRESHOLD_LABELS["observed"], mfc="white"))
+    _shared_legend(fig, handles, title)
     return fig
 
 
@@ -3165,39 +3164,35 @@ PHASE_PANELS = (("EF_{}_raw", "EF, absolute"), ("EF_{}", "EF anomaly"), ("SHFLX_
                 ("zdom_{}", "CONUS-mean Z500 (m)"))
 
 
-def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str = "matched", title: str, figsize=None):
+def plot_phase_fluxes(cfg, summ: pd.DataFrame, labels: dict, *, weighting: str = "matched", title=None, figsize=None):
     """Median over events of each quantity before (``pre``), during (``onset``) and after (``post``) the onset:
     ERA5 (black) and each source's model-threshold events reweighted to ERA5's onset calendar; the bar is the
     5-95 % interval of the model-minus-ERA5 difference added to ERA5's median (resampled start years). The ridge
     panels have two phases (week before, onset to peak)."""
-    fig, axes = plt.subplots(2, 3, figsize=figsize or (16, 9))
-    off = {"ERA5": -0.2, **{s: 0.2 * (k + 0) for k, s in enumerate(cfg.sources)}}
-    for ax, (key, lab) in zip(axes.flat, PHASE_PANELS):
+    fig, axes = _panel_grid(2, 3, figsize=figsize, sharex=False, dates=False, aspect=0.75, panel_width=5.0)
+    names = {"pre": "week\nbefore", "onset": "onset\nweek", "post": "week after\nthe end", "phase": "onset to\npeak"}
+    width = 0.22
+    for i, (ax, (key, lab)) in enumerate(zip(axes.flat, PHASE_PANELS)):
         phases = ("pre", "phase") if key.startswith(("ridge", "zdom")) else PHASES
         for x, ph in enumerate(phases):
-            m = key.format(ph)
-            d = summ[(summ.metric == m) & (summ.weighting == weighting)]
+            d = summ[(summ.metric == key.format(ph)) & (summ.weighting == weighting)]
             if d.empty:
                 continue
-            e = float(d.era5.iloc[0])
-            ax.plot(x + off["ERA5"], e, "o", ms=9, color="k", label="ERA5" if x == 0 else None)
+            ax.plot(x - width, float(d.era5.iloc[0]), "o", ms=11 * _lw(1.0), color="k", zorder=4)
             for k, s in enumerate(cfg.sources):
                 r = d[d.source == s]
                 if r.empty:
                     continue
                 r = r.iloc[0]
-                ax.errorbar(x + 0.2 * k, r.model, yerr=[[max(r.vs_era5 - r.vs_lo, 0)], [max(r.vs_hi - r.vs_era5, 0)]], fmt="o", ms=8,
-                            color=COLORS[s], capsize=4, label=labels[s] if x == 0 else None)
-        ax.set_xticks(range(len(phases)))
-        ax.set_xticklabels(["week before" if p == "pre" else "onset week" if p == "onset" else
-                            "onset to peak" if p == "phase" else "week after the end" for p in phases])
-        if not key.endswith("_raw"):
-            ax.axhline(0, color="0.6", lw=0.8)
-        ax.set_title(lab)
-        ax.grid(axis="y", alpha=0.3)
-    axes[0, 0].legend(frameon=False)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
+                ax.errorbar(x + width * k, r.model, yerr=[[max(r.vs_era5 - r.vs_lo, 0)], [max(r.vs_hi - r.vs_era5, 0)]],
+                            fmt="o", ms=11 * _lw(1.0), mec="k", mew=_lw(0.8), color=COLORS[s], capsize=4 * _lw(1.0),
+                            elinewidth=_lw(2.0), capthick=_lw(2.0), zorder=4)
+        ax.set_xticks(range(len(phases)), [names[p] for p in phases])
+        ax.set_xlim(-0.6, len(phases) - 0.4)
+        _style_panel(ax, cfg, f"({chr(97 + i)}) {lab}", zero=not key.endswith("_raw"), dates=False, grid="y")
+    handles = [_marker("o", "k", "ERA5", ms=11)] + [_marker("o", COLORS[s], f"{labels[s]} (5-95 %)", ms=11)
+                                                    for s in cfg.sources]
+    _shared_legend(fig, handles, title)
     return fig
 
 
@@ -3238,31 +3233,36 @@ def plot_composites(cfg, comp: xr.Dataset, labels: dict, *, threshold: str = PRI
     return fig
 
 
-def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title: str):
-    """2012: ERA5 and member anomalies (model-relative) of TREFHT and the ridge-box Z500, with the thresholds."""
+def plot_2012(cfg, an: dict, labels: dict, info12: dict, *, title=None, figsize=None):
+    """The target year: ERA5 and member anomalies (each against its own climatology) of the definition temperature
+    and the ridge-box Z500, with each one's threshold height; shading: the observed event."""
     i = cfg.target_year - cfg.years[0]
     day = np.arange(1, cfg.n_days + 1)
-    fig, axes = plt.subplots(2, len(cfg.sources), figsize=(8 * len(cfg.sources), 9), sharex=True, squeeze=False)
+    ns = len(cfg.sources)
+    fig, axes = _panel_grid(2, ns, figsize=figsize, sharex=True, aspect=0.45, panel_width=8.0)
+    tname = temperature_name(cfg)
     for k, s in enumerate(cfg.sources):
         for row, v in enumerate(("TREFHT", "Z500")):
             ax = axes[row, k]
             for m in range(an[s][v].shape[1]):
-                ax.plot(day, an[s][v][i, m], color=COLORS[s], lw=0.7, alpha=0.5)
-            ax.plot(day, np.nanmean(an[s][v][i], 0), color=COLORS[s], lw=2.2, label=f"{labels[s]} ensemble mean")
-            ax.plot(day, an["obs"][v][i], "k-", lw=2.2, label="ERA5")
+                ax.plot(day, an[s][v][i, m], color=COLORS[s], lw=_lw(0.8), alpha=0.45)
+            ax.plot(day, np.nanmean(an[s][v][i], 0), color=COLORS[s], lw=_lw(2.8))
+            ax.plot(day, an["obs"][v][i], "k-", lw=_lw(2.4))
             if v == "TREFHT":
-                ax.plot(day, an[(s, "thr_model")][i], "--", color=COLORS[s], lw=1.2, label=f"{labels[s]} own threshold")
-                ax.plot(day, an["thr_obs"][i], "k--", lw=1.2, label="ERA5 own threshold")
+                ax.plot(day, an[(s, "thr_model")][i], "--", color=COLORS[s], lw=_lw(1.6))
+                ax.plot(day, an["thr_obs"][i], "k--", lw=_lw(1.6))
             if info12:
                 ax.axvspan(_mmdd_index(cfg, info12["onset"]) + 1, _mmdd_index(cfg, info12["end"]) + 1, color="gold",
-                           alpha=0.25)
-            ax.axhline(0, color="0.6", lw=0.8)
-            ax.set_title(f"{labels[s]}: {'TREFHT anomaly (K)' if v == 'TREFHT' else 'ridge-box Z500 anomaly (m)'}")
-            if row == 1:
-                _date_ticks(ax, cfg)
-        axes[0, k].legend(frameon=False, fontsize="small")
-    fig.suptitle(title)
-    fig.tight_layout()
+                           alpha=0.25, lw=0)
+            what = f"{tname} anomaly" if v == "TREFHT" else "ridge-box Z500 anomaly"
+            _style_panel(ax, cfg, f"({chr(97 + row * ns + k)}) {labels[s]}: {what}", "K" if v == "TREFHT" else "m",
+                         zero=True, dates=row == 1)
+    handles = [_line("k", "ERA5", lw=2.4)]
+    for s in cfg.sources:
+        handles += [_line(COLORS[s], f"{labels[s]} ensemble mean", lw=2.8),
+                    _line(COLORS[s], f"{labels[s]} members", lw=0.8, alpha=0.6)]
+    handles += [_line("0.3", "threshold height (each its own)", ls="--", lw=1.6), _patch("gold", "observed event", alpha=0.25)]
+    _shared_legend(fig, handles, title)
     return fig
 
 

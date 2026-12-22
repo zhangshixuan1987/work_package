@@ -974,31 +974,30 @@ def plot_seasonal_forecast(cfg, seasons: pd.DataFrame, rank: pd.DataFrame, skill
     return fig
 
 
-def plot_rank(cfg, rank: pd.DataFrame, labels: dict, *, title: str, figsize=None):
+def plot_rank(cfg, rank: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """Per statistic: every year's forecast rank (ensemble mean among the years) against ERA5's rank, the target year
-    starred, with the share of members below ERA5 in the target year. Upper right: a forecast that stood out in a
+    starred; the target year's forecast ranks are given in the legend. Upper right: a forecast that stood out in a
     season that did."""
     stats = list(dict.fromkeys(rank.stat))
-    fig, axes = plt.subplots(1, len(stats), figsize=figsize or (8 * len(stats), 7), squeeze=False)
-    for ax, st in zip(axes[0], stats):
-        lines = []
+    fig, axes = _panel_grid(1, len(stats), figsize=figsize, sharex=False, dates=False, aspect=0.85, panel_width=6.0)
+    star = {s: [] for s in cfg.sources}
+    for k, (ax, st) in enumerate(zip(axes[0], stats)):
         for s in cfg.sources:
             d = rank[(rank.source == s) & (rank.stat == st)]
-            ax.plot(d.forecast_rank, d.era5_rank, "o", color=COLORS[s], alpha=0.6, ms=7, label=labels[s])
+            ax.plot(d.forecast_rank, d.era5_rank, "o", color=COLORS[s], alpha=0.6, ms=9 * _lw(1.0))
             t = d[d.year == cfg.target_year].iloc[0]
-            ax.plot(t.forecast_rank, t.era5_rank, "*", color=COLORS[s], mec="k", ms=22, zorder=5)
-            lines.append(f"{labels[s]} {cfg.target_year}: forecast rank {t.forecast_rank:.2f}, ERA5 in ensemble "
-                         f"{t.obs_in_ensemble:.2f}, P(upper tercile) {t.p_upper:.1f}")
-        ax.axvline(0.5, color="0.5", ls="--", lw=1)
-        ax.axhline(0.5, color="0.5", ls="--", lw=1)
+            ax.plot(t.forecast_rank, t.era5_rank, "*", color=COLORS[s], mec="k", ms=26 * _lw(1.0), zorder=5)
+            star[s].append(f"{st} {t.forecast_rank:.2f}")
+        ax.axvline(0.5, color="0.5", ls="--", lw=_lw(1.0))
+        ax.axhline(0.5, color="0.5", ls="--", lw=_lw(1.0))
         ax.set_xlim(-0.03, 1.03)
         ax.set_ylim(-0.03, 1.03)
-        ax.set_xlabel("forecast: share of other years' ensemble means below")
-        ax.set_ylabel("ERA5: share of other years below")
-        ax.set_title(f"{SEASON_STATS[st]}; stars: {cfg.target_year}")
-        ax.text(0.02, 0.98, "\n".join(lines), transform=ax.transAxes, va="top", fontsize="x-small")
-        ax.grid(alpha=0.3)
-        ax.legend(frameon=False, loc="lower right")
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {SEASON_STATS[st]}", "ERA5: share of other years below", dates=False,
+                     xlabel="forecast: share of other years below")
+    handles = [_marker("o", COLORS[s], labels[s]) for s in cfg.sources]
+    handles += [_marker("*", COLORS[s], f"{labels[s]} {cfg.target_year} (forecast rank {', '.join(star[s])})", ms=18)
+                for s in cfg.sources]
+    _shared_legend(fig, handles, title)
     return fig
+
+

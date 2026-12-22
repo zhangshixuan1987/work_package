@@ -254,7 +254,7 @@ Notebooks: `00_compute_and_plot_reference_and_drift.ipynb` (reference and compat
   HWF here counts whole events with onset in the window; the activity `heat wave days, Jun-Jul` of 14 counts event
   days inside the window, so the two differ slightly. Products: `history_seasonal_skill.csv`,
   `history_seasonal_rank.csv`; figures `history_seasonal_HWF.png`, `history_seasonal_HWN.png` (14),
-  `history_2012_seasonal_rank.png` (30).
+  `history_2012_seasonal_rank.pdf` (30).
 * **Method checks and criteria sensitivity** (01; `detection_examples`, `criteria_seasons`, `criteria_summary`):
   the detection drawn step by step on ERA5 2012, 1980, 1988, 1995, 2006 and 2011 and on member 0 of each source in 2012
   (`history_method_detection.csv`; with both references for `history_method_thresholds.pdf`); seasonal HWN / HWF recomputed under one change at a time of the rules
@@ -828,7 +828,7 @@ and `history_events_diagnosis_onset_robustness.csv`.
 
 0. *Method and target* (01 `history_method_detection.pdf`, `history_method_catalogue.pdf`; [`history_method_thresholds.pdf`,
    `history_method_criteria.pdf`]): the detection finds the known heat summers, robustly; the target is the season.
-1. *2012 among the observed events* (30 `history_2012.png`, `history_2012_seasonal_rank.png`, ranking table
+1. *2012 among the observed events* (30 `history_2012.pdf`, `history_2012_seasonal_rank.pdf`, ranking table
    `history_2012_ranking.csv`): an exceptional event in duration, peak and land dryness, ordinary in the ridge before
    the onset; the E3SM-Reanalysis ensemble ranked the season first but every member stayed below the observed 33 days.
 2. *Model heat waves on their own dates* (11 `history_event_temperature.pdf`, 23 `history_phase_fluxes.pdf`; [10 `history_aspects.pdf`,
@@ -837,13 +837,13 @@ and `history_events_diagnosis_onset_robustness.csv`.
 3. *Land-atmosphere coupling* (13 `history_coupling_maps.png`; [`history_coupling_regions.png`]): the soil
    water-latent heat leg too strong, the EF-T leg too weak in the East, beyond the member spread.
 4. *Forecast information across aggregation levels* (14 `history_seasonal_HWF.png`, `history_activity_skill.png`, `history_skill_maps.png`,
-   `history_skill_hot_days_tci_detrended_modelbasis.png`; 24 `history_onset_skill.png`; [`history_seasonal_HWN.png`, `history_skill.png`, other
+   `history_skill_hot_days_tci_detrended_modelbasis.png`; 24 `history_onset_skill.pdf`; [`history_seasonal_HWN.png`, `history_skill.png`, other
    `history_skill_<target>_<coupling>` figures]): weak seasonal heat wave information, no onset timing; skill highest in the
    West and Southwest and, within regions, where the model's own TCI is strong.
-5. *Conditional relationships with selection controlled* (26 `history_events_conditioning.png`, 25
-   cross-validation table; [`history_events_diagnosis.png`, 25 coefficient figures]): no clear response deficiency.
-6. *What the 2012 members lack* (32 `history_2012_circulation.png`, `history_2012_land_evolution.png`,
-   `history_2012_energy_summary.png`; [31 figures, `history_2012_maps.png`, `history_2012_hovmoller.png`]): the
+5. *Conditional relationships with selection controlled* (26 `history_events_conditioning.pdf`, 25
+   cross-validation table; [`history_events_diagnosis.pdf`, 25 coefficient figures]): no clear response deficiency.
+6. *What the 2012 members lack* (32 `history_2012_circulation.pdf`, `history_2012_land_evolution.pdf`,
+   `history_2012_energy_summary.pdf`; [31 figures, `history_2012_maps.pdf`, `history_2012_hovmoller.pdf`]): the
    observed ridge (displaced or absent) and the root-zone deficit (half initial, half evolution).
 
 [Supplement: 00 `history_reference_drift.pdf`, `history_reference_threshold.pdf`, `history_reference_compatibility.pdf` (drift, threshold height, AMIP context), `history_absolute_climatology.pdf`; 01 `history_method_threshold_choice.pdf` (threshold

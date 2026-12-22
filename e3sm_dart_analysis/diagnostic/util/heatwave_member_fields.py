@@ -41,6 +41,7 @@ from util.fcst_init_data import _ERA5_DAILY, _convert, _normalize
 from util.heatwave_case import _parallel_map
 from util.heatwave_history import (_MODEL_FILE, _SM_FILE, COLORS, _area_mean, _mmdd_index, _read_sm_year, _weights,
                                    calendar_days, loyo_mean)
+from util.heatwave_history import _date_ticks, _line, _lw, _marker, _panel_grid, _patch, _shared_legend, _style_panel
 from util.heatwave_member_diagnosis import GROUP_ORDER, _loyo_r2, _nanmean, _ols, _row_order
 
 FIELD_VARS = ("Z500", "TREFHT", "U850", "V850")
@@ -775,51 +776,44 @@ def land_memory_skill(cfg, land_an: dict, variable: str = "ROOTSM") -> pd.DataFr
     return pd.DataFrame(rows)
 
 
-def plot_land_evolution(cfg, evo: pd.DataFrame, mem_skill: pd.DataFrame, labels: dict, ref: dict, *, title: str):
+def plot_land_evolution(cfg, evo: pd.DataFrame, mem_skill: pd.DataFrame, labels: dict, ref: dict, *, title=None,
+                        figsize=None):
     """(a) The target year's standardized root-zone anomaly: ERA5-Land and every member; (b) member error split into
     the initial error and the evolution since; (c) across years, member-mean vs ERA5-Land correlation by lead, and
-    that of the day-1 state alone."""
-    fig, axes = plt.subplots(1, 3, figsize=(24, 6.5))
-    days = calendar_days(cfg)
-    x = np.arange(cfg.n_days)
+    that of the day-1 state alone. Dotted: the observed onset window."""
+    fig, axes = _panel_grid(1, 3, figsize=figsize, sharex=False, aspect=0.6, panel_width=6.5)
+    axes = axes[0]
+    x = np.arange(1, cfg.n_days + 1)
     ax = axes[0]
     for (g, j), d in evo.groupby(["group", "member"]):
-        ax.plot(x, d.z, color=COLORS[g], lw=0.8, alpha=0.6)
+        ax.plot(x, d.z, color=COLORS[g], lw=_lw(0.9), alpha=0.6)
     e = evo.drop_duplicates("lead")
-    ax.plot(x, e.era5_z, color="k", lw=3, label="ERA5-Land")
-    for g in GROUP_ORDER[1:]:
-        ax.plot([], [], color=COLORS[g], label=f"{labels.get(g, g)} members")
-    ax.set_ylabel("root-zone soil water anomaly (interannual SD)")
-    ax.set_title(f"{cfg.target_year}: standardized root-zone anomaly")
-    ax.legend(frameon=False)
+    ax.plot(x, e.era5_z, color="k", lw=_lw(3.0))
     ax = axes[1]
     med = evo.groupby("lead")[["error_z", "evolution_z", "initial_error_z"]].median()
     q = evo.groupby("lead").error_z.quantile([0.1, 0.9]).unstack()
-    ax.fill_between(x, q[0.1], q[0.9], color="0.8", label="member error 10-90 %")
-    ax.plot(x, med.error_z, "k", lw=2.5, label="member error (median)")
-    ax.plot(x, med.initial_error_z, "--", color="#1f6fbf", lw=2, label="initial error (1 May)")
-    ax.plot(x, med.evolution_z, color="#e4572e", lw=2, label="evolution since 1 May")
-    ax.set_ylabel("member minus ERA5-Land (SD)")
-    ax.set_title("error = initial error + evolution")
-    ax.legend(frameon=False, fontsize="small")
+    ax.fill_between(x, q[0.1], q[0.9], color="0.82", lw=0)
+    ax.plot(x, med.error_z, color="0.2", lw=_lw(2.6))
+    ax.plot(x, med.initial_error_z, "--", color="#7b3294", lw=_lw(2.2))
+    ax.plot(x, med.evolution_z, color="#d95f02", lw=_lw(2.2))
     ax = axes[2]
     for g, d in mem_skill.groupby("source"):
-        ax.plot(d.lead - 1, d.r_forecast, color=COLORS[g], lw=2.5, label=f"{labels.get(g, g)}: forecast")
-        ax.plot(d.lead - 1, d.r_initial, color=COLORS[g], lw=1.5, ls="--", label=f"{labels.get(g, g)}: day-1 state only")
-    ax.set_ylabel(f"correlation with ERA5-Land over {cfg.years[0]}-{cfg.years[1]}")
-    ax.set_title("land memory: member-mean root-zone anomaly")
-    ax.legend(frameon=False, fontsize="small")
-    ax.axhline(0, color="k", lw=0.8)
-    for ax in axes:
-        ticks = [k for k in x if days[k].day in (1, 15)]
-        ax.set_xticks(ticks)
-        ax.set_xticklabels([days[k].strftime("%d %b") for k in ticks], rotation=45)
+        ax.plot(d.lead, d.r_forecast, color=COLORS[g], lw=_lw(2.6))
+        ax.plot(d.lead, d.r_initial, color=COLORS[g], lw=_lw(1.6), ls="--")
+    titles = [(f"(a) {cfg.target_year} root-zone anomaly", "interannual SD"),
+              ("(b) member error = initial + evolution", "member - ERA5-Land (SD)"),
+              (f"(c) land memory, {cfg.years[0]}-{cfg.years[1]}", "r with ERA5-Land")]
+    for ax, (t, yl) in zip(axes, titles):
         for key in ("o", "w0"):
             if key in ref:
-                ax.axvline(ref[key], color="0.5", ls=":", lw=1)
-        ax.grid(alpha=0.3)
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
+                ax.axvline(ref[key] + 1, color="0.4", ls=":", lw=_lw(1.4))
+        _style_panel(ax, cfg, t, yl, zero=True)
+    groups = [g for g in GROUP_ORDER[1:] if g in set(evo.group)]
+    handles = [_line("k", "ERA5-Land", lw=3.0)] + [_line(COLORS[g], labels.get(g, g), lw=2.6) for g in groups]
+    handles += [_line("0.2", "member error, median", lw=2.6), _patch("0.82", "member error, 10-90 %"),
+                _line("#7b3294", "initial error (1 May)", ls="--", lw=2.2), _line("#d95f02", "evolution since 1 May", lw=2.2),
+                _line("0.3", "(c) day-1 state only", ls="--", lw=1.6), _line("0.4", "observed onset window", ls=":", lw=1.4)]
+    _shared_legend(fig, handles, title)
     return fig
 
 
@@ -936,62 +930,64 @@ def plot_hovmoller(cfg, fields: xr.Dataset, groups, ref: dict, *, title: str, vm
     return fig
 
 
-def _draw_circ_scatter(ax, circ, labels, cfg, x="r_onset", y="amp_onset"):
+def _draw_circ_scatter(ax, circ, labels, cfg, x="r_onset", y="amp_onset", legend=True):
     m = circ[circ.group != "ERA5"]
     for g in GROUP_ORDER[1:]:
         for c in CIRC_CLASSES:
             d = m[(m.group == g) & (m.circulation_class == c)]
             if len(d):
-                ax.scatter(d[x], d[y], color=COLORS[g], marker=CLASS_MARKERS[c], s=80, edgecolors="k", lw=0.5)
-    for c in CIRC_CLASSES:
-        ax.scatter([], [], color="0.6", marker=CLASS_MARKERS[c], s=60, label=c)
-    for g in GROUP_ORDER[1:]:
-        ax.scatter([], [], color=COLORS[g], marker="s", s=60, label=labels[g])
-    ax.axvline(cfg.circ_pattern_r, color="0.5", ls=":")
-    ax.axhline(cfg.circ_amplitude, color="0.5", ls=":")
-    ax.axhline(0, color="0.7", lw=0.8)
-    ax.scatter([1], [1], color="k", marker="*", s=250, label="ERA5")
-    ax.set_xlabel("pattern correlation with ERA5 (eddy Z500, diagnosis window)")
-    ax.set_ylabel("amplitude along ERA5's pattern")
-    ax.legend(frameon=False, fontsize="x-small", loc="upper left", ncol=2)
+                ax.scatter(d[x], d[y], color=COLORS[g], marker=CLASS_MARKERS[c], s=110 * _lw(1.0), edgecolors="k",
+                           lw=_lw(0.6))
+    ax.axvline(cfg.circ_pattern_r, color="0.5", ls=":", lw=_lw(1.2))
+    ax.axhline(cfg.circ_amplitude, color="0.5", ls=":", lw=_lw(1.2))
+    ax.axhline(0, color="0.7", lw=_lw(0.8))
+    ax.scatter([1], [1], color="k", marker="*", s=320 * _lw(1.0))
+    if legend:
+        for c in CIRC_CLASSES:
+            ax.scatter([], [], color="0.6", marker=CLASS_MARKERS[c], s=60, label=c)
+        for g in GROUP_ORDER[1:]:
+            ax.scatter([], [], color=COLORS[g], marker="s", s=60, label=labels[g])
+        ax.scatter([], [], color="k", marker="*", s=250, label="ERA5")
+        ax.set_xlabel("pattern correlation with ERA5 (eddy Z500, diagnosis window)")
+        ax.set_ylabel("amplitude along ERA5's pattern")
+        ax.legend(frameon=False, fontsize="x-small", loc="upper left", ncol=2)
 
 
-def plot_circulation_metrics(cfg, circ: pd.DataFrame, labels: dict, *, title: str):
+def plot_circulation_metrics(cfg, circ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """(a) pattern correlation against amplitude in the diagnosis window; (b) week-before against window correlation
     (persistence of the right pattern); (c) best lag and its correlation; (d) ridge maximum position."""
-    fig, axes = plt.subplots(1, 4, figsize=(26, 6))
-    _draw_circ_scatter(axes[0], circ, labels, cfg)
-    axes[0].set_title("diagnosis window: pattern and amplitude", fontsize="medium")
+    fig, axes = _panel_grid(1, 4, figsize=figsize, sharex=False, dates=False, aspect=0.85, panel_width=5.0)
+    axes = axes[0]
+    _draw_circ_scatter(axes[0], circ, labels, cfg, legend=False)
     m = circ[circ.group != "ERA5"]
     for g in GROUP_ORDER[1:]:
         d = m[m.group == g]
-        axes[1].scatter(d.r_pre, d.r_onset, color=COLORS[g], s=60, label=labels[g])
+        axes[1].scatter(d.r_pre, d.r_onset, color=COLORS[g], s=80 * _lw(1.0), edgecolors="k", lw=_lw(0.5))
         axes[2].scatter(d.best_lag + np.random.default_rng(0).uniform(-0.2, 0.2, len(d)), d.r_best, color=COLORS[g],
-                        s=60, label=labels[g])
-        axes[3].scatter(d.peak_lon - 360, d.peak_lat, color=COLORS[g], s=40 + 2 * np.clip(d.peak_value, 0, None),
-                        alpha=0.8, label=labels[g])
+                        s=80 * _lw(1.0), edgecolors="k", lw=_lw(0.5))
+        axes[3].scatter(d.peak_lon - 360, d.peak_lat, color=COLORS[g], s=(40 + 2 * np.clip(d.peak_value, 0, None)) * _lw(1.0),
+                        alpha=0.8, edgecolors="k", lw=_lw(0.5))
     e = circ[circ.group == "ERA5"].iloc[0]
-    axes[3].scatter([e.peak_lon - 360], [e.peak_lat], color="k", marker="*", s=300, label="ERA5")
+    axes[3].scatter([e.peak_lon - 360], [e.peak_lat], color="k", marker="*", s=360 * _lw(1.0), zorder=5)
     b = cfg.ridge_box
     axes[3].add_patch(plt.Rectangle((b["lon"][0] - 360, b["lat"][0]), np.diff(b["lon"])[0], np.diff(b["lat"])[0],
-                                    fill=False, color="m"))
-    axes[1].plot([-1, 1], [-1, 1], color="0.6", lw=0.8)
-    axes[1].set(xlabel="pattern correlation, week before", ylabel="pattern correlation, diagnosis window",
-                xlim=(-1, 1), ylim=(-1, 1))
-    axes[1].set_title("does the week-before pattern persist?", fontsize="medium")
-    axes[2].axhline(cfg.circ_pattern_r, color="0.5", ls=":")
+                                    fill=False, color="m", lw=_lw(1.6)))
+    axes[1].plot([-1, 1], [-1, 1], color="0.6", lw=_lw(0.8))
+    axes[1].set(xlim=(-1, 1), ylim=(-1, 1))
+    axes[2].axhline(cfg.circ_pattern_r, color="0.5", ls=":", lw=_lw(1.2))
     axes[2].axvspan(-cfg.circ_min_lag + 0.5, cfg.circ_min_lag - 0.5, color="0.92", lw=0)
-    axes[2].set(xlabel="lag of the best-matching window (days; >0: later than observed)",
-                ylabel="pattern correlation at that lag")
-    axes[2].set_title("is the right pattern there at another time?", fontsize="medium")
-    axes[3].set(xlabel="longitude of the ridge maximum", ylabel="latitude", xlim=(-125, -65), ylim=(24, 51))
-    axes[3].set_title("where is the ridge? (size: maximum, m)", fontsize="medium")
-    for ax in axes[1:]:
-        ax.legend(frameon=False, fontsize="x-small")
-    for k, ax in enumerate(axes):
-        ax.text(-0.02, 1.02, f"({'abcd'[k]})", transform=ax.transAxes, fontweight="bold", va="bottom", ha="right")
-    fig.suptitle(title)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    axes[3].set(xlim=(-125, -65), ylim=(24, 51))
+    panels = [("(a) pattern and amplitude", "amplitude along ERA5's pattern", "pattern correlation with ERA5"),
+              ("(b) persistence", "pattern r, diagnosis window", "pattern r, week before"),
+              ("(c) best-matching lag", "pattern r at that lag", "lag (days; >0: later than observed)"),
+              ("(d) ridge maximum (size: m)", "latitude (deg N)", "longitude (deg E)")]
+    for ax, (t, yl, xl) in zip(axes, panels):
+        _style_panel(ax, cfg, t, yl, dates=False, xlabel=xl)
+    handles = [_marker("s", COLORS[g], labels[g]) for g in GROUP_ORDER[1:]]
+    handles += [_marker(CLASS_MARKERS[c], "0.6", c) for c in CIRC_CLASSES]
+    handles += [_marker("*", "k", "ERA5", ms=16), _line("0.5", "pattern / amplitude rule", ls=":", lw=1.2),
+                _patch("0.92", "within the timing tolerance"), _line("m", "ridge box", lw=1.6)]
+    _shared_legend(fig, handles, title)
     return fig
 
 
