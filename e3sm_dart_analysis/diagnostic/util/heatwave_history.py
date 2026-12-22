@@ -2539,7 +2539,7 @@ def _date_ticks(ax, cfg, every=("05-01", "05-16", "06-01", "06-16", "07-01", "07
     """Calendar-date ticks; with ``lead`` a second, lighter row below them gives the lead week of the 1 May start
     (``lead_label``: days 1-7 are week 1). The lead row is drawn only where the date labels are shown (not on inner panels of
     shared axes): enable ``labelbottom`` before calling this."""
-    fig = ax.get_figure()
+    fig = ax.get_figure(root=True)       # the whole figure, also for a block of a composed one
     width_pt = ax.get_position().width * fig.get_figwidth() * 72 * 0.85
     size_pt = ax.xaxis.get_ticklabels()[0].get_fontsize() if ax.xaxis.get_ticklabels() else plt.rcParams["xtick.labelsize"]
     if isinstance(size_pt, str):
@@ -2603,10 +2603,64 @@ def _panel_grid(nrow: int, ncol: int, *, figsize=None, sharex=True, sharey=False
         kw["width_ratios"] = width_ratios
     if height_ratios is not None:
         kw["height_ratios"] = height_ratios
+    if _HOSTS:                     # drawing one block of a composed figure (``compose_figure``)
+        host = _HOSTS[-1]
+        axes = host.fig.subplots(nrow, ncol, sharex=sharex, sharey=sharey, squeeze=False, gridspec_kw=kw or None)
+        return host.fig, axes
     fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (width, height), sharex=sharex, sharey=sharey, squeeze=False,
                              layout="constrained", gridspec_kw=kw or None)
     fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.03, hspace=0.02)
     return fig, axes
+
+
+class _Host:
+    """One block of a composed figure: the subfigure it draws into, the letter offset of its panels, the highest
+    panel letter it used and the legend entries it asked for."""
+
+    def __init__(self, fig, offset: int):
+        self.fig, self.offset, self.n, self.handles = fig, offset, 0, []
+
+
+_HOSTS: list = []
+
+
+def _legend_room() -> float:
+    """Height (inches) that ``_panel_grid`` adds for one legend row with its box."""
+    from util.fcst_init_plotting import fs
+    return fs("legend") * 2.4 / 72 + 0.15
+
+
+def compose_figure(blocks, *, title=None):
+    """Stack existing heat-wave figures into one: ``blocks`` are callables without arguments that each draw one
+    figure with the shared helpers (``_panel_grid``, ``_style_panel``, ``_shared_legend``), for example
+    ``lambda: plot_onset_skill(cfg, skill, per_event, labels)``. Each block keeps its panels and their size; its
+    panel letters continue those of the blocks above it, and the legend entries of all blocks (repeated labels once)
+    form one shared legend at the bottom. The blocks are drawn twice: once alone for their size, once in place."""
+    sizes = []
+    for draw in blocks:
+        f = draw()
+        sizes.append(f.get_size_inches())
+        plt.close(f)
+    room = _legend_room()
+    heights = [h - room for _, h in sizes]
+    fig = plt.figure(figsize=(max(w for w, _ in sizes), sum(heights) + 3 * room), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.03, hspace=0.02)
+    subs = fig.subfigures(len(blocks), 1, height_ratios=heights, squeeze=False)[:, 0]
+    offset, handles, seen = 0, [], set()
+    for sub, draw in zip(subs, blocks):
+        host = _Host(sub, offset)
+        _HOSTS.append(host)
+        try:
+            draw()
+        finally:
+            _HOSTS.pop()
+        offset += host.n
+        for h in host.handles:
+            if h.get_label() not in seen:
+                seen.add(h.get_label())
+                handles.append(h)
+    _shared_legend(fig, handles, title)
+    return fig
 
 
 def _style_panel(ax, cfg, title: str, ylabel: str = "", *, zero=False, dates=True, xlabel: str = "", grid="both"):
@@ -2615,6 +2669,11 @@ def _style_panel(ax, cfg, title: str, ylabel: str = "", *, zero=False, dates=Tru
     from util.fcst_init_plotting import fs
     if zero:
         ax.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
+    if _HOSTS and len(title) > 2 and title[0] == "(" and title[2] == ")" and title[1].isalpha():
+        host = _HOSTS[-1]              # a block of a composed figure: its letters continue those above it
+        k = ord(title[1]) - 97
+        host.n = max(host.n, k + 1)
+        title = f"({chr(97 + host.offset + k)}){title[3:]}"
     ax.set_title(title, fontsize=fs("title"), loc="left")
     if ylabel:
         ax.set_ylabel(ylabel, fontsize=fs("label"))
@@ -2634,6 +2693,9 @@ def _shared_legend(fig, handles, title=None, ncol=None):
     """One boxed legend for all panels below them (the rule for every figure with a shared legend); an overall
     title only when ``title`` is given (none by default)."""
     from util.fcst_init_plotting import LEGEND_BOX, fs
+    if _HOSTS and fig is _HOSTS[-1].fig:     # a block of a composed figure: one legend for all blocks
+        _HOSTS[-1].handles.extend(handles)
+        return None
     if title:
         fig.suptitle(title, fontsize=fs("suptitle"))
     import re
@@ -3273,7 +3335,7 @@ __all__ = ["HeatwaveHistory", "build_reference", "loyo_mean", "loyo_quantile", "
            "plot_activity_skill", "plot_2012", "add_event_mean", "SOIL_VARS", "SOIL_LABELS", "soil_series",
            "soil_common_years", "soil_composites", "soil_summary", "plot_soil_composites", "run_onsets", "onset_forecast",
            "onset_forecast_summary", "plot_onset_forecast", "add_onset_flags", "onset_sample", "target_event", "ONSET_VARIANTS",
-           "onset_variant_events", "onset_robustness"]
+           "onset_variant_events", "onset_robustness", "compose_figure"]
 
 
 # ---------------------------------------------------------------------------

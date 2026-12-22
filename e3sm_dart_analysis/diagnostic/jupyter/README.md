@@ -283,6 +283,10 @@ Part 3, the 2012 case:
 - `31_compute_and_plot_2012_member_diagnosis.ipynb` - the 2012 onset member by member on the observed date (timing, circulation, land, three alignments against a chance baseline, the regression without 2012): mostly the wrong circulation, no member with the land drying.
 - `32_compute_and_plot_2012_circulation_and_land.ipynb` - the 2012 circulation maps and member classes, root-zone soil water and the surface energy budget, 31's regression with root-zone soil water and FSDS: ridges misplaced or mistimed and never anchored; the land initial state missed the observed root-zone deficit; with it and the sunshine ERA5 2012 fits the model's statistics (statistical association, not causal land sensitivity); locally 2012 is ERA5's most extensive heat-wave season and the E3SM-Reanalysis members' too, at a third of the amplitude.
 
+## `heatwave_paper/`
+
+Figures of the heat-wave paper that are not single products of one analysis notebook: `01_plot_paper_figures.ipynb` draws Figure 1, the storyline graphic (`util/heatwave_storyline.py`), and composes Figure 5 (forecast information from 1 May: s2s 14 and 24) and Figure 6 (the 2012 season: hind 01 and s2s 30) from the cached products with `heatwave_history.compose_figure`; nothing is recomputed. [`heatwave_paper/PAPER_MAP.md`](heatwave_paper/PAPER_MAP.md) lists the notebook behind every section and figure of the paper. Outputs `figure/heatwave_paper/`.
+
 ## `hind_ic_test/`
 
 Data, methods and results: [`hind_ic_test/METHODS.md`](hind_ic_test/METHODS.md).

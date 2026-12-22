@@ -31,6 +31,7 @@ WORKFLOW_NAMES = (
     "hind_heatwave_2012",
     "hind_heatwave_2012_strategy",   # supplementary: hind_heatwave_2012 with CONFIG_GROUP "heatwave_2012_strategy"
     "s2s_heatwave_history",
+    "heatwave_paper",                # paper figures composed from s2s_heatwave_history and hind_heatwave_2012
     "hind_atm_mjo",
     "hind_atm_eval",
 )

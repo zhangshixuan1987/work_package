@@ -1,0 +1,58 @@
+# Heat-wave paper: where every section and figure comes from
+
+The paper (JGR-Atmospheres draft, Claude Doc "E3SMv3 central U.S. heat waves: from representation to prediction")
+follows four steps: representation, prediction, the 2012 evolution and initialization. Every number in it comes
+from a notebook of `jupyter/s2s_heatwave_history` (s2s, the 1 May coupled hindcasts of 1980-2018) or
+`jupyter/hind_heatwave_2012` (hind, the 2012 prescribed-SST initialization hindcasts). CTX90 is the main
+definition, CTM90 the sensitivity. The manuscript text no longer names notebooks; this file keeps the link.
+
+## Sections
+
+| Section | Content | Notebooks |
+|---|---|---|
+| 2 | Data, experiments and methods | s2s `METHODS.md`; hind `METHODS.md` |
+| 3.1 | Detection and target | s2s 00, 01 |
+| 3.2 | Seasonal aspects and events | s2s 10, 11, 12 |
+| 3.3 | Development toward onset | s2s 20-23 |
+| 3.4 | Land-atmosphere coupling | s2s 13 |
+| 4.1-4.2 | Seasonal statistics, aggregation levels | s2s 14 (2012 left out: hind 17) |
+| 4.3 | Onset timing | s2s 24 |
+| 4.4 | The 2012 season | s2s 30 |
+| 5.1 | The observed path | s2s 30; hind 01 |
+| 5.2 | What the 2012 members lack | s2s 31, 32 |
+| 5.3 | State, not response (the bridge sensitivity) | s2s 25, 26 |
+| 6.1 | What the initial states change | hind 02, 10, 11 |
+| 6.2 | Heat through the study period | hind 16 (start-level intervals: hind 17) |
+| 6.3 | Episodes and the break | hind 04 |
+| 6.4 | What sets the spread among members | hind 11, 12, 14 |
+| 6.5 | What the forecasts miss | hind 15, 16, 17 |
+| 6.6 | DART against an ERA5 start | `hind_heatwave_2012_strategy` (CONFIG_GROUP "heatwave_2012_strategy") |
+| 6.7 | Initialization effect against the observational error | hind 17 |
+| 6.8 | Robustness | hind 17 |
+
+## Main figures
+
+| Fig. | Section | Product (notebook) |
+|---|---|---|
+| 1 | 1 | `heatwave_paper/storyline` (heatwave_paper 01; text in `util/heatwave_storyline.py`) |
+| 2 | 3.1 | `history_method_detection` (s2s 01) |
+| 3 | 3.2 | `history_event_temperature` (s2s 11) |
+| 4a, 4b | 3.3, 3.4 | `history_phase_fluxes` (s2s 23); `history_coupling_maps` (s2s 13) |
+| 5 | 4.1-4.3 | `heatwave_paper/forecast_information` (heatwave_paper 01): `history_seasonal_HWF`, `history_activity_skill` (s2s 14), `history_onset_skill` (s2s 24) |
+| 6 | 4.4, 5.1 | `heatwave_paper/season_2012` (heatwave_paper 01): `heatwave_coverage` (hind 01), `history_2012`, `history_2012_seasonal_rank` (s2s 30) |
+| 7a, 7b | 5.2 | `history_2012_circulation`, `history_2012_land_evolution` (s2s 32) |
+| 8 | 5.3 | `history_events_conditioning` (s2s 26) |
+| 9 | 6.2 | `synthesis_period_attribution` (hind 16) |
+| 10a, 10b | 6.3 | `heatwave_onset_outcomes`, `heatwave_episode_structure` (hind 04) |
+| 11a, 11b | 6.4 | `synthesis_relations` (hind 16); circulation maps (hind 14) |
+| 12 | 6.5 | `synthesis_onset_error_ceres` (hind 16) |
+| 13 | 6.7 | `robustness_error_budget` (hind 17) |
+
+Figures 5 and 6 are composed by `heatwave_history.compose_figure`: each block keeps its panels, panel letters
+continue from block to block, and one legend serves all blocks. The single products stay in their own notebooks.
+
+## Supplement
+
+Drift and reference (s2s 00); aspects and local heat waves (s2s 10, 12); lead decay (hind 16); the strategy design
+(6.6); `robustness_bridge_transfer`, `robustness_transitions`, `robustness_ordering`,
+`robustness_seasonal_influence`, `robustness_start_dependence` (hind 17); CTM90 versions.
