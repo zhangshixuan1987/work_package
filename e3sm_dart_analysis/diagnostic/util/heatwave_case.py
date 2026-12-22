@@ -406,58 +406,72 @@ def _date_axis(ax):
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
 
 
-@readable
-def plot_coverage(cov: pd.DataFrame, window, obs_series: xr.DataArray, threshold: xr.DataArray, *, title: str):
-    """Observed regional anomaly with its threshold, exceedances, the event window and its peak (top), and each
-    start's simulated days with the lead days of the event (bottom)."""
-    fig, (ax, bx) = plt.subplots(2, 1, figsize=fig_size(11, 6.4), sharex=True,
-                                 gridspec_kw=dict(height_ratios=(3, 1.6)))
+def _hw_style():
+    """The figure helpers of every heat-wave figure (``util.heatwave_history``: panel grid, panel style, shared legend);
+    imported on use, since that module imports this one."""
+    from util import heatwave_history as H
+    return H
+
+
+def _half_month_axis(ax):
+    """Calendar ticks on the 1st and 16th of each month of a datetime axis ("16 Jun")."""
+    ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=(1, 16)))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
+
+
+def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, threshold: xr.DataArray, *, title=None,
+                  figsize=None):
+    """(a) ERA5 regional anomaly of the definition temperature with the threshold height, its exceedances, the event
+    window and its peak; (b) each start's simulated days and the lead weeks of the event (wk 1 = days 1-7)."""
+    H = _hw_style()
+    fig, axes = H._panel_grid(2, 1, figsize=figsize, sharex=True, dates=False, panel_width=14.0, aspect=0.3,
+                              height_ratios=(3, 1.7))
+    ax, bx = axes[0, 0], axes[1, 0]
     t = pd.DatetimeIndex(obs_series.time.values)
+    half = pd.Timedelta(hours=12)        # daily values are stamped at their day: each day spans +-12 h
     w0, w1 = pd.Timestamp(window[0]), pd.Timestamp(window[1])
     for a in (ax, bx):
-        a.axvspan(w0 - pd.Timedelta(hours=12), w1 + pd.Timedelta(hours=12), color="0.88", zorder=0, lw=0)
-    ax.fill_between(t, threshold, obs_series, where=obs_series > threshold, interpolate=True, color="firebrick",
-                    alpha=0.35, lw=0)
-    ax.plot(t, threshold, color="firebrick", lw=1.5, ls="--")
-    ax.plot(t, obs_series, color="k", lw=2)
-    ax.axhline(0, color="0.4", lw=0.8)
+        a.axvspan(w0 - half, w1 + half, color="0.88", zorder=0, lw=0)
+    red = "#b2182b"
+    ax.fill_between(t, threshold, obs_series, where=obs_series > threshold, interpolate=True, color=red, alpha=0.3, lw=0)
+    ax.plot(t, threshold, color=red, lw=H._lw(1.8), ls="--")
+    ax.plot(t, obs_series, color="k", lw=H._lw(2.4))
     seg = obs_series.sel(time=slice(w0, w1))
     k = int(np.nanargmax(seg.values))
     tp, vp = pd.Timestamp(seg.time.values[k]), float(seg.values[k])
-    ax.plot(tp, vp, "o", color="firebrick", mec="k", ms=9, zorder=5)
-    ax.annotate(f"peak {tp:%d %b}: {vp:+.1f} K", (tp, vp), xytext=(10, 0), textcoords="offset points",
-                fontsize=fs("legend") * 0.9, va="bottom", ha="left")
-    ax.text(pd.Timestamp((w0.value + w1.value) // 2), 0.03, f"observed event\n{w0:%d %b}-{w1:%d %b}",
+    ax.plot(tp, vp, "o", color=red, mec="k", ms=12 * H._lw(1.0), mew=H._lw(1.4), zorder=5)
+    ax.annotate(f"peak {tp:%-d %b}: {vp:+.1f} K", (tp, vp), xytext=(18, 0), textcoords="offset points",
+                fontsize=fs("legend") * 0.9, va="center", ha="left")
+    ax.text(pd.Timestamp((w0.value + w1.value) // 2), 0.04, f"observed event\n{w0:%-d %b}-{w1:%-d %b}",
             transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=fs("legend") * 0.9)
-    ax.set_ylabel("TREFHT anomaly (K)")
     lo, hi = float(np.nanmin(obs_series)), float(np.nanmax(obs_series))
     ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.15 * (hi - lo))                 # room for the peak label
-    ax.set_title(title, loc="left")
+    tname = H.temperature_name(cfg)
+    H._style_panel(ax, cfg, f"(a) ERA5 regional-mean {tname} anomaly and the {cfg.percentile:.0%} threshold",
+                   "anomaly (K)", zero=True, dates=False)
 
-    n = len(cov)
-    half = pd.Timedelta(hours=12)        # daily means are stamped at their day: each day spans +-12 h
-    for k, r in cov.reset_index(drop=True).iterrows():
+    purple, light = "#6a3d9a", "#cab2d6"
+    for i, r in cov.reset_index(drop=True).iterrows():
         i0, i1 = pd.Timestamp(r.init), pd.Timestamp(r.last_day)
-        bx.plot([i0 - half, i1 + half], [k, k], lw=7, color="#c9b3e0", solid_capstyle="butt")
-        bx.plot([w0 - half, w1 + half], [k, k], lw=7, color="tab:purple", solid_capstyle="butt")
-        bx.plot(i0 - half, k, ">", color="tab:purple", ms=10, mec="k")
+        bx.plot([i0 - half, i1 + half], [i, i], lw=H._lw(9), color=light, solid_capstyle="butt")
+        bx.plot([w0 - half, w1 + half], [i, i], lw=H._lw(9), color=purple, solid_capstyle="butt")
+        bx.plot(i0 - half, i, ">", color=purple, ms=12 * H._lw(1.0), mec="k", mew=H._lw(1.2))
         lead_pk = int((tp - i0) / pd.Timedelta(days=1)) + 1
-        bx.text(w0 - pd.Timedelta(days=1), k + 0.3, f"event in {_week_span(r.lead_at_onset, r.lead_at_end)} "
-                f"(peak {lead_label(lead_pk)})", ha="right", va="center", fontsize=fs("legend") * 0.9)
-    bx.set_yticks(range(n), [f"{pd.Timestamp(r.init):%d %b} 00Z" for _, r in cov.iterrows()])
-    bx.set_ylim(-0.6, n - 0.15)
-    bx.grid(axis="y", visible=False)
-    bx.set_title("simulated days of each start (wk 1 = the first 7 days from the start)", loc="left", fontsize=fs("legend"))
+        bx.text(w0 - pd.Timedelta(days=1.5), i + 0.36, f"event in {_week_span(r.lead_at_onset, r.lead_at_end)} "
+                f"(peak {lead_label(lead_pk)})", ha="right", va="center", fontsize=fs("legend") * 0.85)
+    n = len(cov)
+    bx.set_yticks(range(n), [f"{pd.Timestamp(r.init):%-d %b}" for _, r in cov.iterrows()])
+    bx.set_ylim(-0.5, n - 0.2)
+    H._style_panel(bx, cfg, "(b) simulated days of each start (wk 1 = days 1-7 from the start)", "start", dates=False,
+                   grid="x")
     x0 = min(t[0], pd.Timestamp(cov.init.min())) - pd.Timedelta(days=1)
     x1 = max(t[-1], pd.Timestamp(cov.last_day.max())) + pd.Timedelta(days=2)
     bx.set_xlim(x0, x1)
-    _date_axis(bx)
-    h = [plt.Line2D([], [], color="k", lw=2), plt.Line2D([], [], color="firebrick", lw=1.5, ls="--"),
-         plt.Rectangle((0, 0), 1, 1, color="firebrick", alpha=0.35, lw=0), plt.Rectangle((0, 0), 1, 1, color="0.88"),
-         plt.Line2D([], [], color="#c9b3e0", lw=7), plt.Line2D([], [], color="tab:purple", lw=7)]
-    bx.legend(h, ["ERA5 regional-mean anomaly", "90th percentile minus climatology", "above the threshold",
-                  "observed event window", "simulated days", "simulated days in the event"],
-              loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=3, **LEGEND_BOX)
+    _half_month_axis(bx)
+    handles = [H._line("k", "ERA5", lw=2.4), H._line(red, f"{cfg.percentile:.0%} threshold minus climatology", lw=1.8, ls="--"),
+               H._patch(red, "above the threshold", alpha=0.3), H._patch("0.88", "observed event"),
+               H._line(light, "simulated days", lw=9), H._line(purple, "simulated days in the event", lw=9)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
