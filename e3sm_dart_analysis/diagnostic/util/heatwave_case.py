@@ -935,7 +935,11 @@ def _map_panel(ax, f, region, vmax, *, cmap="RdBu_r"):
 
 def _map_grid(nrow, ncol, figsize, panel=(5.2, 3.3)):
     import cartopy.crs as ccrs
+    from util.heatwave_history import _host_subplots
     proj = ccrs.LambertConformal(central_longitude=-97, standard_parallels=(33, 45))
+    hosted = _host_subplots(nrow, ncol, subplot_kw=dict(projection=proj))   # a block of a composed figure
+    if hosted:
+        return hosted
     fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (panel[0] * ncol + 0.8, panel[1] * nrow + 1.6),
                              subplot_kw=dict(projection=proj), squeeze=False, layout="constrained")
     return fig, axes

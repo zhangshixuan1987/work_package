@@ -439,7 +439,7 @@ def plot_z500_maps(cfg, maps: xr.Dataset, configs, *, period: str = "onset", vma
             ax.plot([o0, o1, o1, o0, o0], [a0, a0, a1, a1, a0], ls, color="k", lw=H._lw(1.4), transform=pc)
         ax.set_extent([float(lon.min()), float(lon.max()), float(lat.min()), float(lat.max())], pc)
         r = "" if name == "ERA5" else f", r = {_pattern(a, obs, w)[0]:+.2f}"
-        ax.set_title(f"{HC._letter(k)} " + ("ERA5" if name == "ERA5" else config_label(name)) + r, loc="left",
+        ax.set_title(H._panel_title(f"{HC._letter(k)} " + ("ERA5" if name == "ERA5" else config_label(name)) + r), loc="left",
                      fontsize=fs("title"))
     HC._hide_spare(axes, len(panels))
     cb = fig.colorbar(cf, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5)

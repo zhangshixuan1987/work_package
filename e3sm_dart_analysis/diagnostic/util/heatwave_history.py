@@ -2613,6 +2613,26 @@ def _panel_grid(nrow: int, ncol: int, *, figsize=None, sharex=True, sharey=False
     return fig, axes
 
 
+def _panel_title(title: str) -> str:
+    """A panel title as drawn: in a block of a composed figure (``compose_figure``) its leading letter "(x)"
+    continues the letters of the blocks above; elsewhere unchanged. Every panel title passes here once."""
+    if _HOSTS and len(title) > 2 and title[0] == "(" and title[2] == ")" and title[1].isalpha():
+        host = _HOSTS[-1]
+        k = ord(title[1]) - 97
+        host.n = max(host.n, k + 1)
+        return f"({chr(97 + host.offset + k)}){title[3:]}"
+    return title
+
+
+def _host_subplots(nrow: int, ncol: int, **kw):
+    """(figure, axes) of a block of a composed figure, or None outside ``compose_figure``: for figure builders that
+    do not use ``_panel_grid`` (the map grids)."""
+    if not _HOSTS:
+        return None
+    host = _HOSTS[-1]
+    return host.fig, host.fig.subplots(nrow, ncol, squeeze=False, **kw)
+
+
 class _Host:
     """One block of a composed figure: the subfigure it draws into, the letter offset of its panels, the highest
     panel letter it used and the legend entries it asked for."""
@@ -2669,12 +2689,7 @@ def _style_panel(ax, cfg, title: str, ylabel: str = "", *, zero=False, dates=Tru
     from util.fcst_init_plotting import fs
     if zero:
         ax.axhline(0, color="0.55", lw=_lw(1.0), zorder=1)
-    if _HOSTS and len(title) > 2 and title[0] == "(" and title[2] == ")" and title[1].isalpha():
-        host = _HOSTS[-1]              # a block of a composed figure: its letters continue those above it
-        k = ord(title[1]) - 97
-        host.n = max(host.n, k + 1)
-        title = f"({chr(97 + host.offset + k)}){title[3:]}"
-    ax.set_title(title, fontsize=fs("title"), loc="left")
+    ax.set_title(_panel_title(title), fontsize=fs("title"), loc="left")
     if ylabel:
         ax.set_ylabel(ylabel, fontsize=fs("label"))
     if grid:

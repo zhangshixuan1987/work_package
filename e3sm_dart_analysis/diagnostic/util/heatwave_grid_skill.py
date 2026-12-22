@@ -637,14 +637,14 @@ def _grid_panel(ax, st, regions, lon, lat, v, cmap, lim, title, note):
     """One CONUS map in the style of the heat-wave map figures: states thin grey, climate regions black, no
     ticks, left title, ``note`` boxed in the lower left."""
     from util.fcst_init_plotting import fs
-    from util.heatwave_history import _lw
+    from util.heatwave_history import _lw, _panel_title
     from util.heatwave_local import _conus
     pc = ax.pcolormesh(lon, lat, v, cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
     st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
     for b in regions:
         b.plot(ax=ax, color="k", lw=_lw(0.9))
     _conus(ax)
-    ax.set_title(title, fontsize=fs("title") * 0.8, loc="left")
+    ax.set_title(_panel_title(title), fontsize=fs("title") * 0.8, loc="left")
     if note:
         ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.2))
@@ -684,7 +684,7 @@ def plot_coupling_maps(cpl: xr.Dataset, summ: pd.DataFrame, labels: dict, *, tit
             if s != OBS_LABEL:
                 note += f"; r = {r.pattern_r:.2f}, bias {r.bias:+.2f}"
             pc = _grid_panel(axes[i, j], st, regions, lon, lat, vals[i], "BrBG_r", lim,
-                             f"({chr(97 + i)}{j + 1}) {COUPLING_SHORT[c]}", note)
+                             f"({chr(97 + i * len(COUPLING) + j)}) {COUPLING_SHORT[c]}", note)
         _colorbar(fig, pc, axes[:, j], unit or "-corr(EF, T)", location="bottom", shrink=0.8, pad=0.01, aspect=30)
     for i, s in enumerate(srcs):
         axes[i, 0].set_ylabel("ERA5 / ERA5-Land" if s == OBS_LABEL else f"{labels.get(s, s)}\n(member mean)",

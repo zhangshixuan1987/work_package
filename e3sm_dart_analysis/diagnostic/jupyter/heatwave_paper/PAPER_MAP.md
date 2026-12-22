@@ -37,18 +37,18 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 1 | 1 | `heatwave_paper/storyline` (heatwave_paper 01; text in `util/heatwave_storyline.py`) |
 | 2 | 3.1 | `history_method_detection` (s2s 01) |
 | 3 | 3.2 | `history_event_temperature` (s2s 11) |
-| 4a, 4b | 3.3, 3.4 | `history_phase_fluxes` (s2s 23); `history_coupling_maps` (s2s 13) |
+| 4 | 3.3, 3.4 | `heatwave_paper/onset_development` (heatwave_paper 01): `history_phase_fluxes` (s2s 23), `history_coupling_maps` (s2s 13) |
 | 5 | 4.1-4.3 | `heatwave_paper/forecast_information` (heatwave_paper 01): `history_seasonal_HWF`, `history_activity_skill` (s2s 14), `history_onset_skill` (s2s 24) |
 | 6 | 4.4, 5.1 | `heatwave_paper/season_2012` (heatwave_paper 01): `heatwave_coverage` (hind 01), `history_2012`, `history_2012_seasonal_rank` (s2s 30) |
-| 7a, 7b | 5.2 | `history_2012_circulation`, `history_2012_land_evolution` (s2s 32) |
+| 7 | 5.2 | `heatwave_paper/members_2012` (heatwave_paper 01): `history_2012_circulation`, `history_2012_land_evolution` (s2s 32) |
 | 8 | 5.3 | `history_events_conditioning` (s2s 26) |
 | 9 | 6.2 | `synthesis_period_attribution` (hind 16) |
-| 10a, 10b | 6.3 | `heatwave_onset_outcomes`, `heatwave_episode_structure` (hind 04) |
-| 11a, 11b | 6.4 | `synthesis_relations` (hind 16); circulation maps (hind 14) |
+| 10 | 6.3 | `heatwave_paper/episodes_2012` (heatwave_paper 01): `heatwave_onset_outcomes_amip`, `heatwave_episode_structure_amip` (hind 04) |
+| 11 | 6.4 | `heatwave_paper/spread_2012` (heatwave_paper 01): `synthesis_relations` (hind 16), `circulation_z500_maps_onset` (hind 14) |
 | 12 | 6.5 | `synthesis_onset_error_ceres` (hind 16) |
 | 13 | 6.7 | `robustness_error_budget` (hind 17) |
 
-Figures 5 and 6 are composed by `heatwave_history.compose_figure`: each block keeps its panels, panel letters
+Figures 4-7, 10 and 11 are composed by `heatwave_history.compose_figure`: each block keeps its panels, panel letters
 continue from block to block, and one legend serves all blocks. The single products stay in their own notebooks.
 
 ## Supplement

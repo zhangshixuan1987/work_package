@@ -1072,6 +1072,10 @@ def _map_figure(nrow, ncol, figsize, *, map_width=4.3, extra_height=0.0):
     mh = mw * 26.0 / 59.0 * 1.25
     width = ncol * mw + (fs("tick") * 3.0 + fs("label") * 1.4) * pt + fs("label") * 2.0 * pt + 0.6
     height = nrow * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6 + extra_height
+    from util.heatwave_history import _host_subplots
+    hosted = _host_subplots(nrow, ncol)          # a block of a composed figure
+    if hosted:
+        return hosted
     fig, axes = plt.subplots(nrow, ncol, figsize=figsize or (width, height), squeeze=False, layout="constrained")
     fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.03)
     return fig, axes
