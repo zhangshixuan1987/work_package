@@ -472,9 +472,13 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
   in the coupled runs the drift-free answer lies beyond the `amip` end of the 2012 study's bracket, and the
   `amip` reference leaves about 1 K of drift at late-June leads. At the 2012 study's onset leads the coupled runs
   already carry the full AMIP bias plus +0.28 K on average [+0.80 K]; applied there (`hind_heatwave_2012` 15
-  section 5b) this supports its `amip` end (ridge about 60 % [40 %], residual 1.3-2.0 K [2.0-3.2 K]) and rules
-  out its `none` end, under the assumption that the F20TR runs adjust at least as fast as the coupled ones (without
-  the ocean part of the excess). Results of this directory are unaffected (own reference).
+  section 5b) this supports its `amip` end and rules out its `none` end, under the assumption that the F20TR runs
+  adjust at least as fast as the coupled ones (without the ocean part of the excess). That study has since replaced
+  the assumption with a drift-free control (15 section 5c: E3SM-CLIM/CLIM starts from a branch of an AMIP member,
+  so `amip` is exact for it; the runs from observed states are never colder than it): ridge about 60 % [40 %],
+  residual 1.3-1.8 K [2.0-2.4 K], `none` excluded, consistent with this test. Its synthesis (16, bridge 3) puts
+  most of the Tmax residual in the shortwave the runs miss beyond the ridge (ERA5 +54 W/m2 against +5 to +10;
+  -1.8 to -2.0 K [-0.7 to -0.9 K]). Results of this directory are unaffected (own reference).
 * **Caveats**: 34 observed events (31 with the daily mean) in 39 years; E3SM-FOSIRL soil water missing in 9 years; no
   detrending.
 
@@ -776,7 +780,7 @@ itself establish the robustness of the 2012 physical interpretation; the rows fr
 | 2012 residual on the fixed window (31) | +3.3 K (2.1 SD) | +2.3 K (1.7 SD) | yes |
 | 2012 members reaching 75 % of the ridge (31) | 0 | 2 | near the rule's edge |
 | circulation, land and energy on fixed windows (32) | | | identical by design |
-| symmetric reference test: coupled 2012 residual own / `amip` / `none` (25) | -1.7 / -0.75 / +0.7 K | -1.85 / -0.4 / +0.8 K | yes: beyond the `amip` end under both |
+| symmetric reference test: coupled 2012 residual own / `amip` / `none` (25) | -1.7 / -0.75 / +0.7 K | -1.85 / -0.4 / +0.8 K | yes: beyond the `amip` end under both; the 2012 study's drift-free control agrees (`none` excluded) |
 | held-out extension, ERA5 / model event residual, isolated onsets (32) | +1.43 to +0.72 / +1.79 to +1.33 K | +1.08 to +0.65 / +1.35 to +1.10 K | yes |
 | model own events minus ERA5 events (26) | +0.33 K (-0.29 to +0.77) isolated; +0.20 K (-0.23 to +0.65) every onset | +0.33 K (0.05 to 0.55) isolated; +0.42 K (0.10 to 0.66) every onset | same size; interval excludes 0 only for the daily mean |
 | intensity-matched minus ERA5 events (26) | +0.11 K isolated; +0.02 K (-0.39 to +0.46) every onset | +0.28 K (-0.05 to 0.47) isolated; +0.29 K every onset | yes, within intervals |

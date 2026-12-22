@@ -649,8 +649,8 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   ridge part 55-60 % [33-39 %] and the residual 1.6-2.0 K [2.8-3.2 K]. The coupled runs thus reach the AMIP bias
   before these leads, so the `amip` end is the better-supported one; the excess comes partly from the interactive
   ocean, which the F20TR runs (prescribed SST) do not have, so `coupled-like` is a bound beyond `amip`, not an
-  estimate. Supported range: ridge part 55-64 % [33-46 %], residual 1.3-2.0 K [2.0-3.2 K]. F20TR's own drift is
-  still not measured; the argument assumes it adjusts at least as fast as the coupled atmosphere-land system.
+  estimate. Range from this test alone: ridge part 55-64 % [33-46 %], residual 1.3-2.0 K [2.0-3.2 K]; it assumes
+  F20TR adjusts at least as fast as the coupled atmosphere-land system. The drift-free control below narrows it.
 * **Drift-free control** (section 5c of 15; `bridge_drift_control.csv`, `bridge_drift_excess.csv`). E3SM-CLIM/CLIM
   starts from `FREE_CLIM`, a branch of the AMIP member `v3.LR.amip_0101` on 1 January 2011: its states are the
   model's own climate on the start dates, so its anomaly against the AMIP climatology carries no drift (D = B
