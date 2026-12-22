@@ -60,6 +60,16 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     The strategy design (DART vs ERA5 atmosphere, DART vs DATM land; supplementary) comes from 11, 14, 15, 16 run with
     `CONFIG_GROUP = "heatwave_2012_strategy"` and `WORKFLOW_NAME = "hind_heatwave_2012_strategy"` (separate output tree):
     no term detectable for the onset, E3SM-DART/DART 0.6 [0.5] K colder than E3SM-ERA5/DATM over the event.
+17. `17_compute_and_plot_robustness.ipynb` - robustness checks for the paper: initialization effect against the
+    observational error with matched references (root-zone water 0-83 cm and EF against each system's own
+    climatology; A + L remove 28-47 % of the root-zone error, 93 % of the T error before the period, 11-19 % in the
+    event); the s2s bridge on the F20TR members without tuning (slope 1.01; ERA5's ridge at the 99th percentile of the
+    training sample, ridge part about 10 % smaller with the upper-tail slope); member transitions (1-8 % reach the
+    onset warming); the ridge, EF and shortwave accounting under every ordering (ridge -1.4 to -3.1 K, ridge +
+    shortwave -5.0 K of -5.2); the s2s seasonal skill without 2012 (E3SM-Reanalysis HWF ACC 0.27 to 0.03) and the
+    attribution with the starts as the sample (L before the period and over the period, not the first episode)
+    (`util/heatwave_robustness.py`; METHODS.md section 7c). Run after 04, 11, 14, 15, 16 and `s2s_heatwave_history`
+    14 and 25.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

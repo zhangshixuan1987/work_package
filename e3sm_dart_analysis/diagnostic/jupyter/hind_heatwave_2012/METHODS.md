@@ -915,6 +915,54 @@ heat; mean anomalies; information design, mean of the starts, 90 %; AMIP referen
   m-2, EF 0.00 to -0.01), so the strategy L is near zero throughout (-0.5 to +0.0 K). E3SM-DART/DART is colder than
   E3SM-ERA5/DATM over the whole period (-0.49 K, -0.91 to -0.07) and the sustained heat (-0.61 K).
 
+## 7c. Robustness checks for the paper (notebook 17; since 2026-12-22)
+
+Five checks asked by the paper review, on the saved products of 04, 11, 14, 15 and 16 (`util/heatwave_robustness.py`;
+CTM90 in brackets where it differs).
+
+* **Initialization effect against the observational error** (`robustness_error_budget.csv`). Matched references:
+  root-zone water at the same depth on both sides (`SM_1M` counts the ELM layers whose bottom lies within 1 m,
+  0-82.9 cm; ERA5-Land is on the ELM layers, so its layers 1-7 are summed; the s2s study's 0-100 cm is not used here),
+  each against its own 2001-2014 climatology without 2012 (ERA5-Land monthly; the three AMIP members' monthly SOILLIQ +
+  SOILICE), both interpolated between mid-month values as the temperature references, and standardized by each
+  system's own interannual s.d.; EF anomalies against each system's monthly LH and SH climatology (ERA5; AMIP). ERA5-Land
+  is 3.1-3.5 SD below normal over 10 June-7 July; E3SM-CLIM/CLIM is near normal. Share of the E3SM-CLIM/CLIM error
+  removed: root zone A 26-31 %, L 11-23 %, total 28-47 % (E3SM-DART/DART still +1.7 to +2.6 SD); EF A 7-36 %, L
+  14-45 %, total 29-51 %; T total 93 % before the period, 13 % in the onset phase, 11 % sustained, 19 % over the
+  period. Episodes (`robustness_episode_budget.csv`): first and sustained episode matched at chance in every
+  configuration; separate episodes 1 % (E3SM-CLIM/CLIM) to 18 % (E3SM-DART/DART) and 34 % (E3SM-ERA5/DATM).
+* **Transfer of the s2s bridge** (`robustness_bridge_transfer.csv`, `robustness_predictor_overlap.csv`,
+  `robustness_ridge_tail.csv`, `robustness_coefficient_sensitivity.csv`). The s2s coefficients (pooled within fit,
+  2012 onset window, eddy ridge) applied without refitting: F20TR member departures slope 1.01, r 0.68 [0.98, 0.75];
+  by configuration 0.74 (E3SM-DART/DART) to 1.14; the 20 ensemble means slope 1.12, r 0.80 [0.91, 0.70]. Overlap:
+  F20TR ensemble means at the 55-70th (ridge) and 25-48th (EF anomaly) percentiles of the 10140 s2s members; ERA5's
+  2012 eddy ridge at the 99th, its EF anomaly at the 8th. The s2s fit is linear to its 99th ridge percentile and
+  overpredicts the top 1 % (mean +60 m) by 0.38 K (+-0.30); the upper-quarter slope 0.59 instead of 0.68 makes the
+  ridge part of bridge 2 about 10 % smaller (E3SM-CLIM/CLIM -2.7 instead of -3.0 K). Coefficient uncertainty
+  (a, b drawn from their 5-95 %) +-0.2 K on the ridge part; each configuration's own F20TR fit -2.1 to -3.7 K.
+* **Transitions** (`robustness_transitions.csv`, `robustness_episode_structure.csv`). ERA5: -3.2 K into the break,
+  +4.5 K into the onset phase [-1.9, +2.7], eddy ridge -13 then +56 m, shortwave -1 then +26 W m-2, EF anomaly -0.06
+  then +0.06. Member changes centre on zero (means -0.5 to +0.4 K, 5-95 % about +-4 K); 8-19 % of members cool as
+  much into the break, 1-8 % warm as much into the onset phase, 2.5-4 % reach the ridge jump. Members with separate
+  episodes do not carry the observed transition (onset change -2.9 to +0.7 K).
+* **Ordering of the accounting** (`robustness_ordering.csv`, `robustness_ordering_r2.csv`). "Shortwave beyond the
+  ridge and EF" (bridge 3) is the shortwave anomaly left after regressing it on ridge and EF across member departures.
+  All six orderings of ridge, EF and shortwave (Gram-Schmidt on the F20TR member departures, configurations pooled)
+  and their average (Shapley); 5-95 % from resampling members within configuration and start. Variance explained:
+  ridge 45 % first, 24 % after the shortwave (Shapley 35 %); shortwave 16-38 % (27 %); EF at most 2 %. Shortfall of
+  E3SM-CLIM/CLIM (-5.2 K): ridge -3.1 K first, -1.4 K after the shortwave (Shapley -2.2); ridge + shortwave -5.0 K
+  (-5.3 to -4.7) under every ordering, -4.75 K with CERES; left -0.2 to +0.6 K (AMIP or control-based reference),
+  +1.3 to +2.0 K against the observed climatology (the model's 1.4 K warm mean state). CTM90: ridge + shortwave -2.3
+  to -2.8 K, 1.3-2.0 K left. The paper states the combined circulation-radiation part, not separate shares.
+* **Influence and dependence** (`robustness_seasonal_influence.csv`, `robustness_seasonal_years.csv`,
+  `robustness_start_dependence.csv`). s2s seasonal HWF ACC (main definition, 39 years, 5-95 % from resampling years):
+  E3SM-Reanalysis 0.27 with all years, 0.03 without 2012 (2012 the most influential year; HWN 0.21 to 0.08);
+  E3SM-FOSIRL 0.11 to 0.12 (HWN 0.21 to 0.21). Starts: the pooled interval of 16 (members only, starts independent)
+  against a start-level t interval (the four start values as the sample, 3 d.o.f.) and the leave-one-start-out range.
+  A stays detectable before the period, in the first episode, sustained heat and whole period, not in the break or
+  the onset phase; L stays detectable before the period (+0.99 K, 0.26 to 1.72; the 16 May start +0.08) and over the
+  whole period (+0.35 K, 0.05 to 0.65), not in the first episode (+0.65 K, -0.45 to +1.76, two of four starts).
+
 ## 8. Figures
 
 | Figure | Content | Sources |
@@ -930,6 +978,8 @@ heat; mean anomalies; information design, mean of the starts, 90 %; AMIP referen
 | 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.pdf`) | 16, section 7 |
 | 7c | CERES clear-sky budget of 2012: clear-sky, pristine and aerosol-effect anomalies with ERA5 clear-sky, aerosol optical depth, precipitable water (`synthesis_clear_sky_check.pdf`) | 16, section 7 |
 | S1 | Strategy-design attribution: A, L, I, total per start and mean (`synthesis_attribution_strategy.pdf`, `figure/hind_heatwave_2012_strategy/`) | 16 (strategy group), section 7 |
+| 8 | Initialization effect against the observational error by phase, matched references (`robustness_error_budget.pdf`) | 17, section 7c |
+| S2 | Bridge transfer, transitions, ordering, seasonal influence of 2012, start dependence (`robustness_bridge_transfer.pdf`, `robustness_transitions.pdf`, `robustness_ordering.pdf`, `robustness_seasonal_influence.pdf`, `robustness_start_dependence.pdf`) | 17, section 7c |
 | 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.pdf`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.pdf`) | 16, section 7 |
 
 ## 9. Status and order of work
@@ -947,7 +997,8 @@ heat; mean anomalies; information design, mean of the starts, 90 %; AMIP referen
    Surface shortwave against CERES (16, step 4): EBAF monthly and SYN1deg daily (archived for 1 May-31 August
    2001-2018), bridge 3 with CERES, done 2026-12-21; the clear-sky dimming after the onset phase is aerosol
    (SYN1deg pristine flux, AOD and precipitable water added to the archive), done 2026-12-22.
-5. Open: the AMIP seasonal cycle of the shortwave near the solstice (daily AMIP FSDS not archived); an AMIP OMEGA500 climatology for subsidence anomalies. Strategy design in the
+5. Robustness checks for the paper (17, section 7c): done 2026-12-22.
+6. Open: the AMIP seasonal cycle of the shortwave near the solstice (daily AMIP FSDS not archived); an AMIP OMEGA500 climatology for subsidence anomalies. Strategy design in the
    attribution: done 2026-12-21 (section 7, strategy tree).
 
 ## 10. Cautions
