@@ -48,9 +48,57 @@ SYNTHESIS_METRICS = [
     ("matched", "onset matched (fraction)", ""),
 ]
 
+# the study period (case.obs.period_windows): the land state before it, then per window (the whole period and its
+# observed phases) the temperature, circulation, shortwave and land; continuous targets (mean anomalies)
+PERIOD_PRE_METRICS = [("SM_1M_preperiod", "root-zone soil water, before the period", "kg m-2"),
+                      ("EF_ATM_preperiod", "evaporative fraction, before the period", ""),
+                      ("preperiod_anomaly", "T anomaly, before the period", "K")]
+PERIOD_VARIABLES = [("{w}_anomaly", "T anomaly", "K"), ("ridge_eddy_{w}", "eddy ridge", "m"),
+                    ("FSDS_anom_{w}", "shortwave down anomaly", "W m-2"), ("OMEGA500_{w}", "subsidence at 500 hPa", "hPa day-1"),
+                    ("EF_ATM_{w}", "evaporative fraction", ""), ("SM_1M_{w}", "root-zone soil water", "kg m-2"),
+                    ("PRECT_{w}", "precipitation", "mm day-1")]
+PHASE_LABELS = {"period": "whole period", "spell": "first episode", "break": "below-threshold break", "onset": "onset phase",
+                "late": "sustained heat"}
+
+
+def add_onset_jump(tab: pd.DataFrame) -> pd.DataFrame:
+    """``onset_jump`` = onset-phase anomaly minus below-threshold-break anomaly (the warming from the break into the onset; NaN
+    without a break), on a member table or the ERA5 row."""
+    tab = tab.copy()
+    if {"onset_anomaly", "break_anomaly"} <= set(tab.columns):
+        tab["onset_jump"] = tab["onset_anomaly"] - tab["break_anomaly"]
+    return tab
+
+
+def period_metrics(windows: dict) -> list:
+    """(column, label, units) of the study period: the land state before it, the onset jump (onset phase minus the
+    below-threshold break), then every ``PERIOD_VARIABLES`` entry for the whole period and each phase of ``windows``
+    (case.obs.period_windows)."""
+    out = list(PERIOD_PRE_METRICS)
+    if "break" in windows and "onset" in windows:
+        out.append(("onset_jump", "onset jump (onset phase minus below-threshold break)", "K"))
+    for w, (a, b) in windows.items():
+        if w == "preperiod":
+            continue
+        span = f"{pd.Timestamp(a):%-d %b}-{pd.Timestamp(b):%-d %b}"
+        out += [(c.format(w=w), f"{lab}, {PHASE_LABELS.get(w, w)} ({span})", u) for c, lab, u in PERIOD_VARIABLES]
+    return out
+
+
 RELATION_PREDICTORS = ("ridge_eddy_onset", "EF_ATM_pre", "FSDS_anom_onset", "OMEGA500_onset", "SM_1M_pre")
+PERIOD_PREDICTORS = ("ridge_eddy_period", "EF_ATM_preperiod", "FSDS_anom_period", "OMEGA500_period", "SM_1M_preperiod")
+# the onset phase with the land state right before it (the below-threshold break) instead of the 16-22 June pre-onset week
+ONSET_BREAK_PREDICTORS = ("ridge_eddy_onset", "EF_ATM_break", "FSDS_anom_onset", "OMEGA500_onset", "SM_1M_break")
 PREDICTOR_LABELS = {"ridge_eddy_onset": "eddy ridge", "EF_ATM_pre": "pre-onset EF", "FSDS_anom_onset": "shortwave anomaly",
-                    "OMEGA500_onset": "subsidence (500 hPa)", "SM_1M_pre": "root-zone soil water"}
+                    "OMEGA500_onset": "subsidence (500 hPa)", "SM_1M_pre": "root-zone soil water",
+                    "ridge_eddy_period": "eddy ridge", "EF_ATM_preperiod": "EF before the period",
+                    "FSDS_anom_period": "shortwave anomaly", "OMEGA500_period": "subsidence (500 hPa)",
+                    "SM_1M_preperiod": "root-zone soil water", "EF_ATM_break": "EF in the below-threshold break",
+                    "SM_1M_break": "root-zone soil water"}
+# carry-over within the period: (x, y) pairs of member departures (does a warm phase carry into the next ones?)
+PERIOD_LINKS = [("spell_anomaly", "break_anomaly"), ("spell_anomaly", "onset_anomaly"), ("break_anomaly", "onset_anomaly"),
+                ("onset_anomaly", "late_anomaly"), ("SM_1M_preperiod", "period_anomaly"),
+                ("PRECT_break", "SM_1M_onset"), ("SM_1M_break", "onset_anomaly")]
 
 
 def _seed(*keys) -> int:
@@ -165,6 +213,32 @@ def member_relations(members: pd.DataFrame, configs, *, y: str = "onset_phase_an
     return pd.DataFrame(rows), r2
 
 
+def member_links(members: pd.DataFrame, configs, pairs=PERIOD_LINKS, *, n_boot: int = 1000) -> pd.DataFrame:
+    """Correlation of member departures (from their configuration-and-start mean) for each (x, y) of ``pairs``,
+    pooled and per configuration, with 5-95 % from resampling the members within each configuration and start:
+    whether a warm phase carries into the next within the ensembles (associations, not causation)."""
+    rows = []
+    for x, y in pairs:
+        if x not in members or y not in members:
+            continue
+        m = members[members.config.isin(configs)].dropna(subset=[x, y])
+        dep = _departures(m, [x, y]).assign(config=m.config.to_numpy(), init=m.init.to_numpy())
+        rng = np.random.default_rng(_seed("member_links", x, y))
+        for grp in ["pooled", *configs]:
+            d = dep if grp == "pooled" else dep[dep.config == grp]
+            if len(d) < 10:
+                continue
+            groups = list(d.groupby(["config", "init"]).indices.values())
+            xv, yv = d[x].to_numpy(float), d[y].to_numpy(float)
+            bb = []
+            for _ in range(n_boot):
+                idx = np.concatenate([rng.choice(g, len(g)) for g in groups])
+                bb.append(np.corrcoef(xv[idx], yv[idx])[0, 1])
+            rows.append(dict(x=x, y=y, group=grp, n=len(d), r=float(np.corrcoef(xv, yv)[0, 1]),
+                             lo=float(np.quantile(bb, 0.05)), hi=float(np.quantile(bb, 0.95))))
+    return pd.DataFrame(rows)
+
+
 def residual_decomposition(members: pd.DataFrame, era5: pd.Series, dec: pd.DataFrame, configs, *,
                            ridge: str = "ridge_eddy", shortwave: str = "FSDS_anom_onset", bracket=None,
                            n_boot: int = 1000) -> tuple[pd.DataFrame, dict]:
@@ -275,8 +349,9 @@ def plot_attribution(cfg, att: pd.DataFrame, metrics=SYNTHESIS_METRICS, *, desig
     return fig
 
 
-def plot_relations(cfg, coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: dict, *, title=None, figsize=None):
-    """(a) Standardized coefficients of the onset-phase temperature (K per within-SD), pooled and per configuration;
+def plot_relations(cfg, coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: dict, *, target: str = "onset-phase",
+                   title=None, figsize=None):
+    """(a) Standardized coefficients of the ``target`` temperature (K per within-SD), pooled and per configuration;
     (b) variance explained as the predictors are added."""
     from util.heatwave_history import temperature_name
     fig, axes = _panel_grid(1, 2, figsize=figsize, dates=False, aspect=0.62, sharex=False, width_ratios=[1.6, 1])
@@ -292,7 +367,7 @@ def plot_relations(cfg, coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: 
                     lw=_lw(1.6))
     ax.set_xticks(range(len(preds)))
     ax.set_xticklabels([PREDICTOR_LABELS.get(p, p).replace(" (", "\n(") for p in preds])
-    _style_panel(ax, cfg, f"(a) onset-phase {temperature_name(cfg)} per within-SD of each predictor", "K", zero=True, dates=False)
+    _style_panel(ax, cfg, f"(a) {target} {temperature_name(cfg)} per within-SD of each predictor", "K", zero=True, dates=False)
     ax = axes[0, 1]
     ax.bar(range(len(r2)), r2.r2_added, color="0.55", edgecolor="k", lw=_lw(0.8))
     ax.plot(range(len(r2)), r2.r2, "o-", color="k", lw=_lw(1.8), ms=9 * _lw(1.0))
@@ -557,7 +632,7 @@ def plot_shortwave_check(cfg, monthly: pd.DataFrame, summary: pd.DataFrame, dail
     if "CERES" not in have:
         handles.append(_line(_PRODUCT_STYLE["CERES"]["color"], "CERES monthly", lw=3.0))
     if windows:
-        handles += [_patch("0.88", "pre-onset week"), _patch("#f2c14e", "onset phase")]
+        handles += [_patch("0.88", "week before the sustained episode"), _patch("#f2c14e", "onset phase")]
     _shared_legend(fig, handles, title, ncol=4)
     return fig
 
@@ -670,11 +745,91 @@ def plot_clear_sky_check(cfg, daily: pd.DataFrame, *, era5_clear: pd.Series | No
     if era5_clear is not None:
         handles.insert(3, _line("k", "ERA5 clear-sky", ls=":", lw=1.4))
     if windows:
-        handles += [_patch("0.88", "pre-onset week"), _patch("#f2c14e", "onset phase")]
+        handles += [_patch("0.88", "week before the sustained episode"), _patch("#f2c14e", "onset phase")]
     _shared_legend(fig, handles, title, ncol=4)
     return fig
 
 
-__all__ = ["TERMS", "SYNTHESIS_METRICS", "RELATION_PREDICTORS", "member_frame", "attribution", "member_relations",
-           "residual_decomposition", "plot_attribution", "plot_relations", "plot_synthesis",
+
+def plot_period_attribution(cfg, att: pd.DataFrame, windows: dict, *, design: str = "lnd_vs_atm",
+                            variables=("{w}_anomaly", "ridge_eddy_{w}", "FSDS_anom_{w}", "EF_ATM_{w}", "SM_1M_{w}", "PRECT_{w}"),
+                            title=None, figsize=None):
+    """One panel per variable: A, L, I and the total of ``design`` (mean of the starts, 90 %; each start small grey)
+    for every phase of the study period and the whole period (x), the window dates on the axis."""
+    names = [w for w in windows if w not in ("preperiod", "period")] + ["period"]
+    labels = {c: (lab, u) for c, lab, u in PERIOD_VARIABLES}
+    variables = [v for v in variables if any(v.format(w=w) in set(att.metric) for w in names)]
+    ncol = 3
+    nrow = -(-len(variables) // ncol)
+    fig, axes = _panel_grid(nrow, ncol, figsize=figsize, sharex=True, dates=False, aspect=0.62)
+    terms = list(TERMS)
+    for k, var in enumerate(variables):
+        ax = axes.flat[k]
+        for i, w in enumerate(names):
+            d0 = att[(att.metric == var.format(w=w)) & (att.design == design)]
+            for j, term in enumerate(terms):
+                d = d0[d0.term == term]
+                if d.empty:
+                    continue
+                x = i + (j - (len(terms) - 1) / 2) * 0.18
+                s = d[d.init != "mean of starts"]
+                ax.plot(np.full(len(s), x - 0.05), s["diff"], ".", color="0.6", ms=6 * _lw(1.0), zorder=2)
+                p = d[d.init == "mean of starts"].iloc[0]
+                ax.errorbar(x, p["diff"], yerr=[[p["diff"] - p.lo], [p.hi - p["diff"]]], fmt="o", color=_TERM_COLORS[term],
+                            ms=9 * _lw(1.0), mec="k", mew=_lw(0.7), capsize=3 * _lw(1.0), lw=_lw(1.6), zorder=3)
+        if len(names) > 1:
+            ax.axvline(len(names) - 1.5, color="0.5", lw=_lw(0.8), ls=":")
+        lab, u = labels[var]
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {lab}", u, zero=True, dates=False)
+        ax.set_xticks(range(len(names)))
+        ax.set_xticklabels([f"{PHASE_LABELS.get(w, w)}\n{pd.Timestamp(windows[w][0]):%-d %b}-"
+                            f"{pd.Timestamp(windows[w][1]):%-d %b}" for w in names], rotation=30, ha="right")
+        ax.set_xlim(-0.6, len(names) - 0.4)
+    for ax in axes.flat[len(variables):]:
+        ax.set_visible(False)
+    for k in range(len(variables)):
+        if k + ncol >= len(variables):
+            axes.flat[k].tick_params(labelbottom=True)
+    handles = [_marker("o", _TERM_COLORS[t], TERM_LABELS[t], ms=10) for t in terms]
+    handles += [_marker(".", "0.6", "one start", ms=8), _line("k", "mean of starts, 90 %", lw=1.6)]
+    _shared_legend(fig, handles, title)
+    return fig
+
+
+def plot_lead_decay(cfg, att: pd.DataFrame, windows: dict, *, design: str = "lnd_vs_atm", terms=("A", "L", "total"),
+                    variable: str = "{w}_anomaly", title=None, figsize=None):
+    """``variable`` per start against the lead week of each phase's middle day (wk 1 = days 1-7): one panel per
+    term of ``design``, the phases as markers, each start's 90 % bar: how far each initialization reaches."""
+    from util.heatwave_history import temperature_name
+    names = [w for w in windows if w not in ("preperiod", "period")]
+    marks = dict(zip(names, "o^sDv"))
+    fig, axes = _panel_grid(1, len(terms), figsize=figsize, sharey=True, dates=False, aspect=0.75)
+    for k, term in enumerate(terms):
+        ax = axes.flat[k]
+        for w in names:
+            d = att[(att.metric == variable.format(w=w)) & (att.design == design) & (att.term == term)
+                    & (att.init != "mean of starts")]
+            mid = pd.Timestamp(windows[w][0]) + (pd.Timestamp(windows[w][1]) - pd.Timestamp(windows[w][0])) / 2
+            # lead day L = (mid - start) + 1 lies in wk ceil(L / 7); x = (L - 1) / 7 + 1 puts wk n on [n, n + 1)
+            lead = np.array([(mid - pd.Timestamp(i)) / pd.Timedelta(days=7) + 1 for i in d.init])
+            ax.errorbar(lead, d["diff"], yerr=[d["diff"] - d.lo, d.hi - d["diff"]], fmt=marks[w], color=_TERM_COLORS[term],
+                        ms=10 * _lw(1.0), mec="k", mew=_lw(0.7), capsize=3 * _lw(1.0), lw=_lw(1.4), alpha=0.9)
+        ax.set_xticks(np.arange(1, 10) + 0.5)
+        ax.set_xticklabels([f"wk {n}" for n in range(1, 10)])
+        ax.set_xlim(2.8, 9.2)
+        for n in range(3, 10):
+            ax.axvline(n, color="0.85", lw=_lw(0.6), zorder=0)
+        _style_panel(ax, cfg, f"({chr(97 + k)}) {TERM_LABELS[term]}", "K", zero=True, dates=False)
+    for ax in axes.flat:
+        ax.tick_params(labelbottom=True)
+    handles = [_marker(marks[w], "0.5", f"{PHASE_LABELS.get(w, w)} ({pd.Timestamp(windows[w][0]):%-d}-"
+                       f"{pd.Timestamp(windows[w][1]):%-d %b})", ms=10) for w in names]
+    handles.append(_line("k", f"one start, 90 % ({temperature_name(cfg)} anomaly)", lw=1.4))
+    _shared_legend(fig, handles, title)
+    return fig
+
+
+__all__ = ["TERMS", "SYNTHESIS_METRICS", "PERIOD_PRE_METRICS", "PERIOD_VARIABLES", "PHASE_LABELS", "add_onset_jump", "period_metrics",
+           "RELATION_PREDICTORS", "PERIOD_PREDICTORS", "ONSET_BREAK_PREDICTORS", "PERIOD_LINKS", "member_frame", "attribution", "member_relations",
+           "member_links", "residual_decomposition", "plot_period_attribution", "plot_lead_decay", "plot_attribution", "plot_relations", "plot_synthesis",
            "shortwave_check", "plot_shortwave_check", "clear_sky_check", "plot_clear_sky_check"]

@@ -55,7 +55,7 @@ _OBS_KEYS = ("map_box", "region", "obs_period", "clim_years", "exclude_years", "
              "half_window")
 _EVENT_KEYS = _OBS_KEYS + ("min_event_days", "event_window", "peak_tolerance_days")
 _MODEL_KEYS = ("configs", "season", "n_days", "max_members", "map_box")
-_ONSET_KEYS = ("onset_tolerance_days", "pre_onset_days")
+_ONSET_KEYS = ("onset_tolerance_days", "pre_onset_days", "spell_max_gap_days")
 ONSET_METRICS = ["onset_error_days", "onset_phase_anomaly", "pre_onset_anomaly", "onset_warming"]
 METRIC_UNITS.update(onset_error_days="days", end_error_days="days", onset_phase_anomaly="K", pre_onset_anomaly="K",
                     onset_warming="K", matched_days="days", matched_peak_anomaly="K")
@@ -154,6 +154,17 @@ class HeatwaveCase:
             o.window = tuple(cfg.event_window)
             seg = o.a.sel(time=slice(*o.window))
             o.peak = str(pd.Timestamp(seg.time.values[int(np.argmax(seg.values))]).date())
+        # the first episode: the last observed event that ends at most spell_max_gap_days before the main onset
+        main0 = pd.Timestamp(o.window[0])
+        prior = o.events[pd.to_datetime(o.events.end) < main0]
+        prior = prior[(main0 - pd.to_datetime(prior.end)).dt.days <= cfg.spell_max_gap_days]
+        o.spell = (str(prior.iloc[-1].onset), str(prior.iloc[-1].end)) if len(prior) else None
+        # the study period (warm-spell onset, else the onset, to the event end), its observed phases and the days
+        # before it (pre_onset_days); the peak is set below
+        p0 = pd.Timestamp(o.spell[0]) if o.spell else main0
+        p1, day = pd.Timestamp(o.window[1]), pd.Timedelta(days=1)
+        o.period = (str(p0.date()), str(p1.date()))
+        o.preperiod = (str((p0 - cfg.pre_onset_days * day).date()), str((p0 - day).date()))
         m = heat_metrics(o.a.values, o.times, o.thr_anom.values, o.area.values, o.window, o.peak,
                          cfg.peak_tolerance_days)
         m["event_mean_T"] = float(o.s.sel(time=slice(*o.window)).mean())
@@ -166,6 +177,21 @@ class HeatwaveCase:
         o.event_leads = {r.init: (r.lead_at_onset, r.lead_at_end) for r in o.coverage.itertuples()}
         o.clim_sources = (ds.attrs.get("clim_obs", ""), ds.attrs.get("clim_amip", ""))
         print(f"[EVENT] window {o.window[0]} to {o.window[1]}, observed peak {o.peak}")
+        print(f"[SPELL] {'none' if o.spell is None else f'{o.spell[0]} to {o.spell[1]}'} "
+              f"(observed event ending at most {cfg.spell_max_gap_days} days before the onset)")
+        pk = pd.Timestamp(o.peak)
+        phases = {}
+        if o.spell:
+            phases["spell"] = o.spell
+            if pd.Timestamp(o.spell[1]) + day < main0:
+                phases["break"] = (str((pd.Timestamp(o.spell[1]) + day).date()), str((main0 - day).date()))
+        phases["onset"] = (str(main0.date()), str(pk.date()))
+        if pk < p1:
+            phases["late"] = (str((pk + day).date()), str(p1.date()))
+        o.period_phases = phases
+        o.period_windows = {"preperiod": o.preperiod, "period": o.period, **phases}
+        print(f"[PERIOD] {o.period[0]} to {o.period[1]}; phases " + ", ".join(f"{k} {a[5:]}..{b[5:]}" for k, (a, b) in
+              phases.items()) + f"; before {o.preperiod[0]} to {o.preperiod[1]}")
         return o
 
     def field(self, config: str, variable: str) -> xr.DataArray:
@@ -270,7 +296,8 @@ class HeatwaveCase:
     # ------------------------------------------------------------------
     def _onset_kwargs(self) -> dict:
         cfg = self.cfg
-        return dict(min_days=cfg.min_event_days, tolerance_days=cfg.onset_tolerance_days, pre_days=cfg.pre_onset_days)
+        return dict(min_days=cfg.min_event_days, tolerance_days=cfg.onset_tolerance_days, pre_days=cfg.pre_onset_days,
+                    periods=self.obs.period_windows, episode=self.obs.spell)
 
     @cached_property
     def obs_onset(self) -> dict:
@@ -296,7 +323,7 @@ class HeatwaveCase:
                             rows.append(dict(bias=b, config=c, init=str(init), member=str(m), **r))
             return pd.DataFrame(rows)
         return cached_table(self.data_dir / "onset_metrics.csv", build,
-                            self.metrics_stamp + self.cfg.stamp(*_ONSET_KEYS) + "chance1", force=self.force)
+                            self.metrics_stamp + self.cfg.stamp(*_ONSET_KEYS) + "chance1episode", force=self.force)
 
     def onset_scores(self) -> pd.DataFrame:
         """Per configuration, start and bias treatment: matched fraction, onset error of the matched members
@@ -318,6 +345,35 @@ class HeatwaveCase:
                              onset_phase_error=g.onset_phase_anomaly.mean() - ob["onset_phase_anomaly"],
                              onset_warming_error=g.onset_warming.mean() - ob["onset_warming"]))
         return pd.DataFrame(rows)
+
+    def episode_scores(self) -> pd.DataFrame:
+        """The two observed episodes verified separately, and the episode structure, per configuration, start and
+        bias treatment: matched and chance fractions of the first episode and of the sustained event, their
+        matched-minus-chance, the fraction with two separate matched episodes, with one merged event (no
+        interruption), with the break interrupted (a day below the threshold), the mean number of break days below
+        the threshold, and the ensemble-mean first-episode, break and onset-phase anomalies. The first row of each
+        bias is ERA5."""
+        om, ob = self.onset_metrics(), self.obs_onset
+        if "episode_matched" not in om:
+            return pd.DataFrame()
+        cols = dict(episode_matched="episode_matched_fraction", episode_chance_match="episode_chance_fraction",
+                    matched="sustained_matched_fraction", chance_match="sustained_chance_fraction",
+                    separate_episodes="separate_fraction", merged_episodes="merged_fraction",
+                    break_interrupted="interrupted_fraction", break_below_days="break_below_days",
+                    spell_anomaly="episode_anomaly", break_anomaly="break_anomaly",
+                    onset_phase_anomaly="onset_phase_anomaly")
+        rows = []
+        for b in self.cfg.biases:
+            rows.append(dict(bias=b, config="ERA5", init="", n_members=1,
+                             **{v: ob.get(k, np.nan) for k, v in cols.items()}))
+            for (c, i), g in om[om.bias == b].groupby(["config", "init"], sort=False):
+                r = dict(bias=b, config=c, init=i, n_members=len(g),
+                         **{v: g[k].mean() for k, v in cols.items() if k in g})
+                rows.append(r)
+        t = pd.DataFrame(rows)
+        t["episode_matched_minus_chance"] = t.episode_matched_fraction - t.episode_chance_fraction
+        t["sustained_matched_minus_chance"] = t.sustained_matched_fraction - t.sustained_chance_fraction
+        return t
 
     def exceedance(self) -> xr.Dataset:
         """Daily member fraction above the observed threshold, ``p_<bias>`` (config, init, time) on the observed

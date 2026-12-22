@@ -3,7 +3,7 @@
 How atmospheric and land initialization influence the subseasonal prediction of the onset and early intensification of
 the June-July 2012 central U.S. heat wave (35-45N, 105-85W land), in the May 2012 F20TR initialization hindcasts
 (00Z 16, 21, 26, 31 May; 20 members per configuration). Heat waves are defined on daily maximum T2m (CTX90pct of
-Perkins and Alexander 2013; observed event 23 June-7 July); the daily mean (CTM90; 27 June-7 July) is the
+Perkins and Alexander 2013; observed event 23 June-7 July; the study period 17 June-7 July, wk 3-8, runs from the first heat episode through a below-threshold break and the onset phase to the sustained heat, `METHODS.md` section 3); the daily mean (CTM90; 27 June-7 July) is the
 sensitivity, run with `CASE_OVERRIDES={"heatwave_definition": "CTM90"}` into the `CTM90/` output subfolders
 (`METHODS.md` section 3b). Model temperature anomalies are taken against the E3SMv3 AMIP climatology (three
 members, 2001-2014 without 2012; the model's mean bias removed), since four starts allow no lead-dependent model
@@ -22,7 +22,8 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
 2. `02_compute_and_plot_init_qc.ipynb` - experiment QC: initial-state error and week 1.
 3. `03_compute_and_plot_trajectories.ipynb` - start-resolved regional trajectories of every member.
 4. `04_compute_and_plot_onset.ipynb` - onset and early intensification: member events against the observed onset with
-   a chance baseline, onset error, early false events, warming across the onset, daily exceedance probability.
+   a chance baseline, onset error, early false events, warming across the onset, daily exceedance probability; the
+   first heat episode and the sustained episode verified separately, with the episode structure (section 6.4).
 5. `05_compute_and_plot_event_metrics.ipynb` - fixed-event-window metrics and maps by start.
 6. `06_compute_and_plot_event_probability.ipynb` - event probability, Brier score, CRPS.
 7. `07_compute_and_plot_lead_windows.ipynb` - S2S lead-window scores (lead-centred).

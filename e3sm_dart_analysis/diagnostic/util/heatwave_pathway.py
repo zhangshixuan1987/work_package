@@ -333,6 +333,9 @@ class LandPathway:
         onset = pd.Timestamp(o.window[0])
         self.pre = (onset - pd.Timedelta(days=self.cfg.pre_onset_days), onset - pd.Timedelta(days=1))
         self.onset_phase = (onset, pd.Timestamp(o.peak))
+        # the study period (case.obs.period_windows: the days before it, the whole period and its observed phases)
+        self.period_windows = {k: (pd.Timestamp(a), pd.Timestamp(b))
+                               for k, (a, b) in getattr(o, "period_windows", {}).items()}
         # the calendar period every start covers before the pre-onset week (removes the duration effect of totals)
         self.common = (pd.Timestamp(max(case.inits)), self.pre[0] - pd.Timedelta(days=1))
 
@@ -402,6 +405,8 @@ class LandPathway:
             return da.sel(time=slice(*self.pre)).mean("time")
         if kind == "onset":
             return da.sel(time=slice(*self.onset_phase)).mean("time")
+        if kind in self.period_windows:
+            return da.sel(time=slice(*self.period_windows[kind])).mean("time")
         raise ValueError(kind)
 
     STAGES = {"PRECT_d1_10": ("PRECT", "d1_10"), "SM_1M_d1": ("SM_1M", "d1"), "SOILM_5CM_d1": ("SOILM_5CM", "d1"),
@@ -409,6 +414,17 @@ class LandPathway:
               "FSDS_ante": ("FSDS", "ante"), "FSDS_common": ("FSDS", "common"), "SM_1M_pre": ("SM_1M", "pre"),
               "SOILM_5CM_pre": ("SOILM_5CM", "pre"), "EF_pre": ("EF", "pre"), "EF_ATM_pre": ("EF_ATM", "pre"),
               "TURB_pre": ("TURB", "pre"), "SHFLX_pre": ("SHFLX", "pre"), "SHFLX_onset": ("SHFLX", "onset")}
+    # the study period: land state before it, root-zone water, EF and precipitation in it and in each phase
+    PERIOD_STAGES = {"preperiod": ("SM_1M", "EF", "EF_ATM", "SHFLX", "PRECT"), "*": ("SM_1M", "EF_ATM", "PRECT")}
+
+    def _stages(self) -> dict:
+        """The chain stages of this case: ``STAGES`` and, with a study period, ``<var>_<window>`` of
+        ``PERIOD_STAGES`` (``*``: the period and every phase)."""
+        out = dict(self.STAGES)
+        for w in self.period_windows:
+            for v in self.PERIOD_STAGES.get(w, self.PERIOD_STAGES["*"]):
+                out[f"{v}_{w}"] = (v, w)
+        return out
 
     @staticmethod
     def _var(s: xr.Dataset, v: str, prefix: str = ""):
@@ -425,7 +441,7 @@ class LandPathway:
             for c in self.configs:
                 for init in self.case.inits:
                     vals = {}
-                    for col, (v, kind) in self.STAGES.items():
+                    for col, (v, kind) in self._stages().items():
                         da = self._var(s, v)
                         if da is not None:
                             vals[col] = self._stage_values(da.sel(config=c, init=np.datetime64(init, "ns")), kind,
@@ -435,25 +451,28 @@ class LandPathway:
                                          **{col: float(x[k]) for col, x in vals.items()}))
             m = pd.DataFrame(rows)
             om = self.case.onset_metrics()
-            om = om[om.bias == self.cfg.primary_bias][["config", "init", "member", "pre_onset_anomaly", "onset_phase_anomaly",
-                                        "onset_warming"]]
+            keep = ["pre_onset_anomaly", "onset_phase_anomaly", "onset_warming",
+                    *[f"{w}_anomaly" for w in self.period_windows]]
+            om = om[om.bias == self.cfg.primary_bias][["config", "init", "member", *[k for k in keep if k in om]]]
             om["init"] = om.init.str[:10]
             return m.merge(om, on=["config", "init", "member"], how="left", validate="one_to_one")
-        return cached_table(self.case.data_dir / "pathway_members.csv", build, self.stamp + "members2" + f"|{self.cfg.primary_bias}",
+        return cached_table(self.case.data_dir / "pathway_members.csv", build, self.stamp + "members4" + f"|{self.cfg.primary_bias}",
                             force=self.case.force)
 
     def observed_chain(self) -> dict:
         """The chain stages of the references where one exists, per start (the antecedent period depends on it)."""
         s, out = self.series, {}
         for init in self.case.inits:
-            for col, (v, kind) in self.STAGES.items():
+            for col, (v, kind) in self._stages().items():
                 if v not in ("PRECT", "FSDS", "SOILM_5CM", "EF_ATM", "SHFLX", "TURB"):
                     continue
                 da = self._var(s, v, prefix="obs_")
                 if da is not None:
                     out[col, str(init)[:10]] = float(self._stage_values(da, kind, init))
         oo = self.case.obs_onset
-        for k in ("pre_onset_anomaly", "onset_phase_anomaly", "onset_warming"):
+        for k in ("pre_onset_anomaly", "onset_phase_anomaly", "onset_warming", *[f"{w}_anomaly" for w in self.period_windows]):
+            if k not in oo:
+                continue
             for init in self.case.inits:
                 out[k, str(init)[:10]] = float(oo[k])
         return out
@@ -580,7 +599,7 @@ def plot_pathway_series(cfg, series: xr.Dataset, configs, styles: dict, *, title
             k += 1
     handles = [H._line(styles.get(c, {}).get("color", "0.4"), config_label(c)) for c in configs]
     handles += [H._line("k", "reference (GPCP, ESA CCI, ERA5)", lw=2.4), H._line("k", "IMERG", ls="--", lw=1.4),
-                H._patch("0.9", "pre-onset week"), H._patch("mistyrose", "onset phase")]
+                H._patch("0.9", "week before the sustained episode"), H._patch("mistyrose", "onset phase")]
     H._shared_legend(fig, handles, title)
     return fig
 

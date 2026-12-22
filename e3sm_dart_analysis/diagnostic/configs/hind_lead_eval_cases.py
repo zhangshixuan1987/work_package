@@ -153,6 +153,12 @@ class HeatwaveSettings(_Settings):
     heatwave_definition: str = MAIN_HEATWAVE_DEFINITION
     onset_tolerance_days: int = 7               # heatwave 04: a member event matches when it overlaps the window +- this
     pre_onset_days: int = 7                     # heatwave 04: days before the observed onset (warming across the onset)
+    # the study period: from the onset of the first episode before the event (the last observed event ending at most
+    # spell_max_gap_days before the onset; 2012: 17-20 June [18-20 June]) to the end of the event (wk 3-8 over the
+    # starts), split into its observed phases: first episode, below-threshold break (21-22 June [21-26 June], a frontal passage
+    # with rain), onset phase (onset to peak) and sustained heat (after the peak to the end); continuous targets
+    # (mean anomalies), with the pre_onset_days before the period for the land state
+    spell_max_gap_days: int = 10
     # model temperature anomaly references, the primary first: "amip" (the AMIP climatology: the model's mean bias
     # removed; main, since the four 2012 starts give no lead-dependent model climatology) and "none" (the observed
     # climatology: absolute heat, did the forecasts reach the observed heat levels; sensitivity)

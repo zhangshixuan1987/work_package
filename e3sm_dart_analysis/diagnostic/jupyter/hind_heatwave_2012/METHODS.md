@@ -138,6 +138,22 @@ hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
 * **Periods** (they follow the observed event of the definition): antecedent from the start to 15 June [19 June],
   pre-onset week 16-22 June [20-26 June], onset phase 23-28 June, onset to peak [27 June-4 July], peak 28 June
   [4 July], end 7 July.
+* **Study period** (since 2026-12-22; `HeatwaveSettings.spell_max_gap_days` = 10, `period_windows`): the main
+  target is no longer the event alone but **17 June-7 July [18 June-7 July]**, from the onset of the last observed
+  event ending at most 10 days before the main onset (the first heat episode) to the end of the main event: wk 3-8
+  over the starts (31 May wk 3-6, 26 May and 21 May wk 4-7, 16 May wk 5-8). It is split by observed phases, not
+  calendar weeks: **first episode** 17-20 June [18-20 June] (every day above the threshold, by 0.3-2.4 K; mean +4.39 K [+4.44 K], peak +5.5 K on 18 June), **below-threshold
+  break** 21-22 June [21-26 June] (+0.9 and +1.6 K Tmax: above climatology, 1.5-2.3 K below the threshold; the period's wettest
+  day, 4.0 mm on 21 June) [21-26 June: 4 of 6 days below, 24-25 June above, too short for an event], **onset phase** 23-28 June [27 June-4 July] (onset to peak), **sustained heat** 29 June-7 July [5-7 July].
+  Every phase and the whole period are measured by their mean anomaly (`{w}_anomaly`), no event matching; the
+  onset is the sharpest phase, measured by the onset-phase anomaly and the **onset jump** (onset minus break
+  anomaly, `add_onset_jump`). Two preconditions: **before the period** 10-16 June [11-17 June] (`preperiod`, mean
+  +1.96 K [+1.05 K]) and **before the onset** = the below-threshold break. The 16-22 June [20-26 June] pre-onset week (the week before the sustained episode; it holds the
+  first episode and the break, so it is no quiet background) stays for
+  the bridges (15, 16 step 3) and for continuity with earlier results; the two episodes are verified separately with the same matching, with the episode structure
+  (separate, merged, break days below the threshold; 04 section 6.4). Antecedent GPCP before the first episode: 1-16 June 31 mm, 46 % (2nd driest), 1 May-16 June 97 mm, 54 %
+  (driest) [to 17 June: 34 mm, 48 %; 100 mm, 54 %]. Coverage of the phases: `coverage_spell.csv`,
+  `coverage_period.csv` (01); attribution by phase and lead week: 16 section 6.6.
 * **Antecedent conditions** (01 section 6.2, `antecedent_precipitation.csv`, `antecedent_soil_water.csv`; region
   land, against 2001-2014 without 2012, ranks among 1998-2025): GPCP V3.3 March-April 92 % of normal (10th driest
   of 28), May 58 % (driest), 1-22 June 46 % [1-26 June 43 %], 1 May-22 June 53 %, -96 mm [1 May-26 June 51 %,
@@ -859,6 +875,45 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   land), whose EF differs by only 0.03-0.04, so a land effect of 0.15 K is expected and not detectable with 20
   members (bridge 1). Their land result is therefore about having the dry soil at all; ours is about which
   analysis of it. A direct comparison of skill is not possible (one event, one model, different reference period).
+
+## 7b. The study period, weeks 3-8, by phase (16 section 6.6; 04 section 6.4; since 2026-12-22)
+
+Target: 17 June-7 July [18 June-7 July] (section 3), first episode, below-threshold break, onset phase, sustained
+heat; mean anomalies; information design, mean of the starts, 90 %; AMIP reference. Outputs `period_attribution.csv`,
+`period_relations_*.csv`, `onset_break_relations_*.csv`, `period_links.csv`, `episode_scores.csv`; figures
+`synthesis_period_attribution`, `synthesis_lead_decay`, `synthesis_period_relations`, `heatwave_episode_structure_<BIAS>`.
+
+| T anomaly (K) | ERA5 | A | L | I | total |
+|---|---|---|---|---|---|
+| before the period, 10-16 June [11-17 June] | +1.96 [+1.05] | +1.16 [+1.08] | **+0.99** (0.41, 1.58) [+0.90] | -0.39 [-0.49] | +1.77 [+1.49] |
+| first episode | +4.39 [+4.44] | +1.73 [+1.58] | **+0.65** (0.05, 1.26) [+0.50] | -0.82 [-0.70] | +1.57 [+1.38] |
+| below-threshold break | +1.22 [+2.54] | +1.19 [+0.88] | +0.41 (-0.25, 1.07) [+0.16] | -0.07 [-0.22] | +1.53 [+0.82] |
+| onset phase | +5.74 [+5.29] | +0.97 [+0.51] | +0.18 (-0.43, 0.80) [+0.31] | -0.49 [-0.36] | +0.66 [+0.46] |
+| sustained heat (after the peak) | +6.02 | +0.94 [+1.09] | +0.31 (-0.24, 0.87) [+0.08] | -0.62 [-0.45] | +0.63 [+0.72] |
+| whole period | +5.17 | +1.12 [+0.87] | +0.35 (-0.06, 0.76) [+0.26] | -0.57 [-0.38] | +0.90 [+0.74] |
+| onset jump (onset phase - break) | +4.52 | -0.22 [-0.37] | -0.23 [+0.15] | -0.42 [-0.14] | -0.87 (-1.49, -0.24) [-0.36] |
+
+* **Reach.** The DART atmosphere warms every phase (A +0.9 to +1.7 K), with the eddy ridge strongest in the first
+  episode (+17 m [+16 m]). DART land warms the week before the period and the first episode, then fades, although its
+  drier root zone (L -5 to -8 kg m-2) and lower EF (-0.03 to -0.04) persist through every phase. The +0.6 K of L in
+  the 16-22 June week (section 7 table) is the first episode's. Against the lead week, L is not a smooth decay: it
+  sits in the first episode and break of single starts and is near zero in the onset phase at every lead.
+* **The break.** In ERA5 the eddy ridge collapses (+9, -4, +52 m through first episode, break and onset phase) under
+  still-sunny skies (shortwave +29, +28, +54 W m-2), with the period's wettest day (4.0 mm on 21 June). The members
+  stay flat through it (E3SM-ERA5/DATM +1.9, +1.6, +1.7 K; E3SM-DART/DART +1.5, +1.7, +1.2 K).
+* **Episodes verified separately** (04 section 6.4, configuration means over the starts): first episode matched
+  0.20-0.54 against chance 0.21-0.47 [0.19-0.56 against 0.22-0.51], sustained episode 0.54-0.80 against 0.50-0.79;
+  two separate events in 1-34 % of members [5-31 %], one merged event in 4-18 % [0-2 %]. The members miss the heat
+  rather than bridge the break, so the break days below the threshold (1.4-1.7 of 2) say little.
+* **Member relations.** Period anomaly: eddy ridge R2 0.51 [0.58], + shortwave 0.70, + subsidence 0.80; EF and
+  root-zone water before the period add 0.01 or less. Onset phase with the land state of the break: ridge 0.45
+  [0.55], break EF and root-zone water +0.02 each. Carry-over (r, pooled 400 members): first episode to break 0.54
+  [0.48], break to onset 0.48 [0.34], first episode to onset 0.34 [0.20], onset to sustained 0.34 [0.46]; break rain
+  to onset-phase root zone 0.40 [0.59]; break root zone to onset anomaly -0.28 [-0.24].
+* **Strategy design** (DART vs ERA5/DATM, `hind_heatwave_2012_strategy`, CTX90): no term detectable in any phase
+  except A in the break (+0.77 K, 0.09 to 1.45); the two 2012 land states differ little (root zone -0.5 to -1.7 kg
+  m-2, EF 0.00 to -0.01), so the strategy L is near zero throughout (-0.5 to +0.0 K). E3SM-DART/DART is colder than
+  E3SM-ERA5/DATM over the whole period (-0.49 K, -0.91 to -0.07) and the sustained heat (-0.61 K).
 
 ## 8. Figures
 

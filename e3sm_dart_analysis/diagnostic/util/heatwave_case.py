@@ -290,7 +290,8 @@ def series_events(anom: np.ndarray, times, thr_anom: np.ndarray, min_days: int =
 
 
 def onset_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, window, peak, obs_events: pd.DataFrame, *,
-                  min_days: int = 3, tolerance_days: int = 7, pre_days: int = 7, skip_days: int = 7) -> dict:
+                  min_days: int = 3, tolerance_days: int = 7, pre_days: int = 7, skip_days: int = 7,
+                  periods: dict | None = None, episode=None) -> dict:
     """Onset diagnostics of one regional anomaly series against the observed event ``window`` (onset, end)
     and ``peak``.
 
@@ -306,6 +307,17 @@ def onset_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, window, peak, o
     time over the series' days from day ``skip_days`` + 1 on (the first week is close to the initial state), and
     ``chance_match`` is the fraction of positions that hold an event: the base rate given how often the series
     is above the threshold. ``matched`` - ``chance_match`` is the timing information.
+
+    ``periods`` ({name: (first, last day)}, the study period, its weeks and the week before it): the mean anomaly
+    over each is added as ``<name>_anomaly`` (continuous targets, no event matching).
+
+    ``episode`` ((first, last day), the earlier heat episode before the sustained event, 17-20 June in CTX90): the
+    same matching, verified separately (``episode_*``), with the tolerance cut to the below-threshold break between
+    the two (so the widened episode window cannot reach the sustained onset), and the episode structure:
+    ``separate_episodes`` (the episode and the sustained event matched by two different member events, the second
+    sharing days with the observed window), ``merged_episodes`` (one member event spans from the episode to the
+    sustained onset: heat without the observed interruption), ``break_below_days`` (break days below the threshold;
+    ERA5 2 of 2 in CTX90) and ``break_interrupted`` (at least one).
     """
     t = pd.DatetimeIndex(times)
     w0, w1, pk = pd.Timestamp(window[0]), pd.Timestamp(window[1]), pd.Timestamp(peak)
@@ -326,14 +338,38 @@ def onset_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, window, peak, o
         return float(np.nanmean(anom[sel])) if sel.any() and np.isfinite(anom[sel]).any() else np.nan
 
     span0, span1 = t[0] + pd.Timedelta(days=skip_days), t[-1]
-    hits, n_pos = 0, 0
-    for d in range((span0 - (w0 - tol)).days, (span1 - (w1 + tol)).days + 1):
-        a, b = w0 - tol + pd.Timedelta(days=d), w1 + tol + pd.Timedelta(days=d)
-        n_pos += 1
-        hits += any(e["end"] >= a and e["onset"] <= b for e in ev)
-    chance = hits / n_pos if n_pos else np.nan
+
+    def chance_of(lo, hi):
+        hits, n_pos = 0, 0
+        for d in range((span0 - lo).days, (span1 - hi).days + 1):
+            a, b = lo + pd.Timedelta(days=d), hi + pd.Timedelta(days=d)
+            n_pos += 1
+            hits += any(e["end"] >= a and e["onset"] <= b for e in ev)
+        return hits / n_pos if n_pos else np.nan
+    chance = chance_of(w0 - tol, w1 + tol)
     phase = mean_over(w0, pk)
     pre = mean_over(w0 - pd.Timedelta(days=pre_days), w0 - pd.Timedelta(days=1))
+    extra = {f"{n}_anomaly": mean_over(pd.Timestamp(a), pd.Timestamp(b)) for n, (a, b) in (periods or {}).items()}
+    if episode is not None:
+        e0, e1 = pd.Timestamp(episode[0]), pd.Timestamp(episode[1])
+        gap = max((w0 - e1).days - 1, 0)                                 # below-threshold break days
+        etol = pd.Timedelta(days=min(tolerance_days, gap))
+        ecand = [e for e in ev if e["end"] >= e0 - etol and e["onset"] <= e1 + etol]
+
+        def eshared(e):
+            return max(0, (min(e["end"], e1) - max(e["onset"], e0)).days + 1)
+        em = (sorted(ecand, key=lambda e: (-eshared(e), abs((e["onset"] - e0).days)))[0] if ecand else None)
+        sel = (t > e1) & (t < w0)
+        below = int(np.sum(anom[sel] < thr_anom[sel])) if sel.any() else 0
+        extra.update(episode_matched=int(em is not None), episode_chance_match=chance_of(e0 - etol, e1 + etol),
+                     episode_onset_error_days=float((em["onset"] - e0).days) if em else np.nan,
+                     episode_matched_days=float(em["days"]) if em else np.nan,
+                     episode_matched_peak_anomaly=em["peak_anomaly"] if em else np.nan,
+                     separate_episodes=int(em is not None and match is not None and match is not em
+                                           and shared(match) > 0),
+                     merged_episodes=int(any(e["onset"] <= e1 and e["end"] >= w0 for e in ev)),
+                     break_below_days=float(below) if sel.any() else np.nan,
+                     break_interrupted=int(below > 0) if sel.any() else np.nan)
     return dict(matched=int(match is not None), chance_match=chance,
                 onset_error_days=float((match["onset"] - w0).days) if match else np.nan,
                 end_error_days=float((match["end"] - w1).days) if match else np.nan,
@@ -341,7 +377,7 @@ def onset_metrics(anom: np.ndarray, times, thr_anom: np.ndarray, window, peak, o
                 matched_peak_anomaly=match["peak_anomaly"] if match else np.nan,
                 matched_onset=str(match["onset"].date()) if match else "",
                 n_events=len(ev), n_early_events=len(early), n_false_early_events=len(false_early),
-                onset_phase_anomaly=phase, pre_onset_anomaly=pre, onset_warming=phase - pre)
+                onset_phase_anomaly=phase, pre_onset_anomaly=pre, onset_warming=phase - pre, **extra)
 
 
 def exceedance_probability(anoms: np.ndarray, thr_anom: np.ndarray) -> np.ndarray:
@@ -419,10 +455,13 @@ def _half_month_axis(ax):
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%-d %b"))
 
 
-def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, threshold: xr.DataArray, *, title=None,
-                  figsize=None):
+def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, threshold: xr.DataArray, *, spell=None,
+                  cool_break=None, period=None, title=None, figsize=None):
     """(a) ERA5 regional anomaly of the definition temperature with the threshold height, its exceedances, the event
-    window and its peak; (b) each start's simulated days and the lead weeks of the event (wk 1 = days 1-7)."""
+    window and its peak; (b) each start's simulated days and the lead weeks of the event (wk 1 = days 1-7).
+    ``spell`` (onset, end): the first heat episode before the sustained event (``case.obs.spell``), shaded; ``cool_break``: the below-threshold days
+    between it and the onset, shaded; ``period`` (first, last day): the study period, whose lead weeks per start
+    are added in (b)."""
     H = _hw_style()
     fig, axes = H._panel_grid(2, 1, figsize=figsize, sharex=True, dates=False, panel_width=14.0, aspect=0.3,
                               height_ratios=(3, 1.7))
@@ -430,8 +469,16 @@ def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, thre
     t = pd.DatetimeIndex(obs_series.time.values)
     half = pd.Timedelta(hours=12)        # daily values are stamped at their day: each day spans +-12 h
     w0, w1 = pd.Timestamp(window[0]), pd.Timestamp(window[1])
+    orange, orange_dark, blue = "#fdd0a2", "#e6550d", "#c6dbef"
+    s0 = s1 = None
+    if spell is not None:
+        s0, s1 = pd.Timestamp(spell[0]), pd.Timestamp(spell[1])
     for a in (ax, bx):
         a.axvspan(w0 - half, w1 + half, color="0.88", zorder=0, lw=0)
+        if s0 is not None:
+            a.axvspan(s0 - half, s1 + half, color=orange, zorder=0, lw=0)
+        if cool_break is not None:
+            a.axvspan(pd.Timestamp(cool_break[0]) - half, pd.Timestamp(cool_break[1]) + half, color=blue, zorder=0, lw=0)
     red = "#b2182b"
     ax.fill_between(t, threshold, obs_series, where=obs_series > threshold, interpolate=True, color=red, alpha=0.3, lw=0)
     ax.plot(t, threshold, color=red, lw=H._lw(1.8), ls="--")
@@ -442,8 +489,11 @@ def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, thre
     ax.plot(tp, vp, "o", color=red, mec="k", ms=12 * H._lw(1.0), mew=H._lw(1.4), zorder=5)
     ax.annotate(f"peak {tp:%-d %b}: {vp:+.1f} K", (tp, vp), xytext=(18, 0), textcoords="offset points",
                 fontsize=fs("legend") * 0.9, va="center", ha="left")
-    ax.text(pd.Timestamp((w0.value + w1.value) // 2), 0.04, f"observed event\n{w0:%-d %b}-{w1:%-d %b}",
+    ax.text(pd.Timestamp((w0.value + w1.value) // 2), 0.04, f"sustained episode\n{w0:%-d %b}-{w1:%-d %b}",
             transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=fs("legend") * 0.9)
+    if s0 is not None:
+        ax.text(s0 - pd.Timedelta(days=1), 0.04, f"first episode\n{s0:%-d}-{s1:%-d %b}", transform=ax.get_xaxis_transform(),
+                ha="right", va="bottom", fontsize=fs("legend") * 0.9)
     lo, hi = float(np.nanmin(obs_series)), float(np.nanmax(obs_series))
     ax.set_ylim(lo - 0.08 * (hi - lo), hi + 0.15 * (hi - lo))                 # room for the peak label
     tname = H.temperature_name(cfg)
@@ -457,8 +507,22 @@ def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, thre
         bx.plot([w0 - half, w1 + half], [i, i], lw=H._lw(9), color=purple, solid_capstyle="butt")
         bx.plot(i0 - half, i, ">", color=purple, ms=12 * H._lw(1.0), mec="k", mew=H._lw(1.2))
         lead_pk = int((tp - i0) / pd.Timedelta(days=1)) + 1
-        bx.text(w0 - pd.Timedelta(days=1.5), i + 0.36, f"event in {_week_span(r.lead_at_onset, r.lead_at_end)} "
-                f"(peak {lead_label(lead_pk)})", ha="right", va="center", fontsize=fs("legend") * 0.85)
+        txt = f"event in {_week_span(r.lead_at_onset, r.lead_at_end)} (peak {lead_label(lead_pk)})"
+        parts = []
+        if period is not None:
+            l0, l1 = (int((pd.Timestamp(x) - i0) / pd.Timedelta(days=1)) + 1 for x in period)
+            parts.append(f"period {_week_span(l0, l1)}")
+        if s0 is not None:
+            bx.plot([s0 - half, s1 + half], [i, i], lw=H._lw(9), color=orange_dark, solid_capstyle="butt")
+            l0, l1 = (int((x - i0) / pd.Timedelta(days=1)) + 1 for x in (s0, s1))
+            parts.append(f"first episode {_week_span(l0, l1)}")
+        if parts:
+            txt = ": ".join([parts[0], ", ".join(parts[1:] + [f"sustained {_week_span(r.lead_at_onset, r.lead_at_end)}, "
+                                                                 f"peak {lead_label(lead_pk)}"])])
+        if period is None and s0 is None:
+            bx.text(w0 - pd.Timedelta(days=1.5), i + 0.36, txt, ha="right", va="center", fontsize=fs("legend") * 0.85)
+        else:   # longer label: from the start of the run
+            bx.text(i0, i + 0.38, txt, ha="left", va="center", fontsize=fs("legend") * 0.8)
     n = len(cov)
     bx.set_yticks(range(n), [f"{pd.Timestamp(r.init):%-d %b}" for _, r in cov.iterrows()])
     bx.set_ylim(-0.5, n - 0.2)
@@ -469,15 +533,24 @@ def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, thre
     bx.set_xlim(x0, x1)
     _half_month_axis(bx)
     handles = [H._line("k", "ERA5", lw=2.4), H._line(red, f"{cfg.percentile:.0%} threshold minus climatology", lw=1.8, ls="--"),
-               H._patch(red, "above the threshold", alpha=0.3), H._patch("0.88", "observed event"),
-               H._line(light, "simulated days", lw=9), H._line(purple, "simulated days in the event", lw=9)]
+               H._patch(red, "above the threshold", alpha=0.3), H._patch("0.88", "observed sustained episode" if s0 is not None else "observed event"),
+               H._line(light, "simulated days", lw=9), H._line(purple, "simulated days in the sustained episode" if s0 is not None else "simulated days in the event", lw=9)]
+    if cool_break is not None:
+        handles[4:4] = [H._patch(blue, "below-threshold break")]
+    if s0 is not None:
+        handles[4:4] = [H._patch(orange, "observed first episode")]
+        handles.append(H._line(orange_dark, "simulated days in the first episode", lw=9))
     H._shared_legend(fig, handles, title)
     return fig
 
 
 METRIC_NAMES = dict(
     onset_error_days="onset error", end_error_days="end error", onset_phase_anomaly="onset-phase anomaly",
-    pre_onset_anomaly="pre-onset anomaly", onset_warming="warming across the onset", matched_days="matched days",
+    pre_onset_anomaly="anomaly in the week before the sustained episode", period_anomaly="study-period anomaly",
+    preperiod_anomaly="anomaly in the week before the study period", spell_anomaly="first-episode anomaly",
+    break_anomaly="below-threshold-break anomaly", late_anomaly="sustained-heat anomaly",
+    episode_onset_error_days="first-episode onset error", episode_matched_days="first-episode matched days",
+    episode_matched_peak_anomaly="first-episode matched peak anomaly", break_below_days="break days below the threshold", onset_warming="warming across the onset", matched_days="matched days",
     matched_peak_anomaly="matched peak anomaly", event_mean_T_error="event-mean error",
     event_mean_anomaly="event-mean anomaly", peak_anomaly="peak anomaly", peak_date_error_days="peak-date error",
     exceedance_days="days above the threshold", longest_run_days="longest run",
@@ -727,6 +800,50 @@ def plot_onset_outcomes(cfg, members: pd.DataFrame, configs: list[str], styles: 
         ax.set_xticks(range(len(inits)), [_start_label(i) for i in inits])
     handles = [H._patch(H._box_colors(styles.get(c, {}).get("color", "0.3"))[0], config_label(c)) for c in configs]
     handles += [H._line("k", "chance rate", lw=2.6), H._patch("0.93", f"±{tolerance_days} d")]
+    H._shared_legend(fig, handles, title)
+    return fig
+
+
+def plot_episode_structure(cfg, members: pd.DataFrame, configs: list[str], styles: dict, obs: dict, *,
+                           title=None, figsize=None):
+    """The two observed episodes verified separately and the break between them, per start and configuration:
+    (a) member fraction with an event matching the first episode, (b) the same for the sustained episode (black: the
+    chance rates), (c) member fraction with the two episodes as separate events (bars) and with one merged event,
+    no interruption (black diamonds), (d) break days below the threshold per member (dashed: ERA5). ``obs``: the
+    ERA5 onset diagnostics (``case.obs_onset``)."""
+    H = _hw_style()
+    inits = sorted(members.init.unique())
+    fig, axes = H._panel_grid(1, 4, figsize=figsize, sharex=False, dates=False, aspect=0.8, panel_width=5.0)
+    axes = axes[0]
+    width = 0.8 / max(len(configs), 1)
+    for k, c in enumerate(configs):
+        fc, ec = H._box_colors(styles.get(c, {}).get("color", "0.3"))
+        off = (k - (len(configs) - 1) / 2) * width
+        for x, init in enumerate(inits):
+            g = members[(members.config == c) & (members.init == init)]
+            if g.empty:
+                continue
+            xx = x + off
+            for ax, (m, ch) in zip(axes[:2], (("episode_matched", "episode_chance_match"), ("matched", "chance_match"))):
+                ax.bar(xx, g[m].mean(), width, color=fc, edgecolor=ec, lw=H._lw(1.2))
+                ax.plot([xx - width / 2, xx + width / 2], [g[ch].mean()] * 2, color="k", lw=H._lw(2.6))
+            axes[2].bar(xx, g.separate_episodes.mean(), width, color=fc, edgecolor=ec, lw=H._lw(1.2))
+            axes[2].plot(xx, g.merged_episodes.mean(), "D", color="k", ms=7 * H._lw(1.0))
+            axes[3].bar(xx, g.break_below_days.mean(), width, color=fc, edgecolor=ec, lw=H._lw(1.2))
+    for ax in axes[:3]:
+        ax.set_ylim(0, 1)
+    nb = obs.get("break_below_days", np.nan)
+    if np.isfinite(nb):
+        axes[3].axhline(nb, color="k", ls="--", lw=H._lw(2.0))
+        axes[3].set_ylim(0, max(nb, 1) * 1.15)
+    titles = [("(a) first episode matched", "member fraction"), ("(b) sustained episode matched", "member fraction"),
+              ("(c) two separate episodes", "member fraction"), ("(d) break days below the threshold", "days per member")]
+    for ax, (t, y) in zip(axes, titles):
+        H._style_panel(ax, cfg, t, y, dates=False, grid="y", xlabel="start")
+        ax.set_xticks(range(len(inits)), [_start_label(i) for i in inits])
+    handles = [H._patch(H._box_colors(styles.get(c, {}).get("color", "0.3"))[0], config_label(c)) for c in configs]
+    handles += [H._line("k", "chance rate", lw=2.6), H._marker("D", "k", "one merged event (no interruption)"),
+                H._line("k", "ERA5", lw=2.0, ls="--")]
     H._shared_legend(fig, handles, title)
     return fig
 

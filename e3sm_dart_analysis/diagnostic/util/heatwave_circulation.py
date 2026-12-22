@@ -35,8 +35,9 @@ from util.heatwave_case import climatologies, observed_box, region_mean
 from util.hind_case_io import cached_dataset, cached_table
 
 _A = 6.371e6                                    # Earth radius (m)
-PERIODS = ("pre", "onset", "peak")
-PERIOD_LABELS = {"pre": "pre-onset week", "onset": "onset phase", "peak": "peak day"}
+PERIODS = ("pre", "onset", "peak")   # plus the study-period windows of the case (periods)
+PERIOD_LABELS = {"pre": "week before the sustained episode", "onset": "onset phase", "peak": "peak day", "period": "study period",
+                 "spell": "first episode", "break": "below-threshold break", "late": "sustained heat"}
 ANOMALY_VARIABLES = ("Z500", "T850", "FSDS")    # climatologies kept (FSDS: also raw); the others raw
 
 
@@ -46,7 +47,10 @@ def _seed(*keys) -> int:
 
 def periods(lp) -> dict:
     peak = pd.Timestamp(lp.case.obs.peak)
-    return {"pre": lp.pre, "onset": lp.onset_phase, "peak": (peak, peak)}
+    out = {"pre": lp.pre, "onset": lp.onset_phase, "peak": (peak, peak)}
+    # the study period and its phases (the onset phase is already there; the days before the period are land only)
+    out.update({k: v for k, v in getattr(lp, "period_windows", {}).items() if k not in out and k != "preperiod"})
+    return out
 
 
 def advection(T: xr.DataArray, U: xr.DataArray, V: xr.DataArray) -> xr.DataArray:
@@ -68,7 +72,7 @@ def circulation_maps(lp) -> xr.Dataset:
     case, cfg = lp.case, lp.cfg
     p = cfg.paths
     per = periods(lp)
-    pidx = pd.Index(list(PERIODS), name="period")
+    pidx = pd.Index(list(per), name="period")
     ds = xr.Dataset()
     model = {}
     for c in lp.configs:
@@ -76,7 +80,7 @@ def circulation_maps(lp) -> xr.Dataset:
         for init in case.inits:
             f = {v: case.on_calendar(case.field(c, v), init) for v in cfg.circulation_variables}
             f["TADV"] = advection(f["T850"], f["U850"], f["V850"])
-            per_i.append(xr.Dataset({v: xr.concat([_period_mean(x, per[k]) for k in PERIODS], pidx)
+            per_i.append(xr.Dataset({v: xr.concat([_period_mean(x, per[k]) for k in per], pidx)
                                      for v, x in f.items()}).drop_vars("member").rename(member="member_index"))
         model[c] = xr.concat(per_i, pd.Index(np.array(case.inits, dtype="datetime64[ns]"), name="init"))
     for v in list(cfg.circulation_variables) + ["TADV"]:
@@ -85,12 +89,12 @@ def circulation_maps(lp) -> xr.Dataset:
            for v in cfg.circulation_variables}
     obs["TADV"] = advection(obs["T850"], obs["U850"], obs["V850"])
     for v, x in obs.items():
-        ds[f"obs_{v}"] = xr.concat([_period_mean(x, per[k]) for k in PERIODS], pidx)
+        ds[f"obs_{v}"] = xr.concat([_period_mean(x, per[k]) for k in per], pidx)
     for v in ANOMALY_VARIABLES:
         cl = climatologies(v, *cfg.obs_period, case.years, cfg.map_box, observation_root=p.observation_root,
                            amip_root=p.amip_root, amip_cases=cfg.amip_cases, land_support_dir=p.land_support_dir)
         for name in ("clim_obs", "clim_amip"):
-            ds[f"{name}_{v}"] = xr.concat([_period_mean(cl[name], per[k]) for k in PERIODS], pidx)
+            ds[f"{name}_{v}"] = xr.concat([_period_mean(cl[name], per[k]) for k in per], pidx)
     ds.attrs.update(periods=str({k: (str(a.date()), str(b.date())) for k, (a, b) in per.items()}),
                     anomalies="model against the AMIP climatology, ERA5 against its own (2001-2014 without 2012)")
     return ds
@@ -136,12 +140,12 @@ def member_table(lp, maps: xr.Dataset, ridge: xr.Dataset) -> pd.DataFrame:
 
     rz_model = ridge.Z500 - ridge.amip_clim_Z500
     rz_obs = ridge.obs_Z500 - ridge.clim_Z500
-    zo = {k: (maps.obs_Z500 - maps.clim_obs_Z500).sel(period=k).values for k in PERIODS}
+    zo = {k: (maps.obs_Z500 - maps.clim_obs_Z500).sel(period=k).values for k in per}
 
     def metrics(z_anom: dict, t_anom: dict, v850: dict, tadv: dict, fsds: dict, rz: dict, omega: dict,
                 fsds_anom: dict) -> dict:
         out = {}
-        for k in PERIODS:
+        for k in per:
             r, e = _pattern(z_anom[k], zo[k], wmap)
             clat, clon = _centroid(z_anom[k], lat, lon, wmap)
             zm = wmean(z_anom[k], wmap)
@@ -161,31 +165,34 @@ def member_table(lp, maps: xr.Dataset, ridge: xr.Dataset) -> pd.DataFrame:
             names = list(case.members[c])
             for j, name in enumerate(names):
                 sel = dict(config=c, init=init, member_index=j)
-                z = {k: (maps.Z500.sel(**sel, period=k) - maps.clim_amip_Z500.sel(period=k)).values for k in PERIODS}
-                t = {k: reg(maps.T850.sel(**sel, period=k) - maps.clim_amip_T850.sel(period=k)) for k in PERIODS}
-                v = {k: reg(maps.V850.sel(**sel, period=k)) for k in PERIODS}
-                a = {k: reg(maps.TADV.sel(**sel, period=k)) for k in PERIODS}
-                f = {k: reg(maps.FSDS.sel(**sel, period=k)) for k in PERIODS}
-                w = {k: reg(maps.OMEGA500.sel(**sel, period=k)) for k in PERIODS}
-                fa = {k: reg(maps.FSDS.sel(**sel, period=k) - maps.clim_amip_FSDS.sel(period=k)) for k in PERIODS}
-                rz = {k: float(ridge_period(rz_model.sel(config=c, init=init, member_index=j), per[k])) for k in PERIODS}
+                z = {k: (maps.Z500.sel(**sel, period=k) - maps.clim_amip_Z500.sel(period=k)).values for k in per}
+                t = {k: reg(maps.T850.sel(**sel, period=k) - maps.clim_amip_T850.sel(period=k)) for k in per}
+                v = {k: reg(maps.V850.sel(**sel, period=k)) for k in per}
+                a = {k: reg(maps.TADV.sel(**sel, period=k)) for k in per}
+                f = {k: reg(maps.FSDS.sel(**sel, period=k)) for k in per}
+                w = {k: reg(maps.OMEGA500.sel(**sel, period=k)) for k in per}
+                fa = {k: reg(maps.FSDS.sel(**sel, period=k) - maps.clim_amip_FSDS.sel(period=k)) for k in per}
+                rz = {k: float(ridge_period(rz_model.sel(config=c, init=init, member_index=j), per[k])) for k in per}
                 rows.append(dict(config=c, init=i10, member=str(name), **metrics(z, t, v, a, f, rz, w, fa)))
-    z = {k: zo[k] for k in PERIODS}
-    t = {k: reg(maps.obs_T850.sel(period=k) - maps.clim_obs_T850.sel(period=k)) for k in PERIODS}
-    v = {k: reg(maps.obs_V850.sel(period=k)) for k in PERIODS}
-    a = {k: reg(maps.obs_TADV.sel(period=k)) for k in PERIODS}
-    f = {k: reg(maps.obs_FSDS.sel(period=k)) for k in PERIODS}
-    w = {k: reg(maps.obs_OMEGA500.sel(period=k)) for k in PERIODS}
-    fa = {k: reg(maps.obs_FSDS.sel(period=k) - maps.clim_obs_FSDS.sel(period=k)) for k in PERIODS}
-    rz = {k: float(ridge_period(rz_obs, per[k])) for k in PERIODS}
+    z = {k: zo[k] for k in per}
+    t = {k: reg(maps.obs_T850.sel(period=k) - maps.clim_obs_T850.sel(period=k)) for k in per}
+    v = {k: reg(maps.obs_V850.sel(period=k)) for k in per}
+    a = {k: reg(maps.obs_TADV.sel(period=k)) for k in per}
+    f = {k: reg(maps.obs_FSDS.sel(period=k)) for k in per}
+    w = {k: reg(maps.obs_OMEGA500.sel(period=k)) for k in per}
+    fa = {k: reg(maps.obs_FSDS.sel(period=k) - maps.clim_obs_FSDS.sel(period=k)) for k in per}
+    rz = {k: float(ridge_period(rz_obs, per[k])) for k in per}
     oo = case.obs_onset
-    rows.append(dict(config="ERA5", init="", member="", **metrics(z, t, v, a, f, rz, w, fa),
-                     pre_onset_anomaly=oo["pre_onset_anomaly"], onset_phase_anomaly=oo["onset_phase_anomaly"],
-                     onset_warming=oo["onset_warming"]))
+    temps = [k for k in ("pre_onset_anomaly", "onset_phase_anomaly", "onset_warming",
+                         *[f"{w}_anomaly" for w in getattr(lp, "period_windows", {})]) if k in oo]
+    rows.append(dict(config="ERA5", init="", member="", **metrics(z, t, v, a, f, rz, w, fa), **{k: oo[k] for k in temps}))
     tab = pd.DataFrame(rows)
-    land = lp.members()[["config", "init", "member", "SM_1M_pre", "EF_ATM_pre", "SHFLX_pre", "pre_onset_anomaly",
-                         "onset_phase_anomaly", "onset_warming"]]
-    model = tab[tab.config != "ERA5"].drop(columns=["pre_onset_anomaly", "onset_phase_anomaly", "onset_warming"])
+    lm = lp.members()
+    pw = tuple(getattr(lp, "period_windows", {}))
+    land_cols = [k for k in lm.columns if k in ("SM_1M_pre", "EF_ATM_pre", "SHFLX_pre")
+                 or (pw and k.rsplit("_", 1)[-1] in pw and not k.endswith("_anomaly"))]
+    land = lm[["config", "init", "member", *land_cols, *temps]]
+    model = tab[tab.config != "ERA5"].drop(columns=temps)
     model = model.merge(land, on=["config", "init", "member"], how="left", validate="one_to_one")
     return pd.concat([model, tab[tab.config == "ERA5"]], ignore_index=True)
 
@@ -436,7 +443,7 @@ def plot_z500_maps(cfg, maps: xr.Dataset, configs, *, period: str = "onset", vma
                      fontsize=fs("title"))
     HC._hide_spare(axes, len(panels))
     cb = fig.colorbar(cf, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5)
-    cb.set_label(f"Z500 anomaly, {PERIOD_LABELS[period]} (m); contours: ERA5 +20/40/60/80 m; dashed box: ridge box",
+    cb.set_label(f"Z500 anomaly, {PERIOD_LABELS.get(period, period)} (m); contours: ERA5 +20/40/60/80 m; dashed box: ridge box",
                  fontsize=fs("label"))
     cb.ax.tick_params(labelsize=fs("tick"))
     if title:
