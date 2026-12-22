@@ -26,13 +26,11 @@ from __future__ import annotations
 
 import zlib
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import xarray as xr
 
 from configs.fcst_init_experiment_config import config_label, relabel
-from util.fcst_init_plotting import LEGEND_BOX, fig_size
 from util.heatwave_case import climatologies, observed_box, region_mean
 from util.hind_case_io import cached_dataset, cached_table
 
@@ -347,44 +345,72 @@ def ridge_conditioned(tab: pd.DataFrame, cfg, n_boot: int = 2000, min_members: i
 
 
 # ---------------------------------------------------------------------------
-# Figures
+# Figures (the s2s_heatwave_history style: cfg first, panel grid, lettered panels, one shared legend, no overall
+# title unless ``title`` is given)
 # ---------------------------------------------------------------------------
-def plot_circulation_temperature(tab: pd.DataFrame, configs, styles: dict, links: pd.DataFrame, *, title: str,
-                                 xs=("ridge_pre", "ridge_onset", "zpat_onset"), y: str = "onset_phase_anomaly"):
-    """Start-resolved: one column per start, one row per circulation metric against the onset-phase T2m anomaly,
-    every member coloured by configuration; ERA5 star; the pooled within-group r (5-95 %) in each row title."""
+def _style():
+    from util import heatwave_case as HC
+    from util import heatwave_history as H
+    return H, HC
+
+
+def _label(cfg, key: str) -> str:
+    """Axis label of ``key`` with the definition's temperature name (Tmax for CTX90) in place of T2m."""
+    H, _ = _style()
+    return METRIC_LABELS.get(key, key).replace("T2m", H.temperature_name(cfg))
+
+
+def _era5_star(H, ms=17):
+    return H._marker("*", "k", "ERA5", mfc="gold", ms=ms * 0.75)
+
+
+def plot_circulation_temperature(cfg, tab: pd.DataFrame, configs, styles: dict, links: pd.DataFrame, *,
+                                 xs=("ridge_pre", "ridge_onset", "zpat_onset"), y: str = "onset_phase_anomaly",
+                                 title=None, figsize=None):
+    """Start-resolved: one column per start, one row per circulation metric against the onset-phase temperature
+    anomaly, every member coloured by configuration; ERA5 star; the pooled within-group r (5-95 %) in the last panel
+    of each row."""
+    from util.fcst_init_plotting import fs
+    H, HC = _style()
     m, o = tab[tab.config != "ERA5"], tab[tab.config == "ERA5"].iloc[0]
     inits = sorted(m.init.unique())
-    fig, axes = plt.subplots(len(xs), len(inits), figsize=fig_size(4.2 * len(inits), 3.6 * len(xs) + 1.0),
-                             sharey=True, sharex="row", squeeze=False)
+    fig, axes = H._panel_grid(len(xs), len(inits), figsize=figsize, sharex="row", sharey=True, dates=False,
+                              aspect=0.85, panel_width=4.4)
+    k = 0
     for i, x in enumerate(xs):
         lk = links[(links.group == "pooled") & (links.x == x) & (links.y == y)]
         for j, init in enumerate(inits):
             ax = axes[i, j]
             for c in configs:
                 g = m[(m.config == c) & (m.init == init)]
-                ax.scatter(g[x], g[y], s=16, color=styles.get(c, {}).get("color"), alpha=0.75,
-                           label=config_label(c) if (i, j) == (0, 0) else None)
-            ax.plot(o[x], o[y], "*", ms=17, color="gold", mec="k", label="ERA5" if (i, j) == (0, 0) else None)
-            ax.axhline(0, color="0.8", lw=0.7)
-            ax.axvline(0 if x.startswith("ridge") else np.nan, color="0.8", lw=0.7)
-            if i == 0:
-                ax.set_title(f"start {init}", fontsize="medium")
-            if j == 0:
-                ax.set_ylabel(METRIC_LABELS.get(y, y), fontsize="small")
-            ax.set_xlabel(METRIC_LABELS.get(x, x), fontsize="small")
+                ax.scatter(g[x], g[y], s=22 * H._lw(1.0), color=styles.get(c, {}).get("color"), alpha=0.75, lw=0)
+            ax.plot(o[x], o[y], "*", ms=17 * H._lw(1.0), color="gold", mec="k", zorder=5)
+            if x.startswith("ridge"):
+                ax.axvline(0, color="0.55", lw=H._lw(1.0), zorder=1)
+            H._style_panel(ax, cfg, f"{HC._letter(k)} start {HC._start_label(init)}", _label(cfg, y) if j == 0 else "",
+                           zero=True, dates=False, xlabel=_label(cfg, x))
+            ax.tick_params(labelbottom=True)
+            k += 1
         if len(lk):
             r = lk.iloc[0]
-            axes[i, -1].text(1.02, 0.5, f"within-group r\n{r.r:+.2f}\n({r.r_lo:+.2f} to {r.r_hi:+.2f})",
-                             transform=axes[i, -1].transAxes, va="center", fontsize="small")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=6, **LEGEND_BOX)
-    fig.suptitle(title)
+            axes[i, -1].text(0.03, 0.97, f"r = {r.r:+.2f}\n({r.r_lo:+.2f} to {r.r_hi:+.2f})",
+                             transform=axes[i, -1].transAxes, va="top", ha="left", fontsize=fs("cell"),
+                             bbox=dict(fc="white", ec="0.6", lw=H._lw(0.6), alpha=0.9))
+    handles = HC._config_handles(H, configs, styles, kind="marker") + [_era5_star(H)]
+    handles.append(H._patch("white", "r: within-group r of member departures, pooled (5-95 %)", edgecolor="0.6"))
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-def plot_z500_maps(maps: xr.Dataset, configs, cfg, *, period: str = "onset", title: str, vmax: float = 90.0):
-    """Ensemble-mean Z500 anomaly (pooled over the starts) of each configuration and ERA5 for ``period``; the ridge
-    box (dashed) and the region (solid); pattern correlation with ERA5 in each title."""
+def plot_z500_maps(cfg, maps: xr.Dataset, configs, *, period: str = "onset", vmax: float = 90.0, title=None,
+                   figsize=None):
+    """Ensemble-mean Z500 anomaly (pooled over the starts) of each configuration and ERA5 for ``period`` (models
+    against the AMIP climatology, ERA5 against its own); black contours: ERA5 +20/40/60/80 m; the ridge box (dashed)
+    and the region (solid); pattern correlation with ERA5 in each title."""
+    import cartopy.crs as ccrs
+    import cartopy.feature as cfeature
+    from util.fcst_init_plotting import fs
+    H, HC = _style()
     lat, lon = maps.lat.values, maps.lon.values
     w = np.cos(np.deg2rad(lat))[:, None] * np.ones(lon.size)
     obs = (maps.obs_Z500 - maps.clim_obs_Z500).sel(period=period).values
@@ -392,105 +418,125 @@ def plot_z500_maps(maps: xr.Dataset, configs, cfg, *, period: str = "onset", tit
                                      - maps.clim_amip_Z500.sel(period=period)).values) for c in configs]
     ncol = 3
     nrow = -(-len(panels) // ncol)
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(5.4 * ncol, 3.2 * nrow + 1.0), squeeze=False)
+    fig, axes = HC._map_grid(nrow, ncol, figsize)
     lev = np.linspace(-vmax, vmax, 19)
-    for ax, (name, a) in zip(axes.flat, panels):
-        cf = ax.contourf(lon - 360, lat, a, levels=lev, cmap="RdBu_r", extend="both")
-        ax.contour(lon - 360, lat, obs, levels=[20, 40, 60, 80], colors="k", linewidths=0.6)
+    pc = ccrs.PlateCarree()
+    cf = None
+    for k, (ax, (name, a)) in enumerate(zip(axes.flat, panels)):
+        cf = ax.contourf(lon, lat, a, levels=lev, cmap="RdBu_r", extend="both", transform=pc)
+        ax.contour(lon, lat, obs, levels=[20, 40, 60, 80], colors="k", linewidths=H._lw(0.8), transform=pc)
+        ax.coastlines(lw=0.6)
+        ax.add_feature(cfeature.STATES, lw=0.35, edgecolor="0.5")
         for box, ls in ((cfg.ridge_box, "--"), (cfg.region, "-")):
             (a0, a1), (o0, o1) = box["lat"], box["lon"]
-            ax.plot(np.array([o0, o1, o1, o0, o0]) - 360, [a0, a0, a1, a1, a0], ls, color="0.2", lw=1)
+            ax.plot([o0, o1, o1, o0, o0], [a0, a0, a1, a1, a0], ls, color="k", lw=H._lw(1.4), transform=pc)
+        ax.set_extent([float(lon.min()), float(lon.max()), float(lat.min()), float(lat.max())], pc)
         r = "" if name == "ERA5" else f", r = {_pattern(a, obs, w)[0]:+.2f}"
-        ax.set_title(("ERA5" if name == "ERA5" else config_label(name)) + r, fontsize="medium")
-        ax.set_aspect(1.25)
-    for ax in list(axes.flat)[len(panels):]:
-        ax.set_visible(False)
-    fig.colorbar(cf, ax=axes, shrink=0.8, label=f"Z500 anomaly, {PERIOD_LABELS[period]} (m); black: ERA5 +20/40/60/80 m")
-    fig.suptitle(title)
+        ax.set_title(f"{HC._letter(k)} " + ("ERA5" if name == "ERA5" else config_label(name)) + r, loc="left",
+                     fontsize=fs("title"))
+    HC._hide_spare(axes, len(panels))
+    cb = fig.colorbar(cf, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5)
+    cb.set_label(f"Z500 anomaly, {PERIOD_LABELS[period]} (m); contours: ERA5 +20/40/60/80 m; dashed box: ridge box",
+                 fontsize=fs("label"))
+    cb.ax.tick_params(labelsize=fs("tick"))
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
     return fig
 
 
-def plot_circulation_summary(summary: pd.DataFrame, configs, styles: dict, *, title: str, metrics=SUMMARY_METRICS):
-    """Start-resolved ensemble means of each metric (one marker per start) against ERA5 (dashed)."""
+def plot_circulation_summary(cfg, summary: pd.DataFrame, configs, styles: dict, *, metrics=SUMMARY_METRICS,
+                             title=None, figsize=None):
+    """Start-resolved ensemble means of each metric (one marker per start, coloured by configuration) against ERA5
+    (black line)."""
+    H, HC = _style()
     ncol = 5
     nrow = -(-len(metrics) // ncol)
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(3.8 * ncol, 3.2 * nrow + 1.0), squeeze=False)
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=True, dates=False, aspect=0.65, panel_width=5.4)
     o = summary[summary.config == "ERA5"].iloc[0]
     m = summary[summary.config != "ERA5"]
     inits = sorted(m.init.unique())
-    marks = dict(zip(inits, ("o", "s", "^", "v")))
-    for ax, k in zip(axes.flat, metrics):
+    marks = dict(zip(inits, HC.START_MARKERS))
+    for k, (ax, key) in enumerate(zip(axes.flat, metrics)):
         for i, c in enumerate(configs):
-            for init in inits:
-                v = m[(m.config == c) & (m.init == init)][k]
-                ax.plot(i, v, marks[init], color=styles.get(c, {}).get("color"), ms=6,
-                        label=init if (i == 0 and k == metrics[0]) else None)
-        ax.axhline(o[k], color="k", ls="--", lw=1.2)
-        ax.set_xticks(range(len(configs)))
-        ax.set_xticklabels([config_label(c) for c in configs], rotation=45, ha="right", fontsize="x-small")
-        ax.set_title(METRIC_LABELS.get(k, k), fontsize="small", loc="left")
-    for ax in list(axes.flat)[len(metrics):]:
-        ax.set_visible(False)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=4, title="start (marker); dashed: ERA5",
-               **LEGEND_BOX)
-    fig.suptitle(title)
+            for j, init in enumerate(inits):
+                v = m[(m.config == c) & (m.init == init)][key]
+                ax.plot(i + (j - (len(inits) - 1) / 2) * 0.14, v, marks[init], color=styles.get(c, {}).get("color"),
+                        ms=8 * H._lw(1.0), mec="k", mew=H._lw(0.4))
+        ax.axhline(o[key], color="k", lw=H._lw(2.0))
+        H._style_panel(ax, cfg, f"{HC._letter(k)} {_label(cfg, key)}", "", dates=False, grid="y")
+        ax.set_xticks(range(len(configs)), [config_label(c) for c in configs], rotation=40, ha="right")
+    HC._hide_spare(axes, len(metrics))
+    for k in range(len(metrics)):
+        if k + ncol >= len(metrics):
+            axes.flat[k].tick_params(labelbottom=True)
+    handles = [H._marker(marks[i], "0.4", f"start {HC._start_label(i)}") for i in inits]
+    handles += [H._line("k", "ERA5", lw=2.0)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-def plot_ridge_conditioned(tab: pd.DataFrame, counts: pd.DataFrame, inter: pd.DataFrame, cfg, configs, styles: dict, *,
-                           title: str, index: str = "ridge_onset"):
-    """Exploratory. Left: onset-phase ridge anomaly of every member by configuration (markers by start), the
-    predefined criterion (dashed) and ERA5 (star), with the count of members meeting it. Right: for each land
-    contrast, onset-phase T2m against the ridge for the two configurations, with fits over the overlapping range."""
+def plot_ridge_conditioned(cfg, tab: pd.DataFrame, counts: pd.DataFrame, inter: pd.DataFrame, configs, styles: dict, *,
+                           index: str = "ridge_onset", title=None, figsize=None):
+    """Exploratory. (a) onset-phase ridge index of every member by configuration (markers by start), the predefined
+    criterion (dashed) and ERA5 (star), with the count of members meeting it. Next panels: for each land contrast,
+    onset-phase temperature against the ridge for the two configurations, with fits over the overlapping range
+    (grey) and the land effect and land x ridge interaction (5-95 %)."""
+    from util.fcst_init_plotting import fs
+    H, HC = _style()
     m, o = tab[tab.config != "ERA5"], tab[tab.config == "ERA5"].iloc[0]
     pairs = [(n, a, b) for n, (a, b) in cfg.land_contrasts.items() if a in configs and b in configs]
-    fig, axes = plt.subplots(1, 1 + len(pairs), figsize=fig_size(5.2 * (1 + len(pairs)), 4.8), squeeze=False)
-    ax = axes[0, 0]
+    fig, axes = H._panel_grid(1, 1 + len(pairs), figsize=figsize, sharex=False, dates=False, aspect=0.85,
+                              panel_width=6.0)
+    axes = axes[0]
+    ax = axes[0]
     inits = sorted(m.init.unique())
-    marks = dict(zip(inits, ("o", "s", "^", "v")))
+    marks = dict(zip(inits, HC.START_MARKERS))
     thr = float(counts.threshold_m.iloc[0])
     for i, c in enumerate(configs):
         for j, init in enumerate(inits):
             v = m[(m.config == c) & (m.init == init)][index]
-            ax.scatter(np.full(v.size, i + (j - 1.5) * 0.12), v, s=10, marker=marks[init],
-                       color=styles.get(c, {}).get("color"), alpha=0.7)
+            ax.scatter(np.full(v.size, i + (j - 1.5) * 0.13), v, s=18 * H._lw(1.0), marker=marks[init],
+                       color=styles.get(c, {}).get("color"), alpha=0.7, lw=0)
         n = counts[counts.config == c]
-        ax.text(i, 0.98, f"{int(n.ridge_members.sum())}/{int(n.members.sum())}",   # members meeting the criterion
-                transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize="small")
-    ax.axhline(thr, color="k", ls="--", lw=1)
-    ax.plot(len(configs) - 0.5, float(o[index]), "*", ms=16, color="gold", mec="k")
-    ax.set_xticks(range(len(configs)))
-    ax.set_xticklabels([config_label(c) for c in configs], rotation=45, ha="right", fontsize="small")
-    ax.set_ylabel(METRIC_LABELS[index])
-    ax.set_ylim(top=ax.get_ylim()[1] + 0.12 * np.ptp(ax.get_ylim()))   # room for the counts
-    ax.set_title(f"members reaching {cfg.ridge_fraction:.0%} of ERA5 (dashed); star: ERA5", fontsize="small")
-    for ax, (name, a, b) in zip(axes[0, 1:], pairs):
+        ax.text(i, 0.98, f"{int(n.ridge_members.sum())}/{int(n.members.sum())}",
+                transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=fs("cell"))
+    ax.axhline(thr, color="k", ls="--", lw=H._lw(1.4))
+    ax.plot(len(configs) - 0.4, float(o[index]), "*", ms=17 * H._lw(1.0), color="gold", mec="k")
+    ax.set_ylim(top=ax.get_ylim()[1] + 0.14 * np.ptp(ax.get_ylim()))   # room for the counts
+    short = {"ridge_onset": "ridge index, onset (m)", "ridge_eddy_onset": "eddy ridge index, onset (m)"}
+    H._style_panel(ax, cfg, f"(a) members reaching {cfg.ridge_fraction:.0%} of ERA5", short.get(index, index),
+                   dates=False, grid="y")
+    ax.set_xticks(range(len(configs)), [config_label(c) for c in configs], rotation=40, ha="right")
+    for k, (ax, (name, a, b)) in enumerate(zip(axes[1:], pairs), start=1):
         for c in (a, b):
             g = m[m.config == c]
-            col = styles.get(c, {}).get("color")
-            ax.scatter(g[index], g.onset_phase_anomaly, s=12, color=col, alpha=0.6, label=config_label(c))
+            ax.scatter(g[index], g.onset_phase_anomaly, s=18 * H._lw(1.0), color=styles.get(c, {}).get("color"),
+                       alpha=0.6, lw=0)
         r = inter[inter.contrast == name]
         if len(r) and "overlap" in r and r.note.iloc[0] == "":
             lo, hi = (float(x.replace(" m", "")) for x in r.overlap.iloc[0].split(" to "))
             for c in (a, b):
                 g = m[(m.config == c) & (m[index] >= lo) & (m[index] <= hi)]
                 if len(g) > 5:
-                    k = np.polyfit(g[index], g.onset_phase_anomaly, 1)
+                    kk = np.polyfit(g[index], g.onset_phase_anomaly, 1)
                     xx = np.array([lo, hi])
-                    ax.plot(xx, np.polyval(k, xx), color=styles.get(c, {}).get("color"), lw=2)
-            ax.axvspan(lo, hi, color="0.92", zorder=0)
+                    ax.plot(xx, np.polyval(kk, xx), color=styles.get(c, {}).get("color"), lw=H._lw(2.6))
+            ax.axvspan(lo, hi, color="0.92", zorder=0, lw=0)
             rr = r.iloc[0]
-            ax.set_title(f"{name}\nland {rr.land_effect_K:+.2f} K ({rr.land_lo:+.2f} to {rr.land_hi:+.2f}); "
-                         f"x ridge {rr.interaction_K_per_10m:+.2f} K/10 m ({rr.inter_lo:+.2f} to {rr.inter_hi:+.2f})",
-                         fontsize="x-small")
-        else:
-            ax.set_title(name, fontsize="small")
-        ax.plot(float(o[index]), o.onset_phase_anomaly, "*", ms=16, color="gold", mec="k")
-        ax.axvline(thr, color="k", ls="--", lw=0.8)
-        ax.set_xlabel(METRIC_LABELS[index], fontsize="small")
-        ax.set_ylabel(METRIC_LABELS["onset_phase_anomaly"], fontsize="small")
-        ax.legend(frameon=False, fontsize="x-small")
-    fig.suptitle(title)
+            ax.text(0.03, 0.97, f"{config_label(a)} - {config_label(b)}\nland {rr.land_effect_K:+.2f} K "
+                                f"({rr.land_lo:+.2f} to {rr.land_hi:+.2f})\nx ridge {rr.interaction_K_per_10m:+.2f} "
+                                f"K/10 m ({rr.inter_lo:+.2f} to {rr.inter_hi:+.2f})",
+                    transform=ax.transAxes, va="top", ha="left", fontsize=fs("cell"),
+                    bbox=dict(fc="white", ec="0.6", lw=H._lw(0.6), alpha=0.9))
+        ax.plot(float(o[index]), o.onset_phase_anomaly, "*", ms=17 * H._lw(1.0), color="gold", mec="k", zorder=5)
+        ax.axvline(thr, color="k", ls="--", lw=H._lw(1.0))
+        H._style_panel(ax, cfg, f"{HC._letter(k)} {relabel(name)}", _label(cfg, "onset_phase_anomaly"),
+                       dates=False, xlabel=_label(cfg, index))
+    handles = HC._config_handles(H, configs, styles, kind="marker")
+    handles += [_era5_star(H), H._line("k", f"criterion: {cfg.ridge_fraction:.0%} of ERA5", ls="--", lw=1.4),
+                H._patch("0.92", "overlapping ridge range (fits)")]
+    handles += [H._marker(marks[i], "0.4", f"start {HC._start_label(i)}") for i in inits]
+    H._shared_legend(fig, handles, title)
     return fig
 
 

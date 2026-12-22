@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import zlib
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -236,14 +235,16 @@ _TERM_COLORS = {"A": "#d95f02", "L": "#1b9e77", "I": "#7570b3", "total": "k"}
 _CONTRAST_COLOR = "#a6761d"
 
 
-def plot_attribution(att: pd.DataFrame, cfg, metrics=SYNTHESIS_METRICS, *, design: str = "lnd_vs_atm", title=None):
-    """One panel per metric: A, L, I and the total of ``design`` and the single contrasts, each start (small grey)
-    and the mean of the starts (large, 90 %)."""
+def plot_attribution(cfg, att: pd.DataFrame, metrics=SYNTHESIS_METRICS, *, design: str = "lnd_vs_atm",
+                     contrasts: bool = True, title=None, figsize=None):
+    """One panel per metric: A, L, I and the total of ``design`` and (``contrasts``) the single contrasts, each start
+    (small grey) and the mean of the starts (large, 90 %). Leave the contrasts out when one of them is the design's
+    total (the strategy design: E3SM-DART/DART - E3SM-ERA5/DATM)."""
     metrics = [m for m in metrics if m[0] in set(att.metric)]
     ncol = 4
     nrow = -(-len(metrics) // ncol)
-    fig, axes = _panel_grid(nrow, ncol, sharex=True, dates=False, aspect=0.62)
-    terms = list(TERMS) + [t for t in att[att.design == "contrast"].term.unique()]
+    fig, axes = _panel_grid(nrow, ncol, figsize=figsize, sharex=True, dates=False, aspect=0.62)
+    terms = list(TERMS) + ([t for t in att[att.design == "contrast"].term.unique()] if contrasts else [])
     for k, (col, label, units) in enumerate(metrics):
         ax = axes.flat[k]
         for i, term in enumerate(terms):
@@ -267,16 +268,18 @@ def plot_attribution(att: pd.DataFrame, cfg, metrics=SYNTHESIS_METRICS, *, desig
         if k + ncol >= len(metrics):
             axes.flat[k].tick_params(labelbottom=True)
     handles = [_marker("o", _TERM_COLORS[t], TERM_LABELS[t], ms=11) for t in TERMS]
-    handles += [_marker("o", _CONTRAST_COLOR, "E3SM-DART/DART - E3SM-ERA5/DATM", ms=11),
-                _marker(".", "0.55", "one start", ms=9), _line("k", "mean of starts, 90 %", lw=1.8)]
+    if contrasts:
+        handles.append(_marker("o", _CONTRAST_COLOR, "E3SM-DART/DART - E3SM-ERA5/DATM", ms=11))
+    handles += [_marker(".", "0.55", "one start", ms=9), _line("k", "mean of starts, 90 %", lw=1.8)]
     _shared_legend(fig, handles, title)
     return fig
 
 
-def plot_relations(coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: dict, cfg, *, title=None):
+def plot_relations(cfg, coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: dict, *, title=None, figsize=None):
     """(a) Standardized coefficients of the onset-phase temperature (K per within-SD), pooled and per configuration;
     (b) variance explained as the predictors are added."""
-    fig, axes = _panel_grid(1, 2, dates=False, aspect=0.62, sharex=False, width_ratios=[1.6, 1])
+    from util.heatwave_history import temperature_name
+    fig, axes = _panel_grid(1, 2, figsize=figsize, dates=False, aspect=0.62, sharex=False, width_ratios=[1.6, 1])
     ax = axes[0, 0]
     preds = list(dict.fromkeys(coefs.predictor))
     groups = ["pooled", *[c for c in configs if c in set(coefs.group)]]
@@ -289,14 +292,14 @@ def plot_relations(coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: dict,
                     lw=_lw(1.6))
     ax.set_xticks(range(len(preds)))
     ax.set_xticklabels([PREDICTOR_LABELS.get(p, p).replace(" (", "\n(") for p in preds])
-    _style_panel(ax, cfg, "(a) Onset-phase T per within-SD of each predictor", "K", zero=True, dates=False)
+    _style_panel(ax, cfg, f"(a) onset-phase {temperature_name(cfg)} per within-SD of each predictor", "K", zero=True, dates=False)
     ax = axes[0, 1]
     ax.bar(range(len(r2)), r2.r2_added, color="0.55", edgecolor="k", lw=_lw(0.8))
     ax.plot(range(len(r2)), r2.r2, "o-", color="k", lw=_lw(1.8), ms=9 * _lw(1.0))
     ax.set_xticks(range(len(r2)))
     ax.set_xticklabels(["+" + PREDICTOR_LABELS.get(p, p).split(" (")[0] for p in r2.added], rotation=30, ha="right")
     ax.set_ylim(0, 1)
-    _style_panel(ax, cfg, "(b) Variance explained (pooled)", "fraction", dates=False)
+    _style_panel(ax, cfg, "(b) variance explained (pooled)", "fraction", dates=False)
     handles = [_marker("o", "k", "pooled", ms=11)] + [_marker("s", styles.get(c, {}).get("color", "0.4"), config_label(c), ms=8)
                                                       for c in groups[1:]]
     handles += [_patch("0.55", "added by the predictor"), _line("k", "cumulative", lw=1.8)]
@@ -304,14 +307,15 @@ def plot_relations(coefs: pd.DataFrame, r2: pd.DataFrame, configs, styles: dict,
     return fig
 
 
-def plot_synthesis(res: pd.DataFrame, brk: pd.DataFrame, configs, cfg, *, control: str = "CLIM_BASE", title=None):
+def plot_synthesis(cfg, res: pd.DataFrame, brk: pd.DataFrame, configs, *, control: str = "CLIM_BASE", title=None,
+                   figsize=None):
     """Onset-phase temperature error against ERA5 per configuration (mean of the starts): the error under the three
     references (none, amip, control-based), and the `amip` error split into the ridge, EF, shortwave (beyond ridge
     and EF) parts and what is left; the drift-free control (for which `amip` is exact) first."""
     order = [control] + [c for c in configs if c != control]
     order = [c for c in order if c in set(res.config)]
-    from util.heatwave_history import PANEL_WIDTH
-    fig, axes = _panel_grid(1, 1, dates=False, aspect=0.42, panel_width=2.0 * PANEL_WIDTH)
+    from util.heatwave_history import PANEL_WIDTH, temperature_name
+    fig, axes = _panel_grid(1, 1, figsize=figsize, dates=False, aspect=0.42, panel_width=2.0 * PANEL_WIDTH)
     ax = axes[0, 0]
     r = res[res.init == "mean of starts"].set_index("config")
     b = brk[brk.init == "mean of starts"]
@@ -333,8 +337,8 @@ def plot_synthesis(res: pd.DataFrame, brk: pd.DataFrame, configs, cfg, *, contro
                         for c in order])
     lo = min(b.error.min(), (r[[p[0] for p in parts]].clip(upper=0).sum(1)).min())
     ax.set_ylim(lo - 0.4, 0.3)
-    _style_panel(ax, cfg, "Onset-phase T error against ERA5 and its parts (mean of the starts)", "K", zero=True,
-                 dates=False)
+    _style_panel(ax, cfg, "", f"onset-phase {temperature_name(cfg)}, model - ERA5 (K)", zero=True, dates=False,
+                 grid="y")
     handles = [_marker("^", "k", "error, none (no bias carried)", mfc="w", ms=10),
                _marker("s", "k", "error, amip (AMIP bias carried)", ms=10),
                _marker("o", "k", "error, control-based (all excess = drift)", mfc="w", ms=10)]
@@ -481,14 +485,14 @@ def _daily_anomalies(days: pd.DataFrame, base):
 _PRODUCT_STYLE = {"ERA5": dict(color="k", marker="o"), "CERES": dict(color="#e66101", marker="s")}
 
 
-def plot_shortwave_check(monthly: pd.DataFrame, summary: pd.DataFrame, daily: pd.DataFrame, cfg, *, target: int = 2012,
-                         month: int = 6, windows: dict | None = None, title=None):
+def plot_shortwave_check(cfg, monthly: pd.DataFrame, summary: pd.DataFrame, daily: pd.DataFrame, *, target: int = 2012,
+                         month: int = 6, windows: dict | None = None, title=None, figsize=None):
     """(a, b) ERA5 against CERES regional shortwave anomaly in ``month`` of every year (all-sky, clear-sky; the target
     year a star); (c) the target year's monthly anomalies by product and sky; (d) the ERA5 daily anomaly of the target
     year and of CERES SYN1deg-Day when present (else the CERES monthly anomaly as steps), onset windows shaded.
     Panels (a)-(c) use CERES EBAF (monthly)."""
     import calendar as cal
-    fig, axes = _panel_grid(2, 2, dates=False, sharex=False, aspect=0.8)
+    fig, axes = _panel_grid(2, 2, figsize=figsize, dates=False, sharex=False, aspect=0.8)
     for ax, sky, letter in ((axes[0, 0], "all", "a"), (axes[0, 1], "clear", "b")):
         g = monthly[(monthly.month == month) & (monthly.sky == sky)].pivot(index="year", columns="product",
                                                                             values="anomaly")

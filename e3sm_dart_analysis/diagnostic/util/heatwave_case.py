@@ -621,7 +621,7 @@ def plot_lead_scores(cfg, scores: pd.DataFrame, configs: list[str], styles: dict
                         color=styles.get(c, {}).get("color", "0.3"))
             H._style_panel(ax, cfg, f"{_letter(k)} start {_start_label(init)}", ylab if j == 0 else "",
                            zero=col == "ens_mean_error", dates=False, grid="y")
-            ax.set_xticks(range(len(wins)), [str(w).replace("week", "wk").replace("weeks", "wk") for w in wins],
+            ax.set_xticks(range(len(wins)), [str(w).replace("weeks", "wk").replace("week", "wk") for w in wins],
                           rotation=40, ha="right")
             k += 1
     handles = _config_handles(H, configs, styles) + [H._patch("0.9", "windows with event days")]
@@ -871,7 +871,38 @@ def plot_maps_by_start(cfg, obs_map: xr.DataArray, maps: dict, region: dict, *, 
     return fig
 
 
+def plot_threshold_sensitivity(cfg, p_event: pd.DataFrame, configs: list[str], inits, *, title=None, figsize=None):
+    """Event probability per start for every threshold choice (``p_event``: index (reference, threshold), columns
+    (config, init)): one row per anomaly reference, one column per configuration; ERA5 thresholds coloured by choice,
+    the coupled model's own threshold height in black."""
+    H = _hw_style()
+    refs = list(dict.fromkeys(p_event.index.get_level_values("reference")))
+    labels = list(dict.fromkeys(p_event.index.get_level_values("threshold")))
+    era5 = [lab for lab in labels if not lab.startswith("model")]
+    colors = dict(zip(era5, plt.cm.viridis(np.linspace(0, 0.85, max(len(era5), 1)))))
+    fig, axes = H._panel_grid(len(refs), len(configs), figsize=figsize, sharex=True, sharey=True, dates=False,
+                              aspect=0.8, panel_width=4.4)
+    k = 0
+    for r, ref in enumerate(refs):
+        for j, c in enumerate(configs):
+            ax = axes[r, j]
+            for lab, row in p_event.loc[ref][c].iterrows():
+                model = lab.startswith("model")
+                ax.plot(range(len(row)), row.values, marker="s" if model else "o", color="k" if model else colors[lab],
+                        lw=H._lw(2.6 if model else 1.6), ms=(8 if model else 6) * H._lw(1.0), zorder=4 if model else 3)
+            H._style_panel(ax, cfg, f"{_letter(k)} {config_label(c)}, {ref}", "event probability" if j == 0 else "",
+                           dates=False, grid="y", xlabel="start" if r == len(refs) - 1 else "")
+            ax.set_xticks(range(len(inits)), [_start_label(i) for i in inits], rotation=30, ha="right")
+            ax.set_ylim(-0.05, 1.05)
+            k += 1
+    handles = [H._line(colors[lab], f"ERA5 threshold {lab}", marker="o", lw=1.6) for lab in era5]
+    handles += [H._line("k", "coupled model's own threshold height", marker="s", lw=2.6)]
+    H._shared_legend(fig, handles, title)
+    return fig
+
+
 __all__ = ["to_box", "region_weights", "region_mean", "calendar", "coverage_table", "model_box", "observed_box",
            "climatologies", "percentile_threshold", "runs", "observed_events", "heat_metrics", "crps_ensemble",
            "lead_window_scores", "bootstrap_contrast", "plot_coverage", "plot_series", "plot_metrics", "plot_by_start",
-           "plot_lead_scores", "plot_event_probability", "plot_contrasts", "plot_maps", "plot_maps_by_start"]
+           "plot_lead_scores", "plot_event_probability", "plot_contrasts", "plot_threshold_sensitivity", "plot_maps",
+           "plot_maps_by_start"]

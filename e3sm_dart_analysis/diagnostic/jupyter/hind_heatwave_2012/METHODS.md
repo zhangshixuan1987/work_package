@@ -344,7 +344,7 @@ at day 1), not between the two analysed land states.
 * The 31 May land-state exchange already in the matrix shows no persistent DART-land signal. By the criterion above,
   a new restart swap is not warranted. The model's antecedent rain and flux bias is the larger obstacle to the onset.
 
-*Start-resolved* (daily-mean windows; `pathway_contrasts_by_start.csv`, figure `pathway_contrasts_by_start.png`; each start separately
+*Start-resolved* (daily-mean windows; `pathway_contrasts_by_start.csv`, figure `pathway_contrasts_by_start.pdf`; each start separately
 with 5-95 % member-resampling intervals, which are conditional ensemble-sampling uncertainty for this one event, not
 uncertainty across independent events; the mean of the starts is descriptive, with the number of starts sharing its
 sign). Rain is also compared over the common calendar period 31 May-19 June:
@@ -386,7 +386,7 @@ on the observed dates (tested in section 5).
 ## 4c. Onset fidelity: the first analysis (notebook 12)
 
 What each configuration captures decides which question the experiments can answer; it is not a pass/fail gate.
-Member-level and ensemble, `amip` reference (`onset_fidelity.csv`, `onset_fidelity.png`; T2m rows, the Z500 and land rows do not depend on it):
+Member-level and ensemble, `amip` reference (`onset_fidelity.csv`, `onset_fidelity.pdf`; T2m rows, the Z500 and land rows do not depend on it):
 
 Daily maximum (CTX90; pre-onset 16-22 June, onset phase 23-28 June); daily mean [CTM90] in the last column.
 
@@ -475,7 +475,7 @@ With the daily-maximum windows the land contrast is still significant in the ons
 between configurations (steeper with the DART atmosphere and the climatological land, +0.0014 per kg m-2; flatter
 with the DART land, -0.0014; both significant), evaporative fraction -> sensible heat is steeper under E3SM-DART/DART than
 E3SM-DART/CLIM (-11 W m-2 per unit EF). Because the configurations sample different soil-water ranges (raw scatter,
-`relationship_scatter.png`), the slopes are recompared only over the overlapping 5-95 % range of absolute soil water
+`relationship_scatter.pdf`), the slopes are recompared only over the overlapping 5-95 % range of absolute soil water
 (`relationship_overlap.csv`; start fixed effects): the single-change differences of the soil water -> EF slope are
 no longer significant there (E3SM-CLIM/DART - E3SM-CLIM/CLIM -0.0016, E3SM-DART/CLIM - E3SM-CLIM/CLIM +0.0015 per kg m-2), while
 E3SM-DART/DART stays flatter than both single changes (-0.0025 to -0.0028, significant) and has a weaker soil water ->
@@ -561,8 +561,8 @@ outcome), so step 3 generates hypotheses.
 * *No configuration develops the observed circulation.* ERA5 onset phase: ridge +39 m, eddy ridge +52 m under
   CONUS-wide heights 8 m below normal, T850 +5.7 K, V850 4.1 m s-1, shortwave 333 W m-2, T2m +5.7 K [ridge +38,
   eddy +40 m, T850 +7.1 K, shortwave 323 W m-2, T2m +5.3 K]. Ensemble means per start: ridge -44 to +35 m, eddy
-  ridge -6 to +21 m, Z500 pattern correlation with ERA5 -0.11 to 0.30, T850 +0.4 to +2.7 K, shortwave 287-305
-  W m-2, T2m +1.3 to +3.9 K. Temperature advection is close to ERA5 (-1.2 to +0.1 vs -0.9 K day-1): the deficit is
+  ridge -5 to +22 m, Z500 pattern correlation with ERA5 -0.10 to 0.31, T850 +0.5 to +2.8 K, shortwave 287-305
+  W m-2, T2m -0.1 to +2.5 K [+0.2 to +1.8 K]. Temperature advection is close to ERA5 (-1.2 to +0.1 vs -0.9 K day-1): the deficit is
   in the ridge and the cloud / shortwave, not in the advection. Subsidence: ERA5 +31 hPa day-1 on the onset phase
   [+5], every configuration mean ascent (-10 to -13 [-6 to -11] hPa day-1); shortwave anomaly ERA5 +54 W m-2 [+43],
   configurations +5 to +10 [+6 to +12] (against the interpolated monthly climatologies; ERA5 +44 [+34.5] against a
@@ -758,7 +758,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   0.01, root-zone water 1.5 kg m-2) for L to be detectable, consistent with bridge 1; the information design's land
   effect is therefore about having a dry 2012 land at all, not about which 2012 land analysis. With the daily mean the
   DART atmosphere raises the match rate (+0.14) and the pre-onset sensible heat but dims the onset (-4.3 W m-2), and
-  its total is 0.5 K colder. Figure `synthesis_attribution_strategy.png` (strategy tree); its relations and bridge 3
+  its total is 0.5 K colder. Figure `synthesis_attribution_strategy.pdf` (strategy tree); its relations and bridge 3
   pool the 7 configurations and are not used (the main tree's 5-configuration ones stand).
 * **Member relations** (`member_relations`; 400 members, departures from their configuration-and-start mean).
   Onset-phase T per within-SD: eddy ridge +1.15 K (1.06-1.25) [+1.03], shortwave anomaly +1.51 (1.40-1.63) [+0.94],
@@ -776,7 +776,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   +0.55 K under `amip` (+0.16 K for the drift-free control); with the daily mean 1.3-1.7 K is left (the shortwave
   acts mainly on the afternoon maximum; the night-time part of the daily-mean deficit is not explained by these
   predictors).
-* **Satellite check of the observed shortwave** (step 4 of 16, `synthesis_shortwave_check.png`,
+* **Satellite check of the observed shortwave** (step 4 of 16, `synthesis_shortwave_check.pdf`,
   `shortwave_check_*.csv`, `bridge3_residual_ceres.csv`; region land; anomalies against 2001-2014 without 2012).
   *Monthly* (CERES EBAF Ed4.1, 2001-2018): ERA5's surface downward shortwave anomalies follow CERES (June r = 0.94,
   May 0.96, July 0.94); June 2012 is the sunniest June of 2001-2018 in both, +29 W m-2 in ERA5 against +32 in CERES
@@ -800,7 +800,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   `amip`, -0.20 to -0.05 K under `control-based` [-1.7 to -2.0 / -1.9 to -2.1 K]. With the daily maximum the
   shortwave deficit still accounts for the whole residual; with the daily mean it accounts for less than with ERA5,
   and about 2 K of night-time deficit is left unexplained.
-* **Synthesis** (`synthesis_onset_error.png`). The onset-phase Tmax shortfall of 4.0-5.2 K against ERA5 is, in the
+* **Synthesis** (`synthesis_onset_error.pdf`). The onset-phase Tmax shortfall of 4.0-5.2 K against ERA5 is, in the
   model's own sensitivities, about 60 % the missed ridge (55-64 %), 4-8 % the too-wet surface and about 40 % the
   missed clear-sky shortwave beyond the ridge (37-45 %); nothing substantial is left [daily mean: 39-46 %, 4-7 %,
   17-19 %, 31-36 % left]. Initialization moves the first two only slightly: DART land closes about half of
@@ -837,11 +837,11 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 | 4 | Circulation on the observed dates and onset T2m, start by start; circulation-conditioned land response | 14, section 5 |
 | 4b | Expected land effect and error decomposition from the model's own onset sensitivity | 15, section 5b |
 | 5 | Soil moisture and surface energy budget (SM, LH, SH, ET, EF) | `hind_lead_eval` 04, 05; section 6 |
-| 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.png`) | 15, section 5b |
-| 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.png`); member relations (`synthesis_relations.png`) | 16, section 7 |
-| 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.png`) | 16, section 7 |
-| S1 | Strategy-design attribution: A, L, I, total per start and mean (`synthesis_attribution_strategy.png`, `figure/hind_heatwave_2012_strategy/`) | 16 (strategy group), section 7 |
-| 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.png`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.png`) | 16, section 7 |
+| 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.pdf`) | 15, section 5b |
+| 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.pdf`); member relations (`synthesis_relations.pdf`) | 16, section 7 |
+| 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.pdf`) | 16, section 7 |
+| S1 | Strategy-design attribution: A, L, I, total per start and mean (`synthesis_attribution_strategy.pdf`, `figure/hind_heatwave_2012_strategy/`) | 16 (strategy group), section 7 |
+| 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.pdf`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.pdf`) | 16, section 7 |
 
 ## 9. Status and order of work
 

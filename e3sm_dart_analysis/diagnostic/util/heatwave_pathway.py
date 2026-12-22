@@ -31,7 +31,6 @@ import pandas as pd
 import xarray as xr
 
 from configs.fcst_init_experiment_config import config_label, relabel
-from util.fcst_init_plotting import LEGEND_BOX, fig_size
 from util.heatwave_case import calendar, observed_box
 
 
@@ -205,44 +204,63 @@ class EarlyVerification:
         return pd.DataFrame(rows)
 
 
-def plot_rmse_by_window(scores: pd.DataFrame, variables, configs, styles: dict, *, domain: str, title: str):
-    """RMSE of the ensemble mean (solid) and member spread (dashed) pooled over the starts, per window."""
+def _window_label(w: str) -> str:
+    return w.replace("days ", "d")
+
+
+def plot_rmse_by_window(cfg, scores: pd.DataFrame, variables, configs, styles: dict, *, domain: str, title=None,
+                        figsize=None):
+    """RMSE of the ensemble mean (solid, markers) and member spread (dashed) pooled over the starts, per window;
+    * marks a reference independent of both initializations."""
+    from util import heatwave_history as H
+    from util.heatwave_case import _letter
     s = scores[scores.domain == domain]
     wins = list(dict.fromkeys(s.window))
     ncol = 4
     nrow = int(np.ceil(len(variables) / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.2 * ncol, 3.0 * nrow + 0.8), squeeze=False)
-    for ax, v in zip(axes.flat, variables):
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=True, dates=False, aspect=0.7, panel_width=4.6)
+    for k, (ax, v) in enumerate(zip(axes.flat, variables)):
         for c in configs:
             g = s[(s.variable == v) & (s.config == c)].groupby("window", sort=False)
-            r = np.sqrt(g.mse.mean()).reindex(wins)
-            sp = np.sqrt(g["var"].mean()).reindex(wins)
-            st = styles.get(c, {})
-            ax.plot(range(len(wins)), r.values, "-o", color=st.get("color"), ms=4, label=config_label(c))
-            ax.plot(range(len(wins)), sp.values, "--", color=st.get("color"), lw=1)
+            col = styles.get(c, {}).get("color")
+            ax.plot(range(len(wins)), np.sqrt(g.mse.mean()).reindex(wins).values, "-o", color=col, lw=H._lw(1.8),
+                    ms=6 * H._lw(1.0))
+            ax.plot(range(len(wins)), np.sqrt(g["var"].mean()).reindex(wins).values, "--", color=col, lw=H._lw(1.2))
         star = " *" if v in INDEPENDENT else ""
-        ax.set_title(f"{v} vs {reference_name(v)}{star} ({UNITS.get(v, '')})", loc="left")
-        ax.set_xticks(range(len(wins)), [w.replace("days ", "d") for w in wins], rotation=30)
+        H._style_panel(ax, cfg, f"{_letter(k)} {v} vs {reference_name(v)}{star}", UNITS.get(v, ""), dates=False,
+                       grid="y")
+        ax.set_xticks(range(len(wins)), [_window_label(w) for w in wins], rotation=35, ha="right")
         ax.set_ylim(bottom=0)
     for ax in list(axes.flat)[len(variables):]:
         ax.set_visible(False)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=len(configs), **LEGEND_BOX)
-    fig.suptitle(title)
+    for k in range(len(variables)):
+        if k + ncol >= len(variables):
+            axes.flat[k].tick_params(labelbottom=True)
+    handles = [H._line(styles.get(c, {}).get("color", "0.4"), config_label(c), marker="o") for c in configs]
+    handles += [H._line("0.3", "ensemble-mean RMSE", marker="o", lw=1.8), H._line("0.3", "member spread", ls="--", lw=1.2),
+                H._patch("white", "* reference independent of both initializations", edgecolor="white")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-def plot_contrast_matrix(contrasts: pd.DataFrame, variables, contrast_names, *, domain: str, title: str):
+def plot_contrast_matrix(cfg, contrasts: pd.DataFrame, variables, contrast_names, *, domain: str, title=None,
+                         figsize=None):
     """One panel per contrast: relative RMSE difference (a - b) / b per variable (rows) and window (columns);
     numbers in %, bold and boxed where the 5-95 % interval excludes zero. Blue: a has the smaller error."""
+    from util import heatwave_history as H
+    from util.fcst_init_plotting import fs
+    from util.heatwave_case import _letter
     c = contrasts[contrasts.domain == domain]
     wins = list(dict.fromkeys(c.window))
     n = len(contrast_names)
     ncol = min(n, 4)
     nrow = int(np.ceil(n / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(3.6 * ncol + 1.5, 0.42 * len(variables) * nrow + 1.6),
-                             squeeze=False, sharey=True)
+    pw = 0.75 * len(wins) + 0.6
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=True, sharey=True, dates=False, legend=False,
+                              panel_width=pw, aspect=0.42 * len(variables) / pw)
     lim = 0.3
-    for ax, con in zip(axes.flat, contrast_names):
+    im = None
+    for k, (ax, con) in enumerate(zip(axes.flat, contrast_names)):
         g = c[c.contrast == con]
         M = np.full((len(variables), len(wins)), np.nan)
         S = np.zeros_like(M, dtype=bool)
@@ -256,17 +274,25 @@ def plot_contrast_matrix(contrasts: pd.DataFrame, variables, contrast_names, *, 
         for i in range(M.shape[0]):
             for j in range(M.shape[1]):
                 if np.isfinite(M[i, j]):
-                    ax.text(j, i, f"{100 * M[i, j]:+.0f}", ha="center", va="center", fontsize=plt.rcParams["font.size"] * 0.6,
+                    ax.text(j, i, f"{100 * M[i, j]:+.0f}", ha="center", va="center", fontsize=fs("cell"),
                             fontweight="bold" if S[i, j] else "normal")
                     if S[i, j]:
-                        ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, lw=1.5, ec="k"))
-        ax.set_xticks(range(len(wins)), [w.replace("days ", "d") for w in wins], rotation=35, ha="right")
+                        ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, lw=H._lw(1.5), ec="k"))
+        H._style_panel(ax, cfg, f"{_letter(k)} {relabel(con)}", "", dates=False, grid=False)
+        ax.set_xticks(range(len(wins)), [_window_label(w) for w in wins], rotation=35, ha="right")
         ax.set_yticks(range(len(variables)), [f"{v}{' *' if v in INDEPENDENT else ''}" for v in variables])
-        ax.set_title(relabel(con), loc="left")
     for ax in list(axes.flat)[n:]:
         ax.set_visible(False)
-    fig.colorbar(im, ax=axes, shrink=0.8, label="RMSE change (a - b) / b", format=lambda x, _: f"{100 * x:+.0f}%")
-    fig.suptitle(title)
+    for k in range(n):
+        if k + ncol >= n:
+            axes.flat[k].tick_params(labelbottom=True)
+    cb = fig.colorbar(im, ax=axes, orientation="horizontal", shrink=0.5, aspect=40,
+                      format=lambda x, _: f"{100 * x:+.0f}%")
+    cb.set_label("RMSE change (a - b) / b; blue: a better; boxed: 5-95 % interval excludes 0; * independent reference",
+                 fontsize=fs("label"))
+    cb.ax.tick_params(labelsize=fs("tick"))
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
     return fig
 
 
@@ -494,23 +520,36 @@ class LandPathway:
         return pd.DataFrame(rows)
 
 
-def plot_pathway_series(series: xr.Dataset, configs, styles: dict, *, title: str):
+def _hstyle():
+    from util import heatwave_history as H
+    from util import heatwave_case as HC
+    return H, HC
+
+
+def _tlabel(cfg, text: str) -> str:
+    """``text`` with the definition's temperature name (Tmax for CTX90) in place of T2m."""
+    H, _ = _hstyle()
+    return text.replace("T2m", H.temperature_name(cfg))
+
+
+def plot_pathway_series(cfg, series: xr.Dataset, configs, styles: dict, *, title=None, figsize=None):
     """Rows: rain since the start, shortwave down (5-day mean), root-zone and surface soil water, evaporative
     fraction (EAM, 5-day mean), sensible heat (5-day mean); columns: starts; ensemble means (lines) and references
-    (black). Shading: pre-onset week and onset phase."""
-    rows = [("PRECT", "rain since start (mm)", "cum", ["obs_PRECT", "obs_PRECT_IMERG"]),
-            ("FSDS", "shortwave down (W m-2)", "run5", ["obs_FSDS"]),
-            ("SM_1M", "soil water, top 1 m (kg m-2)", "raw", []),
-            ("SOILM_5CM", "soil moisture, 5 cm (m3 m-3)", "raw", ["obs_SOILM_5CM"]),
-            ("EF_ATM", "evaporative fraction (EAM)", "run5", ["obs_EF_ATM"]),
-            ("SHFLX", "sensible heat flux (W m-2)", "run5", ["obs_SHFLX"])]
+    (black). Shading: pre-onset week (grey) and onset phase (pink)."""
+    H, HC = _hstyle()
+    rows = [("PRECT", "rain since\nstart (mm)", "cum", ["obs_PRECT", "obs_PRECT_IMERG"]),
+            ("FSDS", "shortwave\ndown (W m-2)", "run5", ["obs_FSDS"]),
+            ("SM_1M", "root-zone soil\nwater (kg m-2)", "raw", []),
+            ("SOILM_5CM", "soil moisture,\n5 cm (m3 m-3)", "raw", ["obs_SOILM_5CM"]),
+            ("EF_ATM", "evaporative\nfraction", "run5", ["obs_EF_ATM"]),
+            ("SHFLX", "sensible heat\n(W m-2)", "run5", ["obs_SHFLX"])]
     rows = [r for r in rows if r[0] in series]
     inits = series.init.values
-    fig, axes = plt.subplots(len(rows), len(inits), figsize=fig_size(4.3 * len(inits), 2.5 * len(rows) + 1.0),
-                             sharex=True, sharey="row", squeeze=False)
+    fig, axes = H._panel_grid(len(rows), len(inits), figsize=figsize, sharex=True, sharey="row", dates=False,
+                              aspect=0.55, panel_width=4.6)
     pre = [pd.Timestamp(t) for t in series.attrs["pre_onset"].split(" to ")]
     ons = [pd.Timestamp(t) for t in series.attrs["onset_phase"].split(" to ")]
-    obs_style = {"obs_PRECT": dict(color="k", lw=2), "obs_PRECT_IMERG": dict(color="k", lw=1.2, ls="--")}
+    obs_style = {"obs_PRECT": dict(color="k", lw=H._lw(2.4)), "obs_PRECT_IMERG": dict(color="k", lw=H._lw(1.4), ls="--")}
 
     def treat(da, how, t0):
         da = da.sel(time=slice(t0, None))
@@ -520,41 +559,40 @@ def plot_pathway_series(series: xr.Dataset, configs, styles: dict, *, title: str
             return da.rolling(time=5, center=True, min_periods=3).mean()
         return da
 
+    k = 0
     for i, (v, lab, how, refs) in enumerate(rows):
         for j, init in enumerate(inits):
             ax = axes[i, j]
             t0 = pd.Timestamp(init)
+            ax.axvspan(pre[0], pre[1] + pd.Timedelta(days=1), color="0.9", zorder=0, lw=0)
+            ax.axvspan(ons[0], ons[1] + pd.Timedelta(days=1), color="mistyrose", zorder=0, lw=0)
             for c in configs:
                 y = treat(series[v].sel(config=c, init=init).mean("member_index"), how, t0)
-                ax.plot(y.time, y, color=styles.get(c, {}).get("color"), lw=1.4, label=config_label(c))
+                ax.plot(y.time, y, color=styles.get(c, {}).get("color"), lw=H._lw(1.8))
             for r in refs:
                 if r in series:
                     y = treat(series[r], how, t0)
-                    ax.plot(y.time, y, label={"obs_PRECT": "GPCP", "obs_PRECT_IMERG": "IMERG"}.get(r, "reference"),
-                            **obs_style.get(r, dict(color="k", lw=2)))
-            ax.axvspan(pre[0], pre[1] + pd.Timedelta(days=1), color="0.9", zorder=0)
-            ax.axvspan(ons[0], ons[1] + pd.Timedelta(days=1), color="mistyrose", zorder=0)
-            if i == 0:
-                ax.set_title(f"start {t0:%d %b}", loc="left")
-            if j == 0:
-                ax.set_ylabel(lab)
-            ax.set_xlim(pd.Timestamp(inits[0]), pd.Timestamp("2012-07-08"))
-    import matplotlib.dates as mdates
-    for ax in axes[-1]:
-        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-    h, l = axes[0, 0].get_legend_handles_labels()
-    fig.legend(h, l, loc="outside lower center", ncol=min(len(l), 5), **LEGEND_BOX)
-    fig.suptitle(title)
+                    ax.plot(y.time, y, **obs_style.get(r, dict(color="k", lw=H._lw(2.4))))
+            H._style_panel(ax, cfg, f"{HC._letter(k)} start {HC._start_label(init)}", lab if j == 0 else "",
+                           dates=False)
+            ax.set_xlim(pd.Timestamp(inits[0]), ons[1] + pd.Timedelta(days=4))
+            HC._half_month_axis(ax)
+            k += 1
+    handles = [H._line(styles.get(c, {}).get("color", "0.4"), config_label(c)) for c in configs]
+    handles += [H._line("k", "reference (GPCP, ESA CCI, ERA5)", lw=2.4), H._line("k", "IMERG", ls="--", lw=1.4),
+                H._patch("0.9", "pre-onset week"), H._patch("mistyrose", "onset phase")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-def plot_chain_contrasts(contrasts: pd.DataFrame, contrast_names, *, title: str):
-    """Ensemble-mean difference along the chain (rows) for each contrast (columns), in units of the member
+def plot_chain_contrasts(cfg, contrasts: pd.DataFrame, contrast_names, *, title=None, figsize=None):
+    """Ensemble-mean difference along the chain (rows) for each contrast (columns), coloured in units of the member
     standard deviation; numbers are the differences in physical units, bold and boxed where the 5-95 % interval
     excludes zero."""
+    from util.fcst_init_plotting import fs
+    H, HC = _hstyle()
     stages = [c for c, _, _ in CHAIN if c in set(contrasts.stage)]
-    labels = {c: f"{l} ({u})" for c, l, u in CHAIN}
+    labels = {c: _tlabel(cfg, f"{l} ({u})") for c, l, u in CHAIN}
     M = np.full((len(stages), len(contrast_names)), np.nan)
     D, S = np.full_like(M, np.nan), np.zeros_like(M, dtype=bool)
     for j, con in enumerate(contrast_names):
@@ -563,51 +601,61 @@ def plot_chain_contrasts(contrasts: pd.DataFrame, contrast_names, *, title: str)
             if not r.empty:
                 M[i, j], D[i, j] = r.std_diff.iloc[0], r["diff"].iloc[0]
                 S[i, j] = bool(r.hi.iloc[0] < 0 or r.lo.iloc[0] > 0)
-    fig, ax = plt.subplots(figsize=fig_size(2.3 * len(contrast_names) + 7.5, 0.55 * len(stages) + 2.4))
+    pw = 2.3 * len(contrast_names)
+    fig, axes = H._panel_grid(1, 1, figsize=figsize, dates=False, legend=False, panel_width=pw,
+                              aspect=0.45 * len(stages) / pw)
+    ax = axes[0, 0]
     im = ax.imshow(M, cmap="BrBG", vmin=-1, vmax=1, aspect="auto")
     for i in range(M.shape[0]):
         for j in range(M.shape[1]):
             if np.isfinite(D[i, j]):
                 txt = f"{D[i, j]:+.2f}" if abs(D[i, j]) < 10 else f"{D[i, j]:+.0f}"
-                ax.text(j, i, txt, ha="center", va="center", fontsize=plt.rcParams["font.size"] * 0.6,
+                ax.text(j, i, txt, ha="center", va="center", fontsize=fs("cell"),
                         fontweight="bold" if S[i, j] else "normal")
                 if S[i, j]:
-                    ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, lw=1.5, ec="k"))
-    ax.set_xticks(range(len(contrast_names)), [relabel(c).replace(" - ", "\n- ") for c in contrast_names])
+                    ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, lw=H._lw(1.5), ec="k"))
+    H._style_panel(ax, cfg, "", "", dates=False, grid=False)
+    ax.set_xticks(range(len(contrast_names)), [relabel(c).replace(" - ", "\n- ") for c in contrast_names],
+                  rotation=30, ha="right", rotation_mode="anchor")
     ax.set_yticks(range(len(stages)), [labels[s] for s in stages])
-    fig.colorbar(im, ax=ax, shrink=0.8, label="difference / member s.d.")
-    ax.set_title(title, loc="left")
+    cb = fig.colorbar(im, ax=ax, orientation="horizontal", shrink=0.6, aspect=40)
+    cb.set_label("colour: a - b in member s.d.; numbers: a - b\nbold, boxed: 5-95 % interval excludes 0",
+                 fontsize=fs("label"))
+    cb.ax.tick_params(labelsize=fs("tick"))
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
     return fig
 
 
-def plot_links(members: pd.DataFrame, links: pd.DataFrame, configs, styles: dict, *, title: str):
-    """Member departures from their (configuration, start) ensemble mean for each link, coloured by
-    configuration; pooled r, slope and the 5 % critical r."""
+def plot_links(cfg, members: pd.DataFrame, links: pd.DataFrame, configs, styles: dict, *, title=None, figsize=None):
+    """Member departures from their (configuration, start) ensemble mean for each link, coloured by configuration;
+    pooled slope (line), r and the 5 % critical r (* beyond it) in each title."""
+    H, HC = _hstyle()
     n = len(links)
     ncol = 4
     nrow = int(np.ceil(n / ncol))
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.2 * ncol, 3.8 * nrow + 0.8), squeeze=False)
-    labels = {c: l for c, l, _ in CHAIN}
-    for ax, r in zip(axes.flat, links.itertuples()):
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=False, dates=False, aspect=0.85, panel_width=4.6)
+    labels = {c: _tlabel(cfg, l) for c, l, _ in CHAIN}
+    for k, (ax, r) in enumerate(zip(axes.flat, links.itertuples())):
         d = members[["config", "init", r.x, r.y]].dropna()
         dx = d[r.x] - d.groupby(["config", "init"])[r.x].transform("mean")
         dy = d[r.y] - d.groupby(["config", "init"])[r.y].transform("mean")
         for c in configs:
-            k = d.config == c
-            ax.plot(dx[k], dy[k], ".", color=styles.get(c, {}).get("color"), ms=4, alpha=0.6, label=config_label(c))
+            m = d.config == c
+            ax.plot(dx[m], dy[m], ".", color=styles.get(c, {}).get("color"), ms=6 * H._lw(1.0), alpha=0.6)
         xx = np.linspace(dx.min(), dx.max(), 2)
-        ax.plot(xx, r.slope * xx, "k-", lw=1.2)
+        ax.plot(xx, r.slope * xx, "k-", lw=H._lw(1.8))
+        ax.axvline(0, color="0.55", lw=H._lw(1.0), zorder=1)
         sig = "*" if abs(r.r) > r.r_crit else ""
-        ax.set_title(f"r = {r.r:+.2f}{sig} (crit {r.r_crit:.2f})", loc="left")
-        ax.set_xlabel(labels.get(r.x, r.x))
-        ax.set_ylabel(labels.get(r.y, r.y))
-        ax.axhline(0, color="0.6", lw=0.6)
-        ax.axvline(0, color="0.6", lw=0.6)
+        H._style_panel(ax, cfg, f"{HC._letter(k)} r = {r.r:+.2f}{sig}", labels.get(r.y, r.y), zero=True, dates=False,
+                       xlabel=labels.get(r.x, r.x))
     for ax in list(axes.flat)[n:]:
         ax.set_visible(False)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=len(configs),
-               markerscale=3, **LEGEND_BOX)
-    fig.suptitle(title)
+    crit = float(links.r_crit.iloc[0]) if n else np.nan
+    handles = HC._config_handles(H, configs, styles, kind="marker")
+    handles += [H._line("k", "pooled slope", lw=1.8),
+                H._patch("white", f"* |r| above the 5 % critical value ({crit:.2f})", edgecolor="white")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
@@ -738,47 +786,64 @@ def member_correspondence(lp: "LandPathway", ic_metadata_root, reference: str = 
     return pd.DataFrame(rows)
 
 
-def plot_land_windows(table: pd.DataFrame, *, title: str):
-    """One panel per land variable: each land contrast (ensemble-mean difference, 5-95 % interval) by window."""
+def plot_land_windows(cfg, table: pd.DataFrame, *, title=None, figsize=None):
+    """One panel per land variable: each land contrast (ensemble-mean difference, 5-95 % interval) by window;
+    solid under the climatological land reference, dashed otherwise."""
+    H, HC = _hstyle()
     t = table[~table.contrast.str.startswith("interaction")]
     variables = [v for v in LAND_VARIABLES if v in set(t.variable)]
     names = list(dict.fromkeys(t.contrast))
     wins = list(dict.fromkeys(t.window))
-    fig, axes = plt.subplots(1, len(variables), figsize=fig_size(4.3 * len(variables), 4.6), squeeze=False)
+    fig, axes = H._panel_grid(1, len(variables), figsize=figsize, sharex=True, dates=False, aspect=0.85,
+                              panel_width=4.6)
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    for ax, v in zip(axes[0], variables):
+    for j, (ax, v) in enumerate(zip(axes[0], variables)):
         for k, n in enumerate(names):
             g = t[(t.contrast == n) & (t.variable == v)].set_index("window").reindex(wins)
             x = np.arange(len(wins)) + (k - (len(names) - 1) / 2) * 0.12
-            ls = "-" if "CLIM land" in n else "--"
-            ax.errorbar(x, g["diff"], yerr=[g["diff"] - g.lo, g.hi - g["diff"]], fmt="o", ls=ls, ms=4, capsize=2,
-                        color=colors[k % len(colors)], label=n)
-        ax.axhline(0, color="k", lw=0.8)
+            ax.errorbar(x, g["diff"], yerr=[g["diff"] - g.lo, g.hi - g["diff"]], fmt="o", ls="-" if "CLIM land" in n else "--",
+                        ms=7 * H._lw(1.0), capsize=3 * H._lw(1.0), lw=H._lw(1.6), color=colors[k % len(colors)])
+        H._style_panel(ax, cfg, f"{HC._letter(j)} {LAND_VARIABLES[v]}", "", zero=True, dates=False, grid="y")
         ax.set_xticks(range(len(wins)), [w.replace("days ", "d") for w in wins], rotation=35, ha="right")
-        ax.set_title(LAND_VARIABLES[v], loc="left")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=min(len(names), 4),
-               **LEGEND_BOX)
-    fig.suptitle(title)
+    handles = [H._line(colors[k % len(colors)], relabel(n), marker="o", ls="-" if "CLIM land" in n else "--")
+               for k, n in enumerate(names)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
-def plot_member_correspondence(table: pd.DataFrame, styles: dict, *, title: str, r_crit: float | None = None):
-    """Correlation of corresponding members' departures with the reference configuration's, by window."""
+CORRESPONDENCE_NAMES = {"SM_1M": "root-zone soil water", "SOILM_5CM": "surface soil moisture",
+                        "SHFLX": "sensible heat flux", "LHFLX": "latent heat flux", "EF_ATM": "evaporative fraction"}
+
+
+def plot_member_correspondence(cfg, table: pd.DataFrame, styles: dict, *, r_crit: float | None = None, title=None,
+                               figsize=None):
+    """Correlation of corresponding members' departures with the reference configuration's, by window; grey band:
+    |r| below the 5 % critical value."""
+    H, HC = _hstyle()
     variables = list(dict.fromkeys(table.variable))
     wins = [c for c in table.columns if c in list(LAND_WINDOWS) + ["pre-onset", "onset phase"]]
-    fig, axes = plt.subplots(1, len(variables), figsize=fig_size(5.0 * len(variables), 4.4), squeeze=False, sharey=True)
-    for ax, v in zip(axes[0], variables):
+    fig, axes = H._panel_grid(1, len(variables), figsize=figsize, sharey=True, dates=False, aspect=0.8,
+                              panel_width=5.0)
+    handles, seen = [], set()
+    for j, (ax, v) in enumerate(zip(axes[0], variables)):
         for r in table[table.variable == v].itertuples():
-            ax.plot(range(len(wins)), table.loc[r.Index, wins].values.astype(float), "-o", ms=4,
-                    color=styles.get(r.config, {}).get("color"), label=f"{config_label(r.config)} ({r.basis})")
+            col = styles.get(r.config, {}).get("color")
+            ax.plot(range(len(wins)), table.loc[r.Index, wins].values.astype(float), "-o", ms=7 * H._lw(1.0),
+                    lw=H._lw(1.8), color=col)
+            lab = f"{config_label(r.config)} ({r.basis})"
+            if lab not in seen:
+                seen.add(lab)
+                handles.append(H._line(col, lab, marker="o"))
         if r_crit:
-            ax.axhspan(-r_crit, r_crit, color="0.92", zorder=0)
-        ax.axhline(0, color="k", lw=0.8)
+            ax.axhspan(-r_crit, r_crit, color="0.92", zorder=0, lw=0)
+        H._style_panel(ax, cfg, f"{HC._letter(j)} {CORRESPONDENCE_NAMES.get(v, v)}",
+                       f"r with {config_label(table.reference.iloc[0])}\nmembers"
+                       if j == 0 else "", zero=True, dates=False, grid="y")
         ax.set_xticks(range(len(wins)), [w.replace("days ", "d") for w in wins], rotation=35, ha="right")
-        ax.set_title(f"{v}: r with {config_label(table.reference.iloc[0])} members", loc="left")
         ax.set_ylim(-0.5, 1.05)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=2, **LEGEND_BOX)
-    fig.suptitle(title)
+    if r_crit:
+        handles.append(H._patch("0.92", f"|r| < {r_crit:.2f} (5 % critical)"))
+    H._shared_legend(fig, handles, title)
     return fig
 
 
@@ -911,30 +976,31 @@ def onset_composites(lp: "LandPathway", lags=range(-14, 11), window: int = 7) ->
     return ds, table
 
 
-def plot_onset_composites(ds: xr.Dataset, styles: dict, *, title: str):
-    """Rows: alignment (observed onset, member's own onset); columns: T2m anomaly, root-zone soil water, evaporative
-    fraction, sensible heat; ensemble composites per configuration, ERA5 in black (aligned on the observed onset)."""
-    cols = [("anom", "T2m anomaly (K)"), ("SM_1M", "soil water, top 1 m (kg m-2)"), ("EF_ATM", "evaporative fraction"),
-            ("SHFLX", "sensible heat (W m-2)")]
-    fig, axes = plt.subplots(2, len(cols), figsize=fig_size(4.4 * len(cols), 7.6), sharex=True, squeeze=False)
+def plot_onset_composites(cfg, ds: xr.Dataset, styles: dict, *, title=None, figsize=None):
+    """Rows: alignment (observed onset, member's own onset); columns: temperature anomaly, root-zone soil water,
+    evaporative fraction, sensible heat; ensemble composites per configuration, ERA5 in black (aligned on the
+    observed onset)."""
+    H, HC = _hstyle()
+    cols = [("anom", f"{H.temperature_name(cfg)} anomaly (K)"), ("SM_1M", "soil water, 1 m (kg m-2)"),
+            ("EF_ATM", "evaporative fraction"), ("SHFLX", "sensible heat (W m-2)")]
+    fig, axes = H._panel_grid(2, len(cols), figsize=figsize, sharex=True, dates=False, aspect=0.75, panel_width=4.6)
+    k = 0
     for i, al in enumerate(ds.alignment.values):
         for j, (v, lab) in enumerate(cols):
             ax = axes[i, j]
             for c in ds.config.values:
-                y = ds[f"{v}_mean"].sel(config=c, alignment=al)
-                ax.plot(ds.lag, y, color=styles.get(c, {}).get("color"), lw=1.6, label=config_label(c))
+                ax.plot(ds.lag, ds[f"{v}_mean"].sel(config=c, alignment=al), color=styles.get(c, {}).get("color"),
+                        lw=H._lw(1.8))
             ref = {"anom": "obs_anom"}.get(v, f"obs_{v}")
             if ref in ds:
-                ax.plot(ds.lag, ds[ref], color="k", lw=2.2, label="ERA5 (observed onset)")
-            ax.axvline(0, color="0.4", ls="--", lw=1)
-            if i == 0:
-                ax.set_title(lab, loc="left")
-            if j == 0:
-                ax.set_ylabel(f"aligned on the\n{al}")
-    for ax in axes[-1]:
-        ax.set_xlabel("days from onset")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=6, **LEGEND_BOX)
-    fig.suptitle(title)
+                ax.plot(ds.lag, ds[ref], color="k", lw=H._lw(2.4))
+            ax.axvline(0, color="0.3", ls="--", lw=H._lw(1.2))
+            H._style_panel(ax, cfg, f"{HC._letter(k)} {lab}", f"aligned on the\n{al}" if j == 0 else "", dates=False,
+                           xlabel="days from onset" if i == 1 else "")
+            k += 1
+    handles = [H._line(styles.get(c, {}).get("color", "0.4"), config_label(c)) for c in ds.config.values]
+    handles += [H._line("k", "ERA5 (observed onset)", lw=2.4)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
@@ -1078,52 +1144,61 @@ def fidelity_scorecard(case, lp, ridge: xr.Dataset, n_boot: int = 2000) -> pd.Da
     return t
 
 
-def plot_fidelity(ridge: xr.Dataset, members: pd.DataFrame, obs_onset: dict, configs, styles: dict, *,
-                  window, title: str):
-    """(a) ridge index (box-mean Z500 anomaly) and (b) eddy ridge (box minus domain-mean anomaly) by start: ensemble
-    mean and 10-90 % per configuration, ERA5 black; (c, d) member distributions of the warming across the onset and
-    of the onset-phase anomaly, ERA5 lines."""
+def plot_fidelity(cfg, ridge: xr.Dataset, members: pd.DataFrame, obs_onset: dict, configs, styles: dict, *,
+                  window, title=None, figsize=None):
+    """(a-d) ridge index (box-mean Z500 anomaly) and (e-h) eddy ridge (box minus domain-mean anomaly) by start:
+    ensemble mean and 10-90 % per configuration, ERA5 black, the observed onset dashed; (i, j) member distributions
+    of the warming across the onset and of the onset-phase anomaly (dots: members, circles: median), ERA5 lines."""
+    from util import heatwave_history as H
+    from util.heatwave_case import _half_month_axis, _letter, _start_label
     inits = ridge.init.values
-    fig = plt.figure(figsize=fig_size(18, 13.0))
-    gs = fig.add_gridspec(3, len(inits))
+    n = len(inits)
+    fig, axes = H._panel_grid(3, n, figsize=figsize, sharex=False, sharey="row", dates=False, aspect=0.75,
+                              panel_width=4.6)
     on = pd.Timestamp(window[0])
-    rows = (("box", "(a) ridge Z500 anomaly (m; model vs AMIP clim.)"),
-            ("eddy", "(b) ridge minus domain-mean Z500 anomaly (m)"))
-    for (row, (kind, lab)), j in ((r, j) for r in enumerate(rows) for j in range(len(inits))):
+    tname = H.temperature_name(cfg)
+    k = 0
+    for row, (kind, lab) in enumerate((("box", "ridge Z500 anomaly (m)"), ("eddy", "eddy ridge Z500 (m)"))):
         anom, obs = ridge_anomalies(ridge, kind)
-        init = inits[j]
-        ax = fig.add_subplot(gs[row, j])
-        for c in configs:
-            a = anom.sel(config=c, init=init)
-            col = styles.get(c, {}).get("color")
-            ax.plot(a.time, a.mean("member_index"), color=col, lw=1.5, label=config_label(c))
-            ax.fill_between(a.time, a.quantile(0.1, "member_index"), a.quantile(0.9, "member_index"), color=col,
-                            alpha=0.12, lw=0)
-        ax.plot(obs.time, obs, color="k", lw=2.2, label="ERA5")
-        ax.axhline(0, color="0.5", lw=0.8)
-        ax.axvline(on, color="0.4", ls="--", lw=1)
-        ax.set_xlim(pd.Timestamp(init), pd.Timestamp("2012-07-10"))
-        import matplotlib.dates as mdates
-        ax.xaxis.set_major_locator(mdates.DayLocator(bymonthday=[1, 15]))
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%d %b"))
-        ax.set_title(f"{lab}, start {pd.Timestamp(init):%d %b}", loc="left", fontsize="small")
-    for k, (col_name, lab) in enumerate((("onset_warming", "(c) warming across the onset (K)"),
-                                         ("onset_phase_anomaly", "(d) onset-phase T2m anomaly (K)"))):
-        ax = fig.add_subplot(gs[2, 2 * k:2 * k + 2])
+        for j, init in enumerate(inits):
+            ax = axes[row, j]
+            for c in configs:
+                a = anom.sel(config=c, init=init)
+                col = styles.get(c, {}).get("color")
+                ax.fill_between(a.time, a.quantile(0.1, "member_index"), a.quantile(0.9, "member_index"), color=col,
+                                alpha=0.12, lw=0)
+                ax.plot(a.time, a.mean("member_index"), color=col, lw=H._lw(1.8))
+            ax.plot(obs.time, obs, color="k", lw=H._lw(2.4), zorder=5)
+            ax.axvline(on, color="0.3", ls="--", lw=H._lw(1.2))
+            ax.set_xlim(pd.Timestamp(init), pd.Timestamp(window[1]) + pd.Timedelta(days=3))
+            H._style_panel(ax, cfg, f"{_letter(k)} start {_start_label(init)}", lab if j == 0 else "", zero=True,
+                           dates=False)
+            _half_month_axis(ax)
+            k += 1
+    gs = axes[2, 0].get_gridspec()
+    for ax in axes[2]:
+        ax.remove()
+    half = max(n // 2, 1)
+    for m, (col_name, lab) in enumerate((("onset_warming", f"warming across the onset ({tname}, K)"),
+                                         ("onset_phase_anomaly", f"onset-phase {tname} anomaly (K)"))):
+        ax = fig.add_subplot(gs[2, m * half:(m + 1) * half if m == 0 else n])
         for i, c in enumerate(configs):
             g = members[members.config == c]
+            col = styles.get(c, {}).get("color")
             for x, init in enumerate(sorted(g.init.unique())):
                 v = g[g.init == init][col_name].dropna()
                 xx = x + (i - (len(configs) - 1) / 2) * 0.14
-                ax.plot(np.full(len(v), xx), v, ".", color=styles.get(c, {}).get("color"), alpha=0.5, ms=5)
-                ax.plot(xx, v.median(), "o", color=styles.get(c, {}).get("color"), mec="k", ms=7)
-        ax.axhline(obs_onset[col_name], color="k", lw=2, label="ERA5")
-        ax.axhline(0, color="0.6", lw=0.8)
-        ax.set_xticks(range(len(inits)), [f"{pd.Timestamp(i):%d %b}" for i in inits])
-        ax.set_title(lab + "; dots: members, circles: median", loc="left")
-    h, l = fig.axes[0].get_legend_handles_labels()
-    fig.legend(h, l, loc="outside lower center", ncol=len(l), **LEGEND_BOX)
-    fig.suptitle(title)
+                ax.plot(np.full(len(v), xx), v, ".", color=col, alpha=0.5, ms=6 * H._lw(1.0))
+                ax.plot(xx, v.median(), "o", color=col, mec="k", ms=10 * H._lw(1.0), mew=H._lw(0.8))
+        ax.axhline(obs_onset[col_name], color="k", lw=H._lw(2.4))
+        H._style_panel(ax, cfg, f"{_letter(k)} {lab}", "K", zero=True, dates=False, grid="y", xlabel="start")
+        ax.set_xticks(range(n), [_start_label(i) for i in inits])
+        k += 1
+    handles = [H._line(styles.get(c, {}).get("color", "0.4"), config_label(c)) for c in configs]
+    handles += [H._line("k", "ERA5", lw=2.4), H._line("0.3", "observed onset", ls="--", lw=1.2),
+                H._patch("0.6", "10-90 % of members (line colour)", alpha=0.3),
+                H._marker("o", "0.4", "member median"), H._marker(".", "0.4", "member", ms=8)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
@@ -1168,39 +1243,44 @@ def contrasts_by_start(lp: "LandPathway", contrasts, stages=KEY_STAGES, n_boot: 
     return pd.DataFrame(rows)
 
 
-def plot_start_contrasts(table: pd.DataFrame, stages, contrast_names, *, title: str):
-    """One panel per stage: each contrast's difference for the four starts (small markers, 5-95 % member
-    resampling within the start) and their mean (diamond, descriptive)."""
-    labels = {c: lab for c, lab, _ in CHAIN}
+def plot_start_contrasts(cfg, table: pd.DataFrame, stages, contrast_names, *, title=None, figsize=None):
+    """One panel per stage: each contrast (rows) with its difference for the four starts (markers, 5-95 % member
+    resampling within the start) and their mean (red diamond, descriptive)."""
+    import textwrap
+    H, HC = _hstyle()
+    labels = {c: _tlabel(cfg, lab) for c, lab, _ in CHAIN}
     units = {c: u for c, _, u in CHAIN}
     stages = [s for s in stages if s in set(table.stage)]
     ncol = 4
     nrow = -(-len(stages) // ncol)
-    fig, axes = plt.subplots(nrow, ncol, figsize=fig_size(4.6 * ncol, 3.6 * nrow + 1.2), squeeze=False)
+    fig, axes = H._panel_grid(nrow, ncol, figsize=figsize, sharex=False, sharey=True, dates=False, aspect=0.95,
+                              panel_width=4.2)
     inits = sorted(i for i in table.init.unique() if i != "pooled")
-    marks = dict(zip(inits, ("o", "s", "^", "v", "P")))
-    for ax, st in zip(axes.flat, stages):
-        for k, cn in enumerate(contrast_names):
+    marks = dict(zip(inits, HC.START_MARKERS))
+    for k, (ax, st) in enumerate(zip(axes.flat, stages)):
+        for m, cn in enumerate(contrast_names):
             d = table[(table.stage == st) & (table.contrast == cn)]
             for j, init in enumerate(inits):
                 r = d[d.init == init]
                 if r.empty:
                     continue
                 r = r.iloc[0]
-                x = k + (j - 1.5) * 0.12
-                ax.errorbar(x, r["diff"], yerr=[[r["diff"] - r.lo], [r.hi - r["diff"]]], fmt=marks[init], ms=4,
-                            color="0.35", lw=0.8, capsize=0, label=init[5:] if k == 0 else None)
+                ax.errorbar(r["diff"], m + (j - 1.5) * 0.13, xerr=[[r["diff"] - r.lo], [r.hi - r["diff"]]],
+                            fmt=marks[init], ms=6 * H._lw(1.0), color="0.35", lw=H._lw(1.2), capsize=0)
             p = d[d.init == "pooled"]
             if len(p):
-                ax.plot(k + 0.33, p["diff"].iloc[0], "D", color="C3", ms=7, label="mean of starts" if k == 0 else None)
-        ax.axhline(0, color="0.6", lw=0.8)
-        ax.set_xticks(range(len(contrast_names)))
-        ax.set_xticklabels([relabel(c).replace(" - ", "\n- ") for c in contrast_names], fontsize="x-small")
-        ax.set_title(f"{labels.get(st, st)} ({units.get(st, '')})", loc="left", fontsize="small")
+                ax.plot(p["diff"].iloc[0], m + 0.36, "D", color="C3", mec="k", ms=10 * H._lw(1.0))
+        ax.axvline(0, color="0.55", lw=H._lw(1.0), zorder=1)
+        lab = labels.get(st, st).replace(" (available-energy proxy)", "")
+        name = textwrap.fill(f"{lab} ({units.get(st, '')})", 27, subsequent_indent="    ")
+        H._style_panel(ax, cfg, f"{HC._letter(k)} {name}", "", dates=False, grid="x")
+        ax.set_yticks(range(len(contrast_names)), [relabel(c) for c in contrast_names])
+        ax.set_ylim(len(contrast_names) - 0.45, -0.55)
     for ax in list(axes.flat)[len(stages):]:
         ax.set_visible(False)
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=6, **LEGEND_BOX)
-    fig.suptitle(title)
+    handles = [H._marker(marks[i], "0.35", f"start {HC._start_label(i)} (5-95 %)", ms=7) for i in inits]
+    handles += [H._marker("D", "C3", "mean of starts")]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
@@ -1289,29 +1369,34 @@ def relationship_overlap(lp: "LandPathway", comparisons, pairs=OVERLAP_RELATIONS
     return pd.DataFrame(rows)
 
 
-def plot_relationship_scatter(members: pd.DataFrame, configs, styles: dict, pairs=OVERLAP_RELATIONSHIPS, *,
-                              obs: dict | None = None, title: str):
+def plot_relationship_scatter(cfg, members: pd.DataFrame, configs, styles: dict, pairs=OVERLAP_RELATIONSHIPS, *,
+                              obs: dict | None = None, title=None, figsize=None):
     """Raw (absolute) member values of each relationship, coloured by configuration, one marker per start: the
-    ranges each configuration samples, before any slope is read."""
-    fig, axes = plt.subplots(1, len(pairs), figsize=fig_size(4.8 * len(pairs), 4.6), squeeze=False)
-    labels = {c: lab for c, lab, _ in CHAIN}
+    ranges each configuration samples, before any slope is read; star: the reference (mean of the starts)."""
+    H, HC = _hstyle()
+    fig, axes = H._panel_grid(1, len(pairs), figsize=figsize, sharex=False, dates=False, aspect=0.85, panel_width=5.0)
+    labels = {c: _tlabel(cfg, lab) for c, lab, _ in CHAIN}
     inits = sorted(members.init.unique())
-    marks = dict(zip(inits, ("o", "s", "^", "v", "P")))
-    for ax, (x, y) in zip(axes[0], pairs):
+    marks = dict(zip(inits, HC.START_MARKERS))
+    star = False
+    for k, (ax, (x, y)) in enumerate(zip(axes[0], pairs)):
         for c in configs:
             for init in inits:
                 g = members[(members.config == c) & (members.init == init)]
-                ax.scatter(g[x], g[y], s=12, marker=marks[init], color=styles.get(c, {}).get("color"), alpha=0.6,
-                           label=config_label(c) if init == inits[0] else None)
+                ax.scatter(g[x], g[y], s=20 * H._lw(1.0), marker=marks[init], color=styles.get(c, {}).get("color"),
+                           alpha=0.6, lw=0)
         if obs:
-            ox = np.mean([v for (k, _), v in obs.items() if k == x]) if any(k == x for k, _ in obs) else None
-            oy = np.mean([v for (k, _), v in obs.items() if k == y]) if any(k == y for k, _ in obs) else None
-            if ox is not None and oy is not None:
-                ax.plot(ox, oy, "*", ms=16, color="gold", mec="k", label="reference")
-        ax.set_xlabel(labels.get(x, x), fontsize="small")
-        ax.set_ylabel(labels.get(y, y), fontsize="small")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="outside lower center", ncol=7, **LEGEND_BOX)
-    fig.suptitle(title)
+            ox = [v for (kk, _), v in obs.items() if kk == x]
+            oy = [v for (kk, _), v in obs.items() if kk == y]
+            if ox and oy:
+                ax.plot(np.mean(ox), np.mean(oy), "*", ms=17 * H._lw(1.0), color="gold", mec="k", zorder=5)
+                star = True
+        H._style_panel(ax, cfg, f"{HC._letter(k)}", labels.get(y, y), dates=False, xlabel=labels.get(x, x))
+    handles = HC._config_handles(H, configs, styles, kind="marker")
+    handles += [H._marker(marks[i], "0.4", f"start {HC._start_label(i)}", ms=7) for i in inits]
+    if star:
+        handles.append(H._marker("*", "k", "reference", mfc="gold", ms=13))
+    H._shared_legend(fig, handles, title)
     return fig
 
 

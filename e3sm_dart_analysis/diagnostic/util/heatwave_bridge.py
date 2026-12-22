@@ -25,13 +25,11 @@ from __future__ import annotations
 
 import zlib
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from configs.fcst_init_experiment_config import config_label
 from configs.output_paths import workflow_output_dirs
-from util.fcst_init_plotting import fig_size
 from util.heatwave_history import BRIDGE_TERMS, definition_subdirs, fit_onset_sensitivity
 
 S2S_WORKFLOW = "s2s_heatwave_history"
@@ -359,13 +357,14 @@ def pattern_drift_validation(cfg, coupled: dict, obs: np.ndarray, years, clim: "
     return pd.DataFrame(rows)
 
 
-def plot_drift_control(t: pd.DataFrame, configs, styles: dict, cfg, *, control: str = DRIFT_CONTROL, title=None):
+def plot_drift_control(cfg, t: pd.DataFrame, configs, styles: dict, *, control: str = DRIFT_CONTROL, title=None,
+                       figsize=None):
     """(a, b) Ensemble-mean anomaly against the AMIP climatology by lead week (mean of the starts) over the heat wave
     region and CONUS land: the drift-free control, the configurations started from observed states, the AMIP bias B
     (what the ``none`` reference adds) and ERA5. (c, d) Difference to the control by lead week, each start (small)
     and their mean (large); below zero would mean the runs still lack part of B."""
     from util.heatwave_history import _line, _lw, _marker, _panel_grid, _shared_legend, _style_panel, temperature_name
-    fig, axes = _panel_grid(2, 2, sharex=True, dates=False, aspect=0.55)
+    fig, axes = _panel_grid(2, 2, figsize=figsize, sharex=True, dates=False, aspect=0.55)
     wk = t[t.window.str.startswith("wk ")]
     for j, dom in enumerate(DRIFT_DOMAINS):
         d = wk[wk.domain == dom].assign(week=lambda f: f.window.str[3:].astype(int))
@@ -406,61 +405,77 @@ def plot_drift_control(t: pd.DataFrame, configs, styles: dict, cfg, *, control: 
 
 
 # ---------------------------------------------------------------------------
-# Figures
+# Figures (the s2s_heatwave_history style: cfg first, panel grid, lettered panels, one shared legend, no overall
+# title unless ``title`` is given)
 # ---------------------------------------------------------------------------
-def plot_coefficients(s2s: pd.DataFrame, f20: pd.DataFrame, configs, styles: dict, *, title: str,
-                      ridge: str = "ridge_eddy"):
-    """a (ridge) and b (EF): the coupled S2S estimates (within: all windows and the 2012 onset window; ERA5 total) and
-    the 2012 F20TR estimates per configuration and pooled (within configuration and start)."""
-    items = [("coupled S2S, all windows", pick(s2s, windows="all", ridge=ridge), "#1f6fbf", "o"),
-             ("coupled S2S, 2012 onset window", pick(s2s, ridge=ridge), "#1f6fbf", "D"),
+LAND_COLOR, RIDGE_COLOR, RESIDUAL_COLOR = "#8c564b", "#1f6fbf", "0.75"
+
+
+def plot_coefficients(cfg, s2s: pd.DataFrame, f20: pd.DataFrame, configs, styles: dict, *, ridge: str = "ridge_eddy",
+                      title=None, figsize=None):
+    """a (ridge) and b (EF), 5-95 %: the coupled S2S estimates (within: all windows and the 2012 onset window; ERA5
+    total) and the 2012 F20TR estimates per configuration and pooled (within configuration and start); dotted: the
+    coupled 2012-onset-window value, the one the bridges use."""
+    from util import heatwave_history as H
+    from util.fcst_init_plotting import fs
+    items = [("coupled S2S, all windows", pick(s2s, windows="all", ridge=ridge), RIDGE_COLOR, "o"),
+             ("coupled S2S, 2012 onset window", pick(s2s, ridge=ridge), RIDGE_COLOR, "D"),
              ("ERA5 (total), all windows", pick(s2s, group="ERA5", spec="total", windows="all", ridge=ridge), "k", "o"),
              ("ERA5 (total), 2012 onset window", pick(s2s, group="ERA5", spec="total", ridge=ridge), "k", "D")]
     f = f20[f20.ridge_index == ridge].set_index("group")
-    items += [(f"F20TR 2012, {config_label(c)}", f.loc[c], styles.get(c, {}).get("color", "0.4"), "s")
+    items += [(f"2012 F20TR, {config_label(c)}", f.loc[c], styles.get(c, {}).get("color", "0.4"), "s")
               for c in configs if c in f.index]
-    items += [("F20TR 2012, pooled", f.loc["pooled"], "0.2", "s")]
-    fig, axes = plt.subplots(1, 2, figsize=fig_size(15, 5.6))
-    for ax, term in zip(axes, ("a", "b")):
+    items += [("2012 F20TR, pooled", f.loc["pooled"], "0.2", "s")]
+    fig, axes = H._panel_grid(1, 2, figsize=figsize, sharex=False, sharey=True, dates=False, aspect=0.85,
+                              panel_width=6.0, legend=False)
+    tname = H.temperature_name(cfg)
+    for k, (ax, term) in enumerate(zip(axes[0], ("a", "b"))):
         for i, (lab, r, col, mk) in enumerate(items):
             ax.errorbar(r[term], i, xerr=[[r[term] - r[f"{term}_lo"]], [r[f"{term}_hi"] - r[term]]], fmt=mk,
-                        color=col, ms=7, capsize=3)
-        ax.axvline(0, color="0.6", lw=0.8)
-        ax.axvline(items[1][1][term], color="#1f6fbf", lw=0.8, ls=":")
-        ax.set_yticks(range(len(items)), [x[0] for x in items], fontsize="small")
-        ax.invert_yaxis()
-        ax.set_title(BRIDGE_TERMS["ridge" if term == "a" else "EF"] + f" ({RIDGE_LABELS[ridge]})", fontsize="medium")
-    for ax in axes[1:]:
-        ax.set_yticklabels([])
-    fig.suptitle(title)
+                        color=col, mfc=col, ms=10 * H._lw(1.0), capsize=5 * H._lw(1.0), elinewidth=H._lw(2.2),
+                        capthick=H._lw(2.2))
+        ax.axvline(0, color="0.55", lw=H._lw(1.0))
+        ax.axvline(items[1][1][term], color=RIDGE_COLOR, lw=H._lw(1.2), ls=":")
+        unit = f"{tname} (K) per 10 m of {RIDGE_LABELS[ridge]}" if term == "a" else f"{tname} (K) per 0.1 of pre-onset EF"
+        H._style_panel(ax, cfg, f"({'ab'[k]}) {'a' if term == 'a' else 'b'}: {'ridge' if term == 'a' else 'EF'} coefficient",
+                       "", dates=False, grid="x", xlabel=unit)
+        ax.set_yticks(range(len(items)), [x[0] for x in items])
+        ax.set_ylim(len(items) - 0.5, -0.5)
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
     return fig
 
 
-def plot_expected_contrasts(exp: pd.DataFrame, names, *, title: str):
-    """Bridge 1: per contrast, the simulated onset-phase T2m difference of each start (dots, 5-95 %) and their
-    mean (black), against the expected land part (b x dEF, with the coefficient range) and circulation part
+def plot_expected_contrasts(cfg, exp: pd.DataFrame, names, *, title=None, figsize=None):
+    """Bridge 1: per contrast, the simulated onset-phase temperature difference of each start (grey, 5-95 %) and
+    their mean (black), against the expected land part (b x dEF, with the coefficient range) and circulation part
     (a x dridge) of the mean of the starts."""
+    from util import heatwave_history as H
     names = [n for n in names if n in set(exp.contrast)]
-    fig, ax = plt.subplots(figsize=fig_size(max(9, 2.1 * len(names)), 5.2))
+    fig, axes = H._panel_grid(1, 1, figsize=figsize, dates=False, aspect=0.42, panel_width=max(9.0, 2.6 * len(names)))
+    ax = axes[0, 0]
     for i, n in enumerate(names):
         g = exp[exp.contrast == n]
-        s = g[g.init != "pooled"]
-        for j, (_, r) in enumerate(s.iterrows()):
-            x = i - 0.3 + 0.06 * j
-            ax.errorbar(x, r.simulated, yerr=[[r.simulated - r.sim_lo], [r.sim_hi - r.simulated]], fmt=".",
-                        color="0.5", capsize=2)
+        for j, (_, r) in enumerate(g[g.init != "pooled"].iterrows()):
+            ax.errorbar(i - 0.34 + 0.07 * j, r.simulated, yerr=[[r.simulated - r.sim_lo], [r.sim_hi - r.simulated]],
+                        fmt="o", color="0.55", ms=6 * H._lw(1.0), capsize=3 * H._lw(1.0), elinewidth=H._lw(1.4))
         p = g[g.init == "pooled"].iloc[0]
-        ax.errorbar(i - 0.08, p.simulated, yerr=[[p.simulated - p.sim_lo], [p.sim_hi - p.simulated]], fmt="o",
-                    color="k", capsize=3, label="simulated" if i == 0 else None)
-        ax.bar(i + 0.12, p.expected_land, width=0.14, color="#8c564b", label="expected land part (b x dEF)" if i == 0 else None)
-        ax.plot([i + 0.12] * 2, [p.land_lo, p.land_hi], color="k", lw=1.2)
-        ax.bar(i + 0.28, p.expected_circulation, width=0.14, color="#1f6fbf",
-               label="expected circulation part (a x dridge)" if i == 0 else None)
-    ax.axhline(0, color="0.6", lw=0.8)
-    ax.set_xticks(range(len(names)), [relabel_contrast(n) for n in names], fontsize="small")
-    ax.set_ylabel("onset-phase T2m difference (K)")
-    ax.legend(frameon=False, fontsize="small", ncol=3, loc="upper left")
-    fig.suptitle(title)
+        ax.errorbar(i - 0.04, p.simulated, yerr=[[p.simulated - p.sim_lo], [p.sim_hi - p.simulated]], fmt="o",
+                    color="k", ms=10 * H._lw(1.0), capsize=5 * H._lw(1.0), elinewidth=H._lw(2.2), capthick=H._lw(2.2))
+        fc, ec = H._box_colors(LAND_COLOR)
+        ax.bar(i + 0.14, p.expected_land, width=0.15, color=fc, edgecolor=ec, lw=H._lw(1.2))
+        ax.plot([i + 0.14] * 2, [p.land_lo, p.land_hi], color="k", lw=H._lw(1.6))
+        fc, ec = H._box_colors(RIDGE_COLOR)
+        ax.bar(i + 0.31, p.expected_circulation, width=0.15, color=fc, edgecolor=ec, lw=H._lw(1.2))
+    H._style_panel(ax, cfg, "", f"onset-phase {H.temperature_name(cfg)} difference (K)", zero=True, dates=False,
+                   grid="y")
+    ax.set_xticks(range(len(names)), [relabel_contrast(n) for n in names])
+    handles = [H._marker("o", "0.55", "simulated, each start (5-95 %)", ms=7),
+               H._marker("o", "k", "simulated, mean of the starts"),
+               H._patch(H._box_colors(LAND_COLOR)[0], "expected land part (b x dEF; coefficient range)",
+                        edgecolor=LAND_COLOR),
+               H._patch(H._box_colors(RIDGE_COLOR)[0], "expected circulation part (a x dridge)", edgecolor=RIDGE_COLOR)]
+    H._shared_legend(fig, handles, title)
     return fig
 
 
@@ -469,10 +484,14 @@ def relabel_contrast(n: str) -> str:
     return f"{config_label(a)}\n- {config_label(b)}"
 
 
-def plot_error_decomposition(dec: pd.DataFrame, configs, *, title: str):
-    """Bridge 2: per configuration (mean of the starts) the onset-phase T2m error against ERA5 (black) and its
-    ridge part, EF part (with the coefficient range) and residual; per-start errors as grey dots."""
-    fig, ax = plt.subplots(figsize=fig_size(11, 5.2))
+def plot_error_decomposition(cfg, dec: pd.DataFrame, configs, *, title=None, figsize=None):
+    """Bridge 2: per configuration (mean of the starts) the onset-phase temperature error against ERA5 (black) and
+    its ridge part, EF part (with the coefficient range; triangle: wettest-tercile slope) and residual; per-start
+    errors as grey dots."""
+    from util import heatwave_history as H
+    fig, axes = H._panel_grid(1, 1, figsize=figsize, dates=False, aspect=0.42, panel_width=max(9.0, 2.4 * len(configs)))
+    ax = axes[0, 0]
+    wet = False
     for i, c in enumerate(configs):
         g = dec[dec.config == c]
         p = g[g.init == "mean of starts"]
@@ -480,20 +499,26 @@ def plot_error_decomposition(dec: pd.DataFrame, configs, *, title: str):
             continue
         p = p.iloc[0]
         for j, (_, r) in enumerate(g[g.init != "mean of starts"].iterrows()):
-            ax.plot(i - 0.32 + 0.05 * j, r.error, ".", color="0.5")
-        ax.bar(i - 0.12, p.error, width=0.16, color="k", label="error vs ERA5" if i == 0 else None)
-        ax.bar(i + 0.06, p.ridge_part, width=0.16, color="#1f6fbf", label="ridge part" if i == 0 else None)
-        ax.bar(i + 0.22, p.EF_part, width=0.16, color="#8c564b", label="EF part" if i == 0 else None)
-        ax.plot([i + 0.22] * 2, [p.EF_part_lo, p.EF_part_hi], color="k", lw=1.2)
-        ax.bar(i + 0.38, p.residual, width=0.16, color="0.75", label="residual" if i == 0 else None)
+            ax.plot(i - 0.36 + 0.05 * j, r.error, "o", color="0.55", ms=6 * H._lw(1.0))
+        for x, v, col in ((i - 0.12, p.error, "k"), (i + 0.05, p.ridge_part, RIDGE_COLOR),
+                          (i + 0.22, p.EF_part, LAND_COLOR), (i + 0.39, p.residual, RESIDUAL_COLOR)):
+            fc, ec = H._box_colors(col) if col != "k" else ("0.25", "k")
+            ax.bar(x, v, width=0.16, color=fc, edgecolor=ec, lw=H._lw(1.2))
+        ax.plot([i + 0.22] * 2, [p.EF_part_lo, p.EF_part_hi], color="k", lw=H._lw(1.6))
         if "EF_part_wet_tercile" in p and np.isfinite(p.EF_part_wet_tercile):
-            ax.plot(i + 0.22, p.EF_part_wet_tercile, "v", color="#8c564b", mec="k",
-                    label="EF part, wettest-tercile slope" if i == 0 else None)
-    ax.axhline(0, color="0.6", lw=0.8)
+            ax.plot(i + 0.22, p.EF_part_wet_tercile, "v", color=LAND_COLOR, mec="k", ms=10 * H._lw(1.0), zorder=5)
+            wet = True
+    H._style_panel(ax, cfg, "", f"onset-phase {H.temperature_name(cfg)}, model - ERA5 (K)", zero=True, dates=False,
+                   grid="y")
     ax.set_xticks(range(len(configs)), [config_label(c) for c in configs])
-    ax.set_ylabel("onset-phase T2m (K), model - ERA5")
-    ax.legend(frameon=False, fontsize="small", ncol=3, loc="lower left")
-    fig.suptitle(title)
+    handles = [H._patch("0.25", "error against ERA5", edgecolor="k"),
+               H._patch(H._box_colors(RIDGE_COLOR)[0], "ridge part (a x ridge error)", edgecolor=RIDGE_COLOR),
+               H._patch(H._box_colors(LAND_COLOR)[0], "EF part (b x EF error; coefficient range)", edgecolor=LAND_COLOR),
+               H._patch(H._box_colors(RESIDUAL_COLOR)[0], "residual", edgecolor="0.5"),
+               H._marker("o", "0.55", "error, each start", ms=7)]
+    if wet:
+        handles.append(H._marker("v", LAND_COLOR, "EF part, wettest-tercile slope"))
+    H._shared_legend(fig, handles, title)
     return fig
 
 

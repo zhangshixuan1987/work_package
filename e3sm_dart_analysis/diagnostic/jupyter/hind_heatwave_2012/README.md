@@ -81,3 +81,10 @@ with `post_process/submit_process_e3sm_post.sbatch`.
 `DIAGNOSTIC_OUTPUT_ROOT/data/hind_heatwave_2012/` (observed fields, member box fields, metrics, scores) and
 `DIAGNOSTIC_OUTPUT_ROOT/figure/hind_heatwave_2012/`. Until 2026-12-14 these were `hind_lead_eval/heatwave_2012/` and
 the notebooks were `hind_lead_eval/07a-07i`.
+
+The notebooks follow the `s2s_heatwave_history` design: a Question / Message header, sections 1-7 (libraries, user
+setup, paths and modules, read input, figure settings, compute-save-plot, reading the results), and in section 6 one
+subsection per question with its compute cell and a plot cell that starts with the figure setup (`FIGSIZE`, file
+name). `FIGURE_FORMAT` is a User setup input, `"pdf"` by default; figure names in `METHODS.md` are given as `.pdf`.
+The plotters in `util/heatwave_*` take `cfg` first and `title=None` / `figsize=None`, and share the
+`heatwave_history` figure helpers (panel grid, lettered panels, one boxed legend at the bottom, no overall title).
