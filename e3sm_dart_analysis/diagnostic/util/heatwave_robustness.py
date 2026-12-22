@@ -189,13 +189,16 @@ def member_anomalies(members: pd.DataFrame, era5: pd.Series, refs: pd.DataFrame,
                      windows: dict) -> tuple[pd.DataFrame, pd.Series]:
     """Per member and phase (``windows``: case.obs.period_windows, with ``period``): the temperature anomaly (as
     saved, AMIP reference), the EF anomaly against the AMIP EF climatology and the standardized root-zone anomaly
-    against the AMIP climatology and s.d. (``T_<w>``, ``EF_<w>``, ``SMz_<w>``); and the same of ERA5 / ERA5-Land
-    (``obs_ef``: ERA5 daily EF of the target year)."""
+    against the AMIP climatology and s.d. (``T_<w>``, ``EF_<w>``, ``SMz_<w>``) and the eddy ridge (``Z_<w>``, as
+    saved); and the same of ERA5 / ERA5-Land (``obs_ef``: ERA5 daily EF of the target year)."""
     m = members[["config", "init", "member"]].copy()
     obs = {}
     for w, (a, b) in windows.items():
         m[f"T_{w}"] = members[f"{w}_anomaly"]
         obs[f"T_{w}"] = era5[f"{w}_anomaly"]
+        if f"ridge_eddy_{w}" in members and f"ridge_eddy_{w}" in era5:
+            m[f"Z_{w}"] = members[f"ridge_eddy_{w}"]
+            obs[f"Z_{w}"] = era5[f"ridge_eddy_{w}"]
         if f"EF_ATM_{w}" in members:
             m[f"EF_{w}"] = members[f"EF_ATM_{w}"] - _window_mean(refs.clim_amip_EF_ATM, a, b)
             obs[f"EF_{w}"] = _window_mean(obs_ef, a, b) - _window_mean(refs.clim_obs_EF_ATM, a, b)
@@ -207,7 +210,8 @@ def member_anomalies(members: pd.DataFrame, era5: pd.Series, refs: pd.DataFrame,
     return m, pd.Series(obs)
 
 
-QUANTITIES = {"SMz": ("root-zone water (0-83 cm)", "SD"), "EF": ("EF anomaly", ""), "T": ("T anomaly", "K")}
+QUANTITIES = {"SMz": ("root-zone water (0-83 cm)", "SD"), "EF": ("EF anomaly", ""), "T": ("T anomaly", "K"),
+              "Z": ("eddy ridge", "m")}
 
 
 def _start_means(tab: pd.DataFrame, config: str, col: str) -> pd.Series:
@@ -645,6 +649,7 @@ def plot_error_budget(cfg, eb: pd.DataFrame, windows: dict, roles: dict, styles:
     fig, axes = _panel_grid(2, len(quants), figsize=figsize, sharex=True, dates=False, aspect=0.7)
     for j, q in enumerate(quants):
         d = eb[eb.quantity.astype(str) == q].set_index(eb.phase.astype(str)[eb.quantity.astype(str) == q])
+        d = d.reindex(names)        # a phase without this quantity (the eddy ridge before the period) stays empty
         lab, unit = QUANTITIES[q]
         ax = axes[0, j]
         for k, c in enumerate(configs):
