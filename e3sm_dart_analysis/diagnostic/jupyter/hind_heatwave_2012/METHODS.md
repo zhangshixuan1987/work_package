@@ -89,6 +89,23 @@ alone:
 | sea ice | as above | each CLIMO set has its own restart set; not resolved (polar only, far from the box) |
 | members | BASE EN01-EN20 (Y00) vs the season's 20 DART numbers; exchangeable, used whole | CLIM_BASE EN01 unperturbed + 19 perturbations, CLIMO_ATM 20 perturbations |
 
+### Initial-state sources (checked 2026-12-22)
+
+* **DATM land**: offline ELM runs (`20241109.v3-LR.DATM...`, data atmosphere with active land, ocean and sea ice)
+  forced by ERA5 6-hourly streams (`datm.streams.txt.ERA56HR.*` in the archived case: t2m, d2m, sp, 10-m wind,
+  convective and large-scale precipitation rates, direct and diffuse downward shortwave, downward longwave), the
+  20th-century CO2 series and prescribed aerosol deposition; ELM and MOSART on the 0.5-degree grid
+  (`surfdata_0.5x0.5_simyr1850_c200609_with_TOP.nc`).
+* **DART**: atmosphere-only ensemble assimilation, 6-hourly, in a coupled EAM-ELM cycle
+  (`run_script/3_ne30pg2_dart_atm_en40`): the land restart is passed through each cycle unchanged
+  (`rpointer.lnd`), so "DART land" is the ELM state of the cycled ensemble under the analysed atmosphere, not a land
+  analysis. Observation files (`observations/NCEP+ACARS+GPS+AIRS/YYYYMM_6H_CESM`, May 2012: 22 kinds): NCEP PREPBUFR
+  radiosonde, aircraft, ACARS, satellite winds, marine surface and altimeter, AIRS temperature and humidity, GPS RO
+  refractivity. **Not confirmed**: the assimilated subset and the updated state variables of the May 2012 cycle
+  (its `eam_dart_input.nml` ran on Compy and is not on Perlmutter; the DART template
+  `models/eam-se/work/input.nml` assimilates the upper-air kinds, AIRS and GPS RO, no surface kinds, and updates
+  T, U, V, Q, CLDLIQ, CLDICE, PS).
+
 ### Hindcast selection
 
 | Set | Use | Reason |
@@ -121,6 +138,11 @@ hindcast in `eam_hindcast` changed after 15 Nov 2026 apart from post-processing.
 * **Periods** (they follow the observed event of the definition): antecedent from the start to 15 June [19 June],
   pre-onset week 16-22 June [20-26 June], onset phase 23-28 June, onset to peak [27 June-4 July], peak 28 June
   [4 July], end 7 July.
+* **Antecedent conditions** (01 section 6.2, `antecedent_precipitation.csv`, `antecedent_soil_water.csv`; region
+  land, against 2001-2014 without 2012, ranks among 1998-2025): GPCP V3.3 March-April 92 % of normal (10th driest
+  of 28), May 58 % (driest), 1-22 June 46 % [1-26 June 43 %], 1 May-22 June 53 %, -96 mm [1 May-26 June 51 %,
+  -106 mm], both the driest; ERA5-Land root-zone (0-100 cm) water near normal in March (-6 kg m-2), the lowest of the
+  28 years from April (-19, May -32, June -55 kg m-2). A deficit that developed in May, not an established drought.
 * **Coverage** (`coverage.csv`): every start covers the whole event. Onset at lead day 39, 34, 29, 24 [43, 38, 33,
   28], peak at lead day 44, 39, 34, 29 [50, 45, 40, 35], end at lead day 53, 48, 43, 38 (lead day 1 = start date).
 * The definition is fixed from the observations and applied unchanged to every configuration, start and member; the
@@ -161,7 +183,7 @@ are the same, but **every phase window follows the observed event**, so it moves
 | onset lead day (16, 21, 26, 31 May starts) | 39, 34, 29, 24 | 43, 38, 33, 28 |
 | ERA5 warming across the onset; onset-phase anomaly | 2.58 K; 5.74 K | 2.64 K; 5.29 K |
 | ERA5 ridge-box / eddy ridge, pre-onset (12) | +14 / +8 m | +26 / +26 m |
-| ERA5 ridge-box / eddy ridge, onset phase | +39 / +50 m | +38 / +37 m |
+| ERA5 ridge-box / eddy ridge, onset phase (12; maps of 14, used by 15, 16 and the paper: eddy +52 [+40] m) | +39 / +50 m | +38 / +37 m |
 | matched - chance, pooled over starts (04, `amip`) | initialized -0.03 to +0.01 (at chance); E3SM-CLIM/CLIM +0.04 | -0.04 to +0.05; E3SM-CLIM/CLIM +0.06 |
 | early false events per member | initialized 0.36-0.66; E3SM-CLIM/CLIM 0.19 | 0.30-0.50; 0.05 |
 | member warming across the onset, minus ERA5's (`amip`) | -2.5 to -2.9 K; E3SM-CLIM/CLIM -2.0 K | -2.3 to -2.8 K; -2.4 K |
@@ -175,7 +197,10 @@ are the same, but **every phase window follows the observed event**, so it moves
 | event probability, main threshold, ERA5 / model threshold height (09, `amip`) | 0.36-0.57 / 0.20-0.43 | 0.24-0.46 / 0.11-0.31 |
 
 Reading. With the daily maximum the event starts on 23 June, four days before the mean-temperature event, with a
-weak pre-onset ridge and an eddy ridge that builds to +50 m in the onset phase. All configurations miss this ridge
+weak pre-onset ridge and an eddy ridge that builds to +50 m in the onset phase (+52 m on the 1-degree maps of
+14, whose ERA5 climatology is monthly means interpolated to the day; 12 uses a 31-day running calendar-day
+climatology on the daily box means. Same index, about 2 m apart; the bridge (15), the synthesis (16) and the paper
+use the maps value, +52 m). All configurations miss this ridge
 (by 40-49 m), and with it 2.6-3.2 K of the missing onset warming, the same amount under both references. Its share
 depends on how much of the model's warm bias the runs carry at these leads, which they cannot measure: about 60 %
 with all of it removed (`amip`, residual 1.3-1.8 K) and 81-100 % with none removed (`none`, residual about 0), so the

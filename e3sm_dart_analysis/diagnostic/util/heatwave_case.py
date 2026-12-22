@@ -901,8 +901,65 @@ def plot_threshold_sensitivity(cfg, p_event: pd.DataFrame, configs: list[str], i
     return fig
 
 
+# --------------------------------------------------------------------------
+# Antecedent precipitation and root-zone soil water of the target year (notebook 01)
+# --------------------------------------------------------------------------
+ANTECEDENT_GPCP = "GPCPv3.3/1x1/daily/PRECT.daily.{year}.nc"      # mm/day, relative to the observation root
+ANTECEDENT_ERA5LAND = "ERA5_LND/1x1/monthly/{var}_*.nc"           # monthly volumetric soil water, m3 m-3
+ROOT_ZONE_LAYERS = {"swvl1": 0.07, "swvl2": 0.21, "swvl3": 0.72}   # ERA5-Land layer thicknesses (m), 0-100 cm
+
+
+def antecedent_conditions(observation_root, land_support_dir, region: dict, periods: dict, *, years=(1998, 2025),
+                          clim_years=(2001, 2014), exclude_years=(2012,), target: int = 2012,
+                          months=(3, 4, 5, 6, 7)) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Precipitation and root-zone soil water over ``region`` (land, area-weighted) before the target year's onset.
+
+    ``precip``: for each of ``periods`` ({name: (MM-DD, MM-DD)}, the same calendar window in every year) the GPCP V3.3
+    daily total of the target year, its climatology (``clim_years`` without ``exclude_years``), anomaly, percent of
+    normal, standardized anomaly and rank (1 = driest of ``years``). ``soil``: ERA5-Land root-zone (0-100 cm) water
+    of each of ``months`` (kg m-2, layers 1-3 weighted by thickness) with the same statistics. GPCP measures the
+    precipitation deficit; the soil-water state is ERA5-Land's (a land model forced by ERA5), not an observation."""
+    from pathlib import Path
+    from util.fcst_init_data import region_masks
+    root = Path(observation_root)
+    base = [y for y in range(clim_years[0], clim_years[1] + 1) if y not in exclude_years]
+    yrs = range(years[0], years[1] + 1)
+
+    def weights(ds):
+        return region_weights(region_masks([region], ds.lat.values, ds.lon.values,
+                                           land_support_dir=land_support_dir).isel(region=0, drop=True))
+
+    def stats(s: pd.Series) -> dict:
+        clim, sd = s[base].mean(), s[base].std()
+        return dict(value=s[target], climatology=clim, anomaly=s[target] - clim, pct_normal=100 * s[target] / clim,
+                    z=(s[target] - clim) / sd, rank_driest=int((s <= s[target]).sum()), n_years=int(s.notna().sum()))
+
+    w, parts = None, []
+    for y in yrs:
+        with xr.open_dataset(root / ANTECEDENT_GPCP.format(year=y)) as ds:
+            w = weights(ds) if w is None else w
+            parts.append(region_mean(ds["PRECT"], w).load().to_series())
+    pr = pd.concat(parts)
+    pr.index = pd.DatetimeIndex(pr.index)
+    precip = pd.DataFrame([dict(period=n, start=a, end=b, **stats(pd.Series(
+        {y: pr.loc[f"{y}-{a}":f"{y}-{b}"].sum() for y in yrs}))) for n, (a, b) in periods.items()])
+    layers = {}
+    for v, dz in ROOT_ZONE_LAYERS.items():
+        f = sorted(root.glob(ANTECEDENT_ERA5LAND.format(var=v)))[0]
+        with xr.open_dataset(f) as ds:
+            layers[v] = region_mean(ds[v], weights(ds)).load().to_series() * dz * 1000.0
+    rz = pd.DataFrame(layers).sum(axis=1)
+    rz.index = pd.DatetimeIndex(rz.index)
+    rows = []
+    for m in months:
+        s = rz[rz.index.month == m]
+        s.index = s.index.year
+        rows.append(dict(month=m, **stats(s.loc[years[0]:years[1]])))
+    return precip, pd.DataFrame(rows)
+
+
 __all__ = ["to_box", "region_weights", "region_mean", "calendar", "coverage_table", "model_box", "observed_box",
            "climatologies", "percentile_threshold", "runs", "observed_events", "heat_metrics", "crps_ensemble",
            "lead_window_scores", "bootstrap_contrast", "plot_coverage", "plot_series", "plot_metrics", "plot_by_start",
            "plot_lead_scores", "plot_event_probability", "plot_contrasts", "plot_threshold_sensitivity", "plot_maps",
-           "plot_maps_by_start"]
+           "plot_maps_by_start", "antecedent_conditions"]
