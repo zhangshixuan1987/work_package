@@ -14,7 +14,9 @@ observed event), on the map box (CONUS) of the case study:
   ``ridge_eddy`` the ridge-box mean minus it (on the 1-degree maps), the ridge shape without the offset;
 * the lower troposphere over the region's land: T850 anomaly, V850 (southerly flow), horizontal temperature
   advection at 850 hPa, ``-(u dT/dx + v dT/dy)`` from the daily 00Z states (K day-1);
-* the surface bridge: downward shortwave (cloud) over the region.
+* the surface bridge: downward shortwave (cloud) over the region;
+* subsidence: the 500-hPa vertical velocity over the region (hPa day-1, positive downward; EAM 6-hour means, ERA5
+  daily means).
 
 Relationships are read within each configuration and start (member departures from their ensemble mean), pooled
 and per configuration; the circulation-conditioned land contrasts are exploratory: the ridge is itself affected by
@@ -37,7 +39,7 @@ from util.hind_case_io import cached_dataset, cached_table
 _A = 6.371e6                                    # Earth radius (m)
 PERIODS = ("pre", "onset", "peak")
 PERIOD_LABELS = {"pre": "pre-onset week", "onset": "onset phase", "peak": "peak day"}
-ANOMALY_VARIABLES = ("Z500", "T850")            # anomalies against climatologies; the others raw
+ANOMALY_VARIABLES = ("Z500", "T850", "FSDS")    # climatologies kept (FSDS: also raw); the others raw
 
 
 def _seed(*keys) -> int:
@@ -138,7 +140,8 @@ def member_table(lp, maps: xr.Dataset, ridge: xr.Dataset) -> pd.DataFrame:
     rz_obs = ridge.obs_Z500 - ridge.clim_Z500
     zo = {k: (maps.obs_Z500 - maps.clim_obs_Z500).sel(period=k).values for k in PERIODS}
 
-    def metrics(z_anom: dict, t_anom: dict, v850: dict, tadv: dict, fsds: dict, rz: dict) -> dict:
+    def metrics(z_anom: dict, t_anom: dict, v850: dict, tadv: dict, fsds: dict, rz: dict, omega: dict,
+                fsds_anom: dict) -> dict:
         out = {}
         for k in PERIODS:
             r, e = _pattern(z_anom[k], zo[k], wmap)
@@ -147,7 +150,7 @@ def member_table(lp, maps: xr.Dataset, ridge: xr.Dataset) -> pd.DataFrame:
             out.update({f"ridge_{k}": rz[k], f"zmean_{k}": zm, f"ridge_eddy_{k}": wmean(z_anom[k], wbox) - zm,
                         f"zpat_{k}": r, f"zrmse_{k}": e, f"ridge_lat_{k}": clat,
                         f"ridge_lon_{k}": clon, f"T850_{k}": t_anom[k], f"V850_{k}": v850[k], f"TADV_{k}": tadv[k],
-                        f"FSDS_{k}": fsds[k]})
+                        f"FSDS_{k}": fsds[k], f"FSDS_anom_{k}": fsds_anom[k], f"OMEGA500_{k}": omega[k]})
         return out
 
     def reg(x):
@@ -165,16 +168,20 @@ def member_table(lp, maps: xr.Dataset, ridge: xr.Dataset) -> pd.DataFrame:
                 v = {k: reg(maps.V850.sel(**sel, period=k)) for k in PERIODS}
                 a = {k: reg(maps.TADV.sel(**sel, period=k)) for k in PERIODS}
                 f = {k: reg(maps.FSDS.sel(**sel, period=k)) for k in PERIODS}
+                w = {k: reg(maps.OMEGA500.sel(**sel, period=k)) for k in PERIODS}
+                fa = {k: reg(maps.FSDS.sel(**sel, period=k) - maps.clim_amip_FSDS.sel(period=k)) for k in PERIODS}
                 rz = {k: float(ridge_period(rz_model.sel(config=c, init=init, member_index=j), per[k])) for k in PERIODS}
-                rows.append(dict(config=c, init=i10, member=str(name), **metrics(z, t, v, a, f, rz)))
+                rows.append(dict(config=c, init=i10, member=str(name), **metrics(z, t, v, a, f, rz, w, fa)))
     z = {k: zo[k] for k in PERIODS}
     t = {k: reg(maps.obs_T850.sel(period=k) - maps.clim_obs_T850.sel(period=k)) for k in PERIODS}
     v = {k: reg(maps.obs_V850.sel(period=k)) for k in PERIODS}
     a = {k: reg(maps.obs_TADV.sel(period=k)) for k in PERIODS}
     f = {k: reg(maps.obs_FSDS.sel(period=k)) for k in PERIODS}
+    w = {k: reg(maps.obs_OMEGA500.sel(period=k)) for k in PERIODS}
+    fa = {k: reg(maps.obs_FSDS.sel(period=k) - maps.clim_obs_FSDS.sel(period=k)) for k in PERIODS}
     rz = {k: float(ridge_period(rz_obs, per[k])) for k in PERIODS}
     oo = case.obs_onset
-    rows.append(dict(config="ERA5", init="", member="", **metrics(z, t, v, a, f, rz),
+    rows.append(dict(config="ERA5", init="", member="", **metrics(z, t, v, a, f, rz, w, fa),
                      pre_onset_anomaly=oo["pre_onset_anomaly"], onset_phase_anomaly=oo["onset_phase_anomaly"],
                      onset_warming=oo["onset_warming"]))
     tab = pd.DataFrame(rows)
@@ -186,7 +193,7 @@ def member_table(lp, maps: xr.Dataset, ridge: xr.Dataset) -> pd.DataFrame:
 
 
 SUMMARY_METRICS = ("ridge_pre", "ridge_onset", "zmean_onset", "ridge_eddy_onset", "zpat_onset", "ridge_lon_onset", "ridge_lat_onset", "T850_onset",
-                   "V850_onset", "TADV_onset", "FSDS_onset", "onset_phase_anomaly")
+                   "V850_onset", "TADV_onset", "FSDS_onset", "OMEGA500_onset", "onset_phase_anomaly")
 METRIC_LABELS = {"ridge_pre": "ridge Z500 anomaly, pre-onset (m)", "ridge_onset": "ridge Z500 anomaly, onset phase (m)",
                  "ridge_peak": "ridge Z500 anomaly, peak day (m)",
                  "zmean_onset": "domain-mean Z500 anomaly, onset (m)",
@@ -196,6 +203,10 @@ METRIC_LABELS = {"ridge_pre": "ridge Z500 anomaly, pre-onset (m)", "ridge_onset"
                  "zrmse_onset": "Z500 pattern RMSE, onset phase (m)",
                  "ridge_lon_onset": "ridge centroid longitude, onset (E)", "ridge_lat_onset": "ridge centroid latitude, onset (N)",
                  "T850_onset": "T850 anomaly, onset phase (K)", "V850_onset": "V850, onset phase (m/s)",
+                 "OMEGA500_pre": "500-hPa subsidence, pre-onset (hPa/day)",
+                 "OMEGA500_onset": "500-hPa subsidence, onset phase (hPa/day)",
+                 "FSDS_anom_pre": "shortwave down anomaly, pre-onset (W/m2)",
+                 "FSDS_anom_onset": "shortwave down anomaly, onset phase (W/m2)",
                  "TADV_onset": "850-hPa T advection, onset (K/day)", "FSDS_onset": "shortwave down, onset phase (W/m2)",
                  "onset_phase_anomaly": "T2m anomaly, onset phase (K)", "pre_onset_anomaly": "T2m anomaly, pre-onset (K)",
                  "SM_1M_pre": "soil water 1 m, pre-onset (kg/m2)", "EF_ATM_pre": "evaporative fraction, pre-onset",

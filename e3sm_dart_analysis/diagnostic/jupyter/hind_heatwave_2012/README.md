@@ -39,15 +39,21 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
 12. `12_compute_and_plot_onset_fidelity.ipynb` - the first analysis: what each configuration captures of the onset
     (timing against chance, warming and intensity, ridge, antecedent rain and fluxes); sets the framing.
 14. `14_compute_and_plot_circulation.ipynb` - circulation on the observed dates: Z500 ridge (box and eddy index),
-    pattern, centroid, T850, V850, 850-hPa advection and shortwave per member; within-group circulation -> onset T2m
+    pattern, centroid, T850, V850, 850-hPa advection, shortwave (raw and anomaly) and 500-hPa subsidence per member; within-group circulation -> onset T2m
     relationships, start by start; exploratory circulation-conditioned land response (`util/heatwave_circulation.py`;
     METHODS.md section 5).
 15. `15_compute_and_plot_onset_sensitivity_bridge.ipynb` - the model's own onset sensitivity (from
     `../s2s_heatwave_history` 25) applied to 2012: same fit on the 2012 members, expected land effect of each
     initialization contrast, onset-warming error split into ridge, EF and residual parts, and the symmetric
-    reference test (the coupled runs' drift at the same leads places the `amip`/`none` bracket: `amip` end
-    supported, ridge about 60 % [40 %], residual 1.3-2.0 K [2.0-3.2 K]; `util/heatwave_bridge.py`; METHODS.md
-    section 5b). Run after 11, 12, 14 and `s2s_heatwave_history` 00 and 25.
+    reference test (the coupled runs' drift at the same leads) and the drift-free control (E3SM-CLIM/CLIM, a
+    continuation of an AMIP member, for which `amip` is exact): `none` excluded, ridge about 60 % [40 %], residual
+    1.3-1.8 K [2.0-2.4 K]; a single-year pattern estimate of the drift tested on the coupled years and rejected
+    (`util/heatwave_bridge.py`; METHODS.md section 5b). Run after 11, 12, 14 and `s2s_heatwave_history` 00 and 25.
+16. `16_compute_and_plot_synthesis.ipynb` - attribution and synthesis: A, L, I and total of the information design
+    and DART/DART - ERA5/DATM for the land stages, ridge, subsidence, shortwave and onset metrics; member relations
+    (ridge, EF, shortwave, subsidence, soil water); bridge 3, the residual split into the shortwave deficit beyond the
+    ridge and what is left; comparison with DeAngelis et al. (2020) in METHODS.md section 7
+    (`util/heatwave_synthesis.py`). Run after 04, 05, 14 and 15.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

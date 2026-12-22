@@ -199,7 +199,7 @@ class HeatwaveSettings(_Settings):
     # heatwave 14 (circulation on fixed dates): fields on the map box (00Z states for Z500/T850/U850/V850, daily
     # means for FSDS); the ridge criterion of the exploratory conditioning, fixed beforehand from the observations: a
     # member "builds the ridge" when its onset-phase ridge-box Z500 anomaly reaches this fraction of ERA5's
-    circulation_variables: tuple = ("Z500", "T850", "U850", "V850", "FSDS")
+    circulation_variables: tuple = ("Z500", "T850", "U850", "V850", "FSDS", "OMEGA500")
     ridge_fraction: float = 0.5
 
     @property

@@ -113,6 +113,8 @@ VARIABLES: dict[str, VarSpec] = {
     "QREFHT": VarSpec("atm", "QREFHT", "6hourly", "daily_mean", "", "", "g kg-1"),
     "RHREFHT": VarSpec("atm", "RHREFHT", "6hourly", "daily_mean", "", "", "%"),
     "CLDLOW": VarSpec("atm", "CLDLOW", "6hourly", "daily_mean", "", "", "1"),
+    # 500-hPa vertical velocity (EAM h2 6-hour means; ERA5 daily means), hPa day-1, positive = subsidence
+    "OMEGA500": VarSpec("atm", "OMEGA500", "6hourly", "daily_mean", "ERA5", "OMEGA500", "hPa day-1"),
     "PS": VarSpec("atm", "PS", "6hourly", "daily_mean", "", "", "hPa"),
     "FLNS": VarSpec("atm", "FLNS", "6hourly", "daily_mean", "ERA5", "FLNS", "W m-2"),
     # land energy/water budget and soil state (ELM h1 daily means; ts_lnd_daily_budget_180x360_aave, stream
@@ -162,6 +164,8 @@ def _convert(field: xr.DataArray, variable: str) -> xr.DataArray:
         field = field * 1000.0
     elif spec(variable).units == "mm day-1" and units in {"mm/s", "mm s-1", "kg m-2 s-1", "kg/m2/s"}:
         field = field * 86400.0
+    elif name == "OMEGA" and units in {"Pa/s", "Pa s-1", "Pa s**-1"}:
+        field = field * 864.0                                # Pa s-1 -> hPa day-1
     elif variable == "CLDLOW" and units == "%":
         field = field * 0.01
     field = field.astype("float32")

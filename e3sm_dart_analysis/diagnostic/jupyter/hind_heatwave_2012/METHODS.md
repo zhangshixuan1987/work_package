@@ -6,7 +6,7 @@ E3SM: the 2012 central U.S. heat wave.** A focused application of the land-atmos
 factorial design and its attribution terms, what else differs between the factorial runs, the time conventions, the
 observations, the climatologies and the bias treatments are defined there (sections 1-5) and used unchanged here.
 Code: settings `HeatwaveSettings` (`configs/hind_lead_eval_cases.py`), products `util/heatwave_workflow.py`, methods
-`util/heatwave_case.py`; outputs `data/hind_heatwave_2012/` and `figure/hind_heatwave_2012/`. Last revised 2026-12-15.
+`util/heatwave_case.py`; outputs `data/hind_heatwave_2012/` and `figure/hind_heatwave_2012/`. Last revised 2026-12-21.
 
 ## 1. Question, hypotheses and scope
 
@@ -182,8 +182,11 @@ with all of it removed (`amip`, residual 1.3-1.8 K) and 81-100 % with none remov
 ridge explains 60-100 % and 0-1.8 K is unexplained [daily mean: 39-64 %, 0.8-2.4 K]. The symmetric reference test
 (`../s2s_heatwave_history` 25 section 5c, 15 section 5b) favours the `amip` end: at these leads the coupled May-1
 runs carry the whole AMIP bias and 0.3 K [0.8 K] more, which would leave 1.6-2.0 K [2.8-3.2 K] unexplained and the
-ridge at 55-60 % [33-39 %]; the F20TR runs lack the ocean part of that excess, so about 60 % [40 %] and 1.3-2.0 K
-[2.0-3.2 K] is the supported reading, and `none` (no residual) is not. Onset timing is not better than chance in the initialized runs, which exceed the Tmax
+ridge at 55-60 % [33-39 %]. The drift-free E3SM-CLIM/CLIM (a continuation of an AMIP member, for which `amip` is
+exact) settles it within the study (15 section 5c, section 5b): ridge 58 % [43 %], residual 1.76 K [2.41 K], and the
+runs started from observed states are never colder than it, so about 60 % [40 %] and 1.3-1.8 K [2.0-2.4 K] is the
+supported reading and `none` (no residual) is excluded. Notebook 16 (section 7) attributes the residual to the
+missed clear-sky shortwave beyond the ridge (-1.8 to -2.0 K [-0.7 to -0.9 K]). Onset timing is not better than chance in the initialized runs, which exceed the Tmax
 threshold more often in June. The land results do not change sign (the EF part is 0.2-0.4 K). With the coupled
 model's own (wider) threshold height the event probabilities fall by 0.1-0.3 (09): ERA5's height on AMIP-referenced
 anomalies inflates model events, as `../s2s_heatwave_history` 01 measures (about 1.4 times ERA5's events).
@@ -536,8 +539,10 @@ reference; `util/heatwave_circulation.py`.
 climatology, ERA5 against its own) and its pattern correlation and RMSE against ERA5 (centred, cos-lat); the ridge
 (box-mean Z500 anomaly over 35-50N, 110-80W, `ridge_box`, the index of 12); the domain-mean Z500 anomaly and the
 **eddy ridge** (ridge box minus domain mean); the anomaly-weighted centroid of the positive Z500 anomaly. Over the
-region's land: T850 anomaly, V850, 850-hPa temperature advection -(u dT/dx + v dT/dy) from the daily states, and
-downward shortwave. The ridge box and region were fixed from the observed event before this analysis (01, 12).
+region's land: T850 anomaly, V850, 850-hPa temperature advection -(u dT/dx + v dT/dy) from the daily states,
+downward shortwave (raw, and as an anomaly against the AMIP climatology for the model and the ERA5 climatology for
+ERA5: the AMIP late-June shortwave is about 12 W m-2 above ERA5's) and the 500-hPa vertical velocity (OMEGA500,
+hPa day-1, positive = subsidence; EAM 6-hour means, ERA5 daily means; raw, no AMIP climatology is archived). The ridge box and region were fixed from the observed event before this analysis (01, 12).
 
 **Step 2, continuous relationships** within each configuration and start (member departures), pooled and per
 configuration, bootstrap 5-95 %: pre-onset and onset ridge, eddy ridge, pattern, advection and shortwave ->
@@ -558,7 +563,9 @@ outcome), so step 3 generates hypotheses.
   eddy +40 m, T850 +7.1 K, shortwave 323 W m-2, T2m +5.3 K]. Ensemble means per start: ridge -44 to +35 m, eddy
   ridge -6 to +21 m, Z500 pattern correlation with ERA5 -0.11 to 0.30, T850 +0.4 to +2.7 K, shortwave 287-305
   W m-2, T2m +1.3 to +3.9 K. Temperature advection is close to ERA5 (-1.2 to +0.1 vs -0.9 K day-1): the deficit is
-  in the ridge and the cloud / shortwave, not in the advection.
+  in the ridge and the cloud / shortwave, not in the advection. Subsidence: ERA5 +31 hPa day-1 on the onset phase
+  [+5], every configuration mean ascent (-10 to -13 [-6 to -11] hPa day-1); shortwave anomaly ERA5 +54 W m-2 [+43],
+  configurations +5 to +10 [+6 to +12].
 * *A domain-wide height offset in the DART-atmosphere runs.* E3SM-DART/DART and E3SM-DART/CLIM have a domain-mean Z500 anomaly
   of -7 to -45 m in the onset phase (CLIM and ERA5 atmospheres 0 to +17 m; ERA5 -8 m) and a ridge centroid up to 2
   degrees north of ERA5's. Their low box-mean ridge (the "weaker ridge" of 10 and 12) is mostly this uniform offset:
@@ -629,7 +636,8 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   the errors are 2.6-3.8 K [2.7-3.6 K] and the residual -0.3 to +0.2 K [0.8-1.2 K]; the ridge and EF parts are the
   same. The two references differ by the model's warm mean bias (about +1.5 K in late-June Tmax) and bracket the
   answer: `amip` assumes the runs carry all of it at these leads, `none` none of it. The ridge part is therefore
-  60-100 % of the error and the residual 0-1.8 K [39-64 %, 0.8-2.4 K]; these four starts cannot say which end applies.
+  60-100 % of the error and the residual 0-1.8 K [39-64 %, 0.8-2.4 K]; the four starts alone cannot say which end
+  applies (the drift-free control below does).
 * **Symmetric reference test** (section 5b of 15, `bridge_reference_bracket.csv`; `../s2s_heatwave_history` 25
   section 5c). The May-1 coupled runs have a known drift D, so the construction here can be tested on them. Scored
   this way, their own 2012 members (23 June window, pooled) have an onset-phase error of -3.9 K (`amip`) and -2.4 K
@@ -643,21 +651,37 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   ocean, which the F20TR runs (prescribed SST) do not have, so `coupled-like` is a bound beyond `amip`, not an
   estimate. Supported range: ridge part 55-64 % [33-46 %], residual 1.3-2.0 K [2.0-3.2 K]. F20TR's own drift is
   still not measured; the argument assumes it adjusts at least as fast as the coupled atmosphere-land system.
+* **Drift-free control** (section 5c of 15; `bridge_drift_control.csv`, `bridge_drift_excess.csv`). E3SM-CLIM/CLIM
+  starts from `FREE_CLIM`, a branch of the AMIP member `v3.LR.amip_0101` on 1 January 2011: its states are the
+  model's own climate on the start dates, so its anomaly against the AMIP climatology carries no drift (D = B
+  exactly; checked: -0.2 to +0.4 K over the region at weeks 3-8 while B grows to 2.6 K) and `amip` is exact for it.
+  Its bridge 2 needs no drift assumption: error -5.2 K [-4.75], ridge part 58 % [43 %], EF part -0.4 K [-0.3],
+  residual -1.76 K [-2.41 K]. The configurations started from observed states are warmer than this control at every
+  lead week from week 3 and on the onset phase (region: +0.2 to +1.2 K [+0.3 to +0.9], 3-4 of 4 starts; CONUS land
+  +0.2 to +0.6 K), never colder: a run still lacking part of B would be colder, unless its own 2012 information
+  warmed it by more. For `none` that information would have to be +1.6 to +2.6 K on the onset phase, of which their
+  ridge and EF differences from the control give 0.04-0.7 K. Their excess beyond the ridge and EF parts,
+  X = +0.14 to +0.48 K [-0.02 to +0.38] (member-resampling 5-95 % of the mean of the starts within -0.3 to +0.9),
+  is an upper estimate of their drift beyond B (it also holds any other 2012 information), close to the coupled
+  runs' +0.28 K. With D = B + X (`control-based`) every configuration's residual equals the control's by
+  construction, so `amip` and `control-based` are the two ends the control allows: ridge part 55-64 % [39-46 %],
+  residual 1.3-1.8 K [2.0-2.4 K]. `none` is excluded. A pattern estimate (regressing the CONUS error map on the
+  AMIP-bias map, single year) was tested on the 39 coupled years first and rejected: over the region it misses the
+  known drift by -0.3 to -0.8 K at weeks 3-9 (`bridge_pattern_drift_validation.csv`).
 * **Reading.** The missing onset warming is mainly a circulation deficit: the missed ridge costs 2.6-3.2 K under
   either reference, 60-100 % of the deficit with the daily maximum [39-64 % with the daily mean]. Whether a
-  substantial part is left unexplained depends on how much of the model's warm bias the runs carry at 24-39-day
-  leads, which these four starts cannot determine (a multi-year set of late-May F20TR starts would); the symmetric
-  test with the coupled runs, which reach the AMIP bias before these leads, points to the `amip` end: about 60 %
-  [40 %] from the ridge and 1.3-2.0 K [2.0-3.2 K] unexplained. Candidates for that residual are cloud and radiation and processes the two predictors miss; the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
+  substantial part is left unexplained depended on how much of the model's warm bias the runs carry at 24-39-day
+  leads; the drift-free control settles it within the study: about 60 % [40 %] from the ridge and 1.3-1.8 K
+  [2.0-2.4 K] left (the symmetric test with the coupled runs points the same way). Section 7 (bridge 3) attributes
+  that residual: with the daily maximum it is the shortwave deficit beyond the ridge. Candidates for that residual are cloud and radiation and processes the two predictors miss; the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
   0.15 K [0.1 K]. Land matters in the model at about 0.4-0.5 K per 0.1 EF for the daily maximum [0.3 K for the
   daily mean], so recovering the observed 2012 preconditioning (EF 0.66, against 0.70-0.74 simulated) would add
   about 0.2-0.4 K, but only a ridge of the observed strength recovers most of the observed warming.
 * **Caveats.** Within-model associations (EF and T2m share the same weather), not causal effects; b applied to a
   mean-state bias assumes linearity across EF 0.64-0.75 (supported by the coupled binned curve); the coupled runs
-  carry ocean feedback; the residual is not attributed and its size is bracketed by the two references (how much of
-  the mean bias the runs carry at these leads is not measured for F20TR; the coupled runs place it at the `amip`
-  end); the s2s and hind onset phases differ in length (8 days
-  against onset to peak).
+  carry ocean feedback; the residual's size is bounded with the drift-free control (`amip` to `control-based`), and
+  the control's own initial states differ from the others' (the AMIP reference is exact for it alone); the s2s and
+  hind onset phases differ in length (8 days against onset to peak).
 
 ## 6. Land preconditioning and energy partitioning (WP4)
 
@@ -670,15 +694,82 @@ before the onset. To build here: the same quantities **on calendar days by start
 per start and member), and the Bowen ratio. Pathway to test, not to assume: soil moisture -> ET and energy partition
 -> sensible heating and T2m -> onset and intensification; the circulation acts on every step.
 
-## 7. Attribution and synthesis (WP5, to build)
+## 7. Attribution and synthesis (notebook 16)
 
-A, L, I and the total of the section 4 metrics, the section 5 circulation indices and the section 6 land quantities,
-per start and pooled, with the standard errors of `hind_lead_eval/METHODS.md` section 10 (members unpaired, starts
-independent) or a bootstrap over members within starts (`util/land_atm.combo_stats` for the weighted
-four-configuration contrasts; 08 gives two-configuration differences only). Member-level relations over the 80
-member-starts of a configuration: June soil moisture, sensible heat, ridge strength against the onset-phase anomaly
-(associations, not causes). Comparison with DeAngelis et al. (2020), the SubX prediction of the 2012 Great Plains
-flash drought.
+`util/heatwave_synthesis.py`; outputs `attribution.csv`, `relations_coefficients.csv`, `relations_r2.csv`,
+`bridge3_residual.csv`. Model anomalies against the AMIP climatology; daily maximum [daily mean in brackets].
+
+* **Attribution** (`attribution`). A, L, I and the total of the information design (Y00 E3SM-CLIM/CLIM, Y10
+  E3SM-DART/CLIM, Y01 E3SM-CLIM/DART, Y11 E3SM-DART/DART), and E3SM-DART/DART - E3SM-ERA5/DATM, per start and the
+  mean of the starts (members unpaired, starts independent; 90 %). The strategy design is computed when its two
+  mixed configurations are in `CONFIG_GROUP` (`heatwave_2012_strategy`); its runs are not read in the main set.
+  L here mixes land information with land spread (one CLIM land state, section 2). Mean of the starts:
+
+| Metric | A (DART atmosphere) | L (DART land) | I | total | DART/DART - ERA5/DATM |
+|---|---|---|---|---|---|
+| root-zone water, pre-onset (kg m-2) | -10.9 [-11.2] | -7.5 [-7.8] | +2.2 [+3.5] | -16.2 [-15.5] | -1.2 [-1.0] |
+| EF, pre-onset | -0.01 [-0.02] | -0.04 [-0.04] | 0.00 [+0.01] | -0.04 [-0.04] | 0.00 [+0.01] |
+| sensible heat, pre-onset (W m-2) | +1.7 [+3.3] | +6.4 [+6.1] | -0.5 [-2.0] | +7.7 [+7.4] | +0.3 [-0.5] |
+| eddy ridge, onset (m) | +6.9 [+4.9] | -2.0 [+0.1] | -1.2 [+0.7] | +3.7 [+5.6] | -3.7 [-0.9] |
+| subsidence, onset (hPa day-1) | +0.7 [+0.2] | +2.0 [+0.7] | -1.9 [+1.6] | +0.8 [+2.5] | -2.7 [-2.4] |
+| shortwave anomaly, onset (W m-2) | +2.8 [+4.4] | -2.4 [+0.4] | -1.2 [-4.8] | -0.8 [0.0] | -3.5 [-5.1] |
+| T, pre-onset week (K) | +1.6 [+1.0] | +0.6 [+0.2] | -0.7 [-0.3] | +1.5 [+0.9] | -0.4 [-0.2] |
+| T, onset phase (K) | +1.0 [+0.5] | +0.2 [+0.3] | -0.5 [-0.4] | +0.7 [+0.5] | -0.5 [-0.5] |
+| onset warming (K) | -0.6 [-0.5] | -0.4 [+0.1] | +0.2 [-0.1] | -0.9 [-0.5] | -0.2 [-0.2] |
+| T, observed event (K) | +1.0 [+0.7] | +0.3 [+0.2] | -0.6 [-0.4] | +0.6 [+0.5] | -0.6 [-0.5] |
+| onset matched (fraction) | +0.24 [+0.30] | +0.16 [+0.14] | -0.17 [-0.17] | +0.22 [+0.26] | -0.04 [+0.06] |
+
+  Reading (90 % intervals excluding 0 under both definitions unless stated): the DART atmosphere dries the root
+  zone, warms the pre-onset week and the onset phase and raises the match rate, with a smaller jump across the
+  onset (daily maximum only): it warms early rather than sharpening the onset. DART land dries the root zone, lowers EF and raises sensible heat (the
+  partitioning change of 4b) and raises the match rate by 0.14-0.16; its onset-phase temperature effect is not
+  detectable (+0.2 [+0.3] K, intervals across 0), as bridge 1 expects. The interaction is negative for the match
+  rate (-0.17; the interval reaches 0 with the daily mean) and small elsewhere: the two components are not additive for the event, the land effect being smaller
+  under the DART atmosphere (4d). Against E3SM-ERA5/DATM, E3SM-DART/DART gains nothing (event mean -0.6 [-0.5] K,
+  onset phase -0.5 K). Neither component changes the onset-phase subsidence detectably, and none brings the
+  shortwave anomaly near ERA5's.
+* **Member relations** (`member_relations`; 400 members, departures from their configuration-and-start mean).
+  Onset-phase T per within-SD: eddy ridge +1.15 K (1.06-1.25) [+1.03], shortwave anomaly +1.51 (1.40-1.63) [+0.94],
+  subsidence -0.91 (-1.04 to -0.79) [-0.73], root-zone water -0.30 [-0.25], EF -0.02 [+0.03]; the same in every
+  configuration. Variance explained: ridge 45 % [55 %], + EF 1 %, + shortwave 17 % [7 %], + subsidence 10 % [12 %],
+  + root-zone water 1 %; together 74 % [76 %]. Subsidence covaries with the shortwave (r = 0.66) and hardly with the
+  temperature on its own (r = 0.16): its negative partial coefficient is conditional on the shortwave (subsidence
+  that does not clear the sky goes with a cooler onset) and is not read as a subsidence effect. The member spread of
+  the onset warming is circulation and cloud; land state and EF add about 1 % each.
+* **Bridge 3: the residual** (`residual_decomposition`). Within the model the onset-phase shortwave anomaly rises
+  +2.8 W m-2 per 10 m of ridge (2.2-3.4) and +2.8 per 0.1 of EF; its part orthogonal to ridge and EF raises the
+  onset-phase T by +0.54 K per 10 W m-2 (0.47-0.60) [+0.32]. ERA5's 2012 onset phase had +54 W m-2 [+43]; the runs
+  +5 to +10. Beyond what their ridge and EF deficits imply they lack 34-36 W m-2 [23-28], which costs -1.8 to -2.0 K
+  (5-95 % -1.6 to -2.3) [-0.7 to -0.9 K]. With the daily maximum this is the whole bridge-2 residual: left +0.05 to
+  +0.55 K under `amip` (+0.16 K for the drift-free control); with the daily mean 1.3-1.7 K is left (the shortwave
+  acts mainly on the afternoon maximum; the night-time part of the daily-mean deficit is not explained by these
+  predictors).
+* **Synthesis** (`synthesis_onset_error.png`). The onset-phase Tmax shortfall of 4.0-5.2 K against ERA5 is, in the
+  model's own sensitivities, about 60 % the missed ridge (55-64 %), 4-8 % the too-wet surface and about 40 % the
+  missed clear-sky shortwave beyond the ridge (37-45 %); nothing substantial is left [daily mean: 39-46 %, 4-7 %,
+  17-19 %, 31-36 % left]. Initialization moves the first two only slightly: DART land closes about half of
+  E3SM-CLIM/CLIM's EF excess over ERA5 (0.04 of 0.08; bridge 1, +0.15 K) and the DART atmosphere adds about 7 m of
+  eddy ridge (+0.45 K at a = 0.65 K per 10 m), against a 40-49 m ridge
+  deficit and a 35 W m-2 shortwave deficit that no configuration closes. The limit on the 2012 onset in these runs is
+  therefore the circulation and its clear skies, not the land initial state; the land states DART provides are
+  drier and act in the expected direction, at the size the model's coupling implies. These are within-model
+  associations applied to the ERA5 departures: the shortwave deficit is not independent of the circulation and the
+  land (clear skies follow subsidence and dry soils), and ERA5's surface shortwave is a reanalysis product (not
+  checked against satellite retrievals here).
+* **Comparison with DeAngelis et al. (2020)** (J. Climate 33, 6229-6253, doi:10.1175/JCLI-D-19-0863.1; SubX
+  hindcasts of the 2012 Great Plains flash drought, 1999-2015 reference). Their abstract: skillful predictions are
+  restricted to the first two forecast weeks in most models, better (3-4 weeks or more) for certain models and
+  start dates, the enhanced skill coming from accurate soil-moisture initialization once dry soils are established
+  and from a satisfactory representation of the quasi-stationary cross-Pacific Rossby wave train. In their GEOS
+  experiments (from the authors' AMS 2020 presentation; not checked against the paper body), land initialized from a
+  different year removes the predicted anomalies after about two weeks, and the wave train and the ridge over North
+  America are reasonably predicted only from starts after about 8 June 2012. The two studies agree: the 16-31 May
+  starts here precede that date, and none develops the ridge (section 5); the DART land states are drier and the
+  model responds to them in the expected direction. They differ in the land contrast: theirs replaces the land with
+  another year's (a large perturbation), ours compares two 2012 analyses (DART against the DATM-forced or free
+  land), whose EF differs by only 0.03-0.04, so a land effect of 0.15 K is expected and not detectable with 20
+  members (bridge 1). Their land result is therefore about having the dry soil at all; ours is about which
+  analysis of it. A direct comparison of skill is not possible (one event, one model, different reference period).
 
 ## 8. Figures
 
@@ -690,7 +781,9 @@ flash drought.
 | 4 | Circulation on the observed dates and onset T2m, start by start; circulation-conditioned land response | 14, section 5 |
 | 4b | Expected land effect and error decomposition from the model's own onset sensitivity | 15, section 5b |
 | 5 | Soil moisture and surface energy budget (SM, LH, SH, ET, EF) | `hind_lead_eval` 04, 05; section 6 |
-| 6 | Attribution and member relationships (A, L, I per start; regressions) | section 7 |
+| 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.png`) | 15, section 5b |
+| 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.png`); member relations (`synthesis_relations.png`) | 16, section 7 |
+| 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.png`) | 16, section 7 |
 
 ## 9. Status and order of work
 
@@ -700,9 +793,12 @@ flash drought.
    means (03, 05), onset timing and magnitude (04), spread and probability (04, 06), contrasts (08): done for the 7
    configurations of `heatwave_2012`.
 3. Mechanisms: land-budget post-processing done; land notebooks running (`hind_lead_eval` 01, 02, 04, 05); land
-   pathway (11, start-resolved), circulation on fixed dates (14, section 5): done; OMEGA500 (subsidence) not yet in
-   the catalog.
-4. Synthesis: attribution and member relations (section 7), comparison with DeAngelis et al. (2020), figures.
+   pathway (11, start-resolved), circulation on fixed dates (14, section 5): done; OMEGA500 (subsidence) and the
+   shortwave anomaly added to 14 (2026-12-21).
+4. Synthesis: attribution and member relations, bridge 3, comparison with DeAngelis et al. (2020), figures (16,
+   section 7): done 2026-12-21; drift of the runs bounded with the drift-free control (15, section 5b).
+5. Open: surface shortwave against a satellite product (CERES) for the 2012 onset; an AMIP OMEGA500 climatology
+   for subsidence anomalies; the strategy design in the attribution (read DA_ATM and DA_LND_CLIMFILL).
 
 ## 10. Cautions
 

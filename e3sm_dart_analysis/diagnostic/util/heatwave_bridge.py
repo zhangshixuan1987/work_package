@@ -36,6 +36,8 @@ from util.heatwave_history import BRIDGE_TERMS, definition_subdirs, fit_onset_se
 
 S2S_WORKFLOW = "s2s_heatwave_history"
 RIDGE_LABELS = {"ridge": "box ridge", "ridge_eddy": "eddy ridge"}
+DRIFT_DOMAINS = ("region", "CONUS land")
+DRIFT_CONTROL = "CLIM_BASE"     # E3SM-CLIM/CLIM: states of FREE_CLIM, a branch of v3.LR.amip_0101 (1 Jan 2011)
 
 
 def _seed(*keys) -> int:
@@ -45,6 +47,11 @@ def _seed(*keys) -> int:
 def _s2s_data_dir(output_root, definition):
     return workflow_output_dirs(S2S_WORKFLOW, *definition_subdirs(definition), output_root=output_root,
                                 create=False)[0]
+
+
+def s2s_data_dir(output_root, definition: str):
+    """Data directory of ``s2s_heatwave_history`` for ``definition`` (the gridded and compatibility products)."""
+    return _s2s_data_dir(output_root, definition)
 
 
 def s2s_coefficients(output_root, definition: str) -> pd.DataFrame:
@@ -164,7 +171,8 @@ def s2s_compatibility(output_root, definition: str) -> pd.DataFrame:
     return pd.read_csv(f)
 
 
-def reference_bracket(dec: pd.DataFrame, compat: pd.DataFrame, onset_phase, *, variable: str = "TREFHT") -> pd.DataFrame:
+def reference_bracket(dec: pd.DataFrame, compat: pd.DataFrame, onset_phase, *, variable: str = "TREFHT",
+                      measured: pd.DataFrame | None = None, control: str = DRIFT_CONTROL) -> pd.DataFrame:
     """The symmetric reference test (``s2s_heatwave_history`` 25, section 5c) applied to bridge 2. The 2012 anomalies
     are against the AMIP climatology (``amip``: the runs assumed to carry the whole AMIP bias B) or the ERA5 one
     (``none``: none of it). The coupled May-1 runs, at the same lead days, carry the excess X = D - B on top of B
@@ -172,7 +180,11 @@ def reference_bracket(dec: pd.DataFrame, compat: pd.DataFrame, onset_phase, *, v
     starts): B on the onset-phase dates, X at that start's onset-phase lead days (mean of the coupled sources), and
     the bridge-2 error, ridge share and residual with D = 0 (``none``), D = B (``amip``) and D = B + X
     (``coupled-like``: if the runs drifted as the coupled ones do at these leads). Only the T2m anomaly changes; the
-    ridge and EF parts are those of ``dec``."""
+    ridge and EF parts are those of ``dec``. With ``measured`` (``drift_excess``): D = B + X of the run itself
+    (``control-based``; X = 0 for the drift-free ``control``). X there takes up every onset-phase difference from the
+    control that the ridge and EF differences do not explain, so under ``control-based`` every configuration's
+    residual equals the control's by construction: it is the end of the range where all of that difference is drift,
+    ``amip`` the end where none of it is."""
     B = compat[f"{variable}: AMIP - ERA5 (monthly clim)"].to_numpy(float)
     D = np.nanmean([compat[c].to_numpy(float) for c in compat.columns
                     if c.startswith(f"{variable}: ") and c.endswith(" - ERA5 (daily)")], 0)
@@ -194,12 +206,203 @@ def reference_bracket(dec: pd.DataFrame, compat: pd.DataFrame, onset_phase, *, v
         else:
             l0, l1, x = per_start[r.init]
         parts = r.ridge_part + r.EF_part
-        for ref, shift in (("none", b_on), ("amip", 0.0), ("coupled-like", -x)):
+        refs = [("none", b_on), ("amip", 0.0), ("coupled-like", -x)]
+        if measured is not None:
+            xm = 0.0 if r.config == control else measured.set_index(["config", "init"]).X.get((r.config, r.init), np.nan)
+            refs.append(("control-based", -float(xm)))
+        for ref, shift in refs:
             err = r.error + shift
             rows.append(dict(config=r.config, init=r.init, onset_leads=f"{l0}-{l1}", B=b_on, X=x, reference=ref,
                              error=err, ridge_part=r.ridge_part, EF_part=r.EF_part, residual=err - parts,
                              ridge_share=r.ridge_part / err if err else np.nan))
     return pd.DataFrame(rows)
+
+
+def drift_control(case, configs, onset_phase, *, control: str = DRIFT_CONTROL, weeks=range(1, 9)) -> pd.DataFrame:
+    """Drift of the 2012 runs measured against a drift-free member of the same set. ``control`` starts from the
+    model's own free-running state on the start date (a continuation of the AMIP member ``v3.LR.amip_0101``), so its
+    anomaly against the AMIP climatology carries no drift: the AMIP bias B is in it from day 1. A configuration
+    started from observed states that still lacked part of B would be colder than the control; 2012 information
+    (dry land, the initial circulation) would make it warmer. Per configuration, start and window (lead weeks; the
+    onset phase on its calendar days) and domain (the heat wave region; CONUS land of the map box): the ensemble-mean
+    anomaly of the definition temperature against the AMIP climatology (``anom_amip``), B and the ERA5 anomaly on
+    the same days, and the difference to the control (``minus_control``)."""
+    from util.fcst_init_data import region_masks
+    from util.heatwave_case import region_mean, region_weights
+    cfg, o = case.cfg, case.obs
+    T = cfg.temperature_variable
+    conus = region_masks([dict(name="CONUS", lat=cfg.map_box["lat"], lon=cfg.map_box["lon"], mask="land")],
+                         o.T.lat.values, o.T.lon.values,
+                         land_support_dir=cfg.paths.land_support_dir).isel(region=0, drop=True)
+    weights = {"region": o.w, "CONUS land": region_weights(conus)}
+    B = o.clim.clim_amip - o.clim.clim_obs
+    A = o.T - o.clim.clim_obs
+    times = pd.DatetimeIndex(o.times)
+    rows = []
+    for c in configs:
+        fld = case.field(c, T)
+        for init in case.inits:
+            x = case.on_calendar(fld, init).mean("member") - o.clim.clim_amip
+            t0 = pd.Timestamp(init)
+            wins = [(f"wk {w}", t0 + pd.Timedelta(days=7 * (w - 1)), t0 + pd.Timedelta(days=7 * w - 1)) for w in weeks]
+            wins.append(("onset phase", pd.Timestamp(onset_phase[0]), pd.Timestamp(onset_phase[1])))
+            for name, a, b in wins:
+                if a < times[0] or b > times[-1]:
+                    continue
+                sl = dict(time=slice(np.datetime64(a, "ns"), np.datetime64(b, "ns")))
+                for dom, w in weights.items():
+                    rows.append(dict(config=c, init=str(t0.date()), window=name,
+                                     leads=f"{(a - t0).days + 1}-{(b - t0).days + 1}", domain=dom,
+                                     anom_amip=float(region_mean(x.sel(**sl).mean("time"), w)),
+                                     B=float(region_mean(B.sel(**sl).mean("time"), w)),
+                                     ERA5_anom=float(region_mean(A.sel(**sl).mean("time"), w))))
+    t = pd.DataFrame(rows)
+    key = ["init", "window", "domain"]
+    ctl = t[t.config == control].set_index(key).anom_amip
+    t["minus_control"] = t.anom_amip.to_numpy() - ctl.reindex(pd.MultiIndex.from_frame(t[key])).to_numpy()
+    return t
+
+
+def drift_control_summary(t: pd.DataFrame, *, control: str = DRIFT_CONTROL) -> pd.DataFrame:
+    """Mean of the starts per configuration, window and domain, with the number of starts warmer than the control
+    and the 2012 information the ``none`` reference would require (B + minus_control: the warming the runs' own
+    2012 signal would have to supply for them to carry none of B)."""
+    g = t[t.config != control].groupby(["domain", "window", "config"], sort=False)
+    out = g.agg(anom_amip=("anom_amip", "mean"), minus_control=("minus_control", "mean"),
+                min_start=("minus_control", "min"), max_start=("minus_control", "max"),
+                warmer_starts=("minus_control", lambda v: int((v > 0).sum())), n_starts=("minus_control", "size"),
+                B=("B", "mean"), ERA5_anom=("ERA5_anom", "mean")).reset_index()
+    out["info_needed_for_none"] = out.B + out.minus_control
+    return out
+
+
+def drift_excess(tab: pd.DataFrame, coef: pd.Series, configs, *, control: str = DRIFT_CONTROL, ridge: str = "ridge_eddy",
+                 n_boot: int = 1000) -> pd.DataFrame:
+    """The 2012 runs' own drift beyond the AMIP bias, X = D - B, on the onset phase over the heat wave region. Against
+    the drift-free control (D = B by construction) a configuration's onset-phase anomaly differs by its 2012
+    information plus X. The information is taken as what the model's own onset sensitivity (``coef``: a per 10 m of
+    ridge, b per 0.1 of pre-onset EF) gives for its ridge and EF differences from the control; X is what is left:
+
+        X = d T(onset phase) - a d ridge / 10 - b d EF / 0.1      (ensemble means, configuration minus control)
+
+    Per configuration and start, and the mean of the starts (starts independent); 5-95 % from resampling the members
+    of both ensembles (the coefficient uncertainty is not included). The control's own X is 0. X is an upper
+    estimate of the drift excess: it also holds any 2012 information beyond the ridge and EF (e.g. clouds)."""
+    rng = np.random.default_rng(_seed("drift_excess", ridge))
+    col = f"{ridge}_onset"
+    m = tab[tab.config != "ERA5"]
+    rows = []
+    for c in configs:
+        if c == control:
+            continue
+        boots = []
+        for init in sorted(m.init.unique()):
+            g, h = m[(m.config == c) & (m.init == init)], m[(m.config == control) & (m.init == init)]
+            G = g[["onset_phase_anomaly", col, "EF_ATM_pre"]].to_numpy(float)
+            H = h[["onset_phase_anomaly", col, "EF_ATM_pre"]].to_numpy(float)
+
+            def x_of(gm, hm):
+                d = gm - hm
+                return d[..., 0] - coef.a * d[..., 1] / 10 - coef.b * d[..., 2] / 0.1, d
+
+            x, d = x_of(G.mean(0), H.mean(0))
+            bg = G[rng.integers(0, len(G), (n_boot, len(G)))].mean(1)
+            bh = H[rng.integers(0, len(H), (n_boot, len(H)))].mean(1)
+            xb = x_of(bg, bh)[0]
+            boots.append(xb)
+            rows.append(dict(config=c, init=init, simulated=d[0], dridge=d[1], dEF=d[2],
+                             expected_information=d[0] - x, X=x, X_lo=np.quantile(xb, 0.05), X_hi=np.quantile(xb, 0.95)))
+        xs = [r["X"] for r in rows if r["config"] == c]
+        mb = np.mean(boots, 0)
+        sub = [r for r in rows if r["config"] == c]
+        rows.append(dict(config=c, init="mean of starts", simulated=np.mean([r["simulated"] for r in sub]),
+                         dridge=np.mean([r["dridge"] for r in sub]), dEF=np.mean([r["dEF"] for r in sub]),
+                         expected_information=np.mean([r["expected_information"] for r in sub]), X=float(np.mean(xs)),
+                         X_lo=np.quantile(mb, 0.05), X_hi=np.quantile(mb, 0.95)))
+    return pd.DataFrame(rows)
+
+
+def pattern_drift_validation(cfg, coupled: dict, obs: np.ndarray, years, clim: "xr.Dataset", weeks=range(1, 14)):
+    """Tested and rejected: a single-year drift estimate from the pattern of the errors. For each coupled May-1 year
+    (``coupled``: source -> (year, day, lat, lon) ensemble means; ``obs`` the same for ERA5) and lead week, the
+    CONUS-land error map E = model - ERA5 is regressed (no intercept, cos-lat weights) on the AMIP-bias map B and the
+    ERA5 anomaly map, and f B over the heat wave region is compared with the coupled drift D there (mean of the
+    years). Returns per week: B, D, and the mean and spread over years of the estimate."""
+    from util.fcst_init_data import region_masks
+    lat, lon = clim.lat.values, clim.lon.values
+    land = region_masks([dict(name="CONUS", lat=cfg.map_box["lat"], lon=cfg.map_box["lon"], mask="land")], lat, lon,
+                        land_support_dir=cfg.paths.land_support_dir).isel(region=0).values.astype(bool)
+    reg = region_masks([dict(cfg.region)], lat, lon,
+                       land_support_dir=cfg.paths.land_support_dir).isel(region=0).values.astype(bool)
+    w = np.cos(np.deg2rad(lat))[:, None] * np.ones(lon.size)
+    Bm = (clim.clim_amip - clim.clim_obs).values
+    Co = clim.clim_obs.values
+    em = np.mean([v for v in coupled.values()], 0)
+
+    def rm(a, m):
+        return float(np.nansum(a * w * m) / np.sum(w * m))
+
+    rows = []
+    for wk in weeks:
+        d = slice(7 * (wk - 1), 7 * wk)
+        Bw = Bm[d].mean(0)
+        b_box, d_box = rm(Bw, reg), rm((em[:, d] - obs[:, d]).mean((0, 1)), reg)
+        est = []
+        for i in range(len(years)):
+            E, A = (em[i, d] - obs[i, d]).mean(0), (obs[i, d] - Co[d]).mean(0)
+            ok = land & np.isfinite(E) & np.isfinite(A) & np.isfinite(Bw)
+            sw = np.sqrt(w[ok])
+            f = np.linalg.lstsq(np.column_stack([Bw[ok], A[ok]]) * sw[:, None], E[ok] * sw, rcond=None)[0][0]
+            est.append(f * b_box)
+        rows.append(dict(week=wk, B=b_box, D=d_box, estimate=float(np.mean(est)), estimate_sd=float(np.std(est, ddof=1)),
+                         estimate_minus_D=float(np.mean(est)) - d_box))
+    return pd.DataFrame(rows)
+
+
+def plot_drift_control(t: pd.DataFrame, configs, styles: dict, cfg, *, control: str = DRIFT_CONTROL, title=None):
+    """(a, b) Ensemble-mean anomaly against the AMIP climatology by lead week (mean of the starts) over the heat wave
+    region and CONUS land: the drift-free control, the configurations started from observed states, the AMIP bias B
+    (what the ``none`` reference adds) and ERA5. (c, d) Difference to the control by lead week, each start (small)
+    and their mean (large); below zero would mean the runs still lack part of B."""
+    from util.heatwave_history import _line, _lw, _marker, _panel_grid, _shared_legend, _style_panel, temperature_name
+    fig, axes = _panel_grid(2, 2, sharex=True, dates=False, aspect=0.55)
+    wk = t[t.window.str.startswith("wk ")]
+    for j, dom in enumerate(DRIFT_DOMAINS):
+        d = wk[wk.domain == dom].assign(week=lambda f: f.window.str[3:].astype(int))
+        ax = axes[0, j]
+        m = d.groupby(["config", "week"]).agg(a=("anom_amip", "mean"), B=("B", "mean"), E=("ERA5_anom", "mean"))
+        for c in configs:
+            if c not in m.index.get_level_values(0):
+                continue
+            r = m.loc[c]
+            col = styles.get(c, {}).get("color", "0.4")
+            ax.plot(r.index, r.a, "o-" if c != control else "s--", color=col, lw=_lw(2.4 if c == control else 1.8),
+                    ms=8 * _lw(1.0), mec="k", mew=_lw(0.6), zorder=3 + (c == control))
+        r = m.loc[control]
+        ax.plot(r.index, r.B, "D:", color="0.15", mfc="w", lw=_lw(2.2), ms=8 * _lw(1.0), zorder=5)
+        ax.plot(r.index, r.E, "-", color="k", lw=_lw(2.6), zorder=6)
+        _style_panel(ax, cfg, f"({'ab'[j]}) {temperature_name(cfg)}, {dom}: anomaly vs AMIP climatology", "K",
+                     zero=True, dates=False)
+        ax = axes[1, j]
+        for c in configs:
+            if c == control or c not in set(d.config):
+                continue
+            col = styles.get(c, {}).get("color", "0.4")
+            r = d[d.config == c]
+            off = (configs.index(c) - len(configs) / 2) * 0.06
+            ax.plot(r.week + off, r.minus_control, ".", color=col, ms=7 * _lw(1.0), alpha=0.7)
+            mm = r.groupby("week").minus_control.mean()
+            ax.plot(mm.index + off, mm.values, "o-", color=col, lw=_lw(1.8), ms=10 * _lw(1.0), mec="k", mew=_lw(0.6))
+        _style_panel(ax, cfg, f"({'cd'[j]}) {dom}: minus the drift-free control", "K", zero=True, dates=False,
+                     xlabel="lead week")
+        ax.set_xticks(sorted(d.week.unique()))
+        ax.set_xticklabels([f"wk {w}" for w in sorted(d.week.unique())])
+    handles = [_line(styles.get(c, {}).get("color", "0.4"), config_label(c) + (" (drift-free control)" if c == control else ""),
+                     ls="--" if c == control else "-") for c in configs]
+    handles += [_line("0.15", "AMIP bias B (added by `none`)", ls=":", lw=2.2), _line("k", "ERA5", lw=2.6),
+                _marker("o", "0.4", "mean of starts", ms=10), _marker(".", "0.4", "one start", ms=8)]
+    _shared_legend(fig, handles, title)
+    return fig
 
 
 # ---------------------------------------------------------------------------
@@ -294,5 +497,6 @@ def plot_error_decomposition(dec: pd.DataFrame, configs, *, title: str):
     return fig
 
 
-__all__ = ["s2s_coefficients", "s2s_dependence", "pick", "f20tr_fits", "expected_contrasts", "error_decomposition",
+__all__ = ["s2s_data_dir", "drift_excess", "drift_control", "drift_control_summary", "pattern_drift_validation", "plot_drift_control",
+           "s2s_coefficients", "s2s_dependence", "pick", "f20tr_fits", "expected_contrasts", "error_decomposition",
            "plot_coefficients", "plot_expected_contrasts", "plot_error_decomposition", "RIDGE_LABELS"]
