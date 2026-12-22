@@ -477,8 +477,9 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
   the assumption with a drift-free control (15 section 5c: E3SM-CLIM/CLIM starts from a branch of an AMIP member,
   so `amip` is exact for it; the runs from observed states are never colder than it): ridge about 60 % [40 %],
   residual 1.3-1.8 K [2.0-2.4 K], `none` excluded, consistent with this test. Its synthesis (16, bridge 3) puts
-  most of the Tmax residual in the shortwave the runs miss beyond the ridge (ERA5 +54 W/m2 against +5 to +10;
-  -1.8 to -2.0 K [-0.7 to -0.9 K]). Results of this directory are unaffected (own reference).
+  most of the Tmax residual in the shortwave the runs miss beyond the ridge (ERA5 +54 W/m2 against +5 to +10, both
+  against interpolated monthly climatologies; ERA5 +44 against a daily one, and its June anomaly confirmed by CERES
+  EBAF; -1.8 to -2.0 K [-0.7 to -0.9 K]). Results of this directory are unaffected (own reference).
 * **Caveats**: 34 observed events (31 with the daily mean) in 39 years; E3SM-FOSIRL soil water missing in 9 years; no
   detrending.
 

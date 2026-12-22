@@ -565,7 +565,8 @@ outcome), so step 3 generates hypotheses.
   W m-2, T2m +1.3 to +3.9 K. Temperature advection is close to ERA5 (-1.2 to +0.1 vs -0.9 K day-1): the deficit is
   in the ridge and the cloud / shortwave, not in the advection. Subsidence: ERA5 +31 hPa day-1 on the onset phase
   [+5], every configuration mean ascent (-10 to -13 [-6 to -11] hPa day-1); shortwave anomaly ERA5 +54 W m-2 [+43],
-  configurations +5 to +10 [+6 to +12].
+  configurations +5 to +10 [+6 to +12] (against the interpolated monthly climatologies; ERA5 +44 [+34.5] against a
+  daily one, section 7).
 * *A domain-wide height offset in the DART-atmosphere runs.* E3SM-DART/DART and E3SM-DART/CLIM have a domain-mean Z500 anomaly
   of -7 to -45 m in the onset phase (CLIM and ERA5 atmospheres 0 to +17 m; ERA5 -8 m) and a ridge centroid up to 2
   degrees north of ERA5's. Their low box-mean ridge (the "weaker ridge" of 10 and 12) is mostly this uniform offset:
@@ -744,6 +745,21 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   +0.55 K under `amip` (+0.16 K for the drift-free control); with the daily mean 1.3-1.7 K is left (the shortwave
   acts mainly on the afternoon maximum; the night-time part of the daily-mean deficit is not explained by these
   predictors).
+* **Satellite check of the observed shortwave** (step 4 of 16, `synthesis_shortwave_check.png`,
+  `shortwave_check_*.csv`; CERES EBAF Ed4.1 monthly, 2001-2018, anomalies against 2001-2014 without 2012, region
+  land). ERA5's monthly surface downward shortwave anomalies follow CERES: interannual r = 0.94 in June (all-sky,
+  without 2012), 0.96 in May, 0.94 in July. June 2012 is the sunniest June of 2001-2018 in both, +29 W m-2 in ERA5
+  against +32 in CERES (May +27 / +28, July +15 / +13), and in both nearly all of it is cloud: clear-sky +4.6 /
+  +6.2, cloud effect +25 / +26 W m-2. ERA5 is 5-6 W m-2 brighter than CERES in the mean, which cancels in anomalies.
+  The observed anomaly bridge 3 rests on is therefore supported at the monthly scale; the onset week itself cannot
+  be checked with monthly EBAF (daily CERES SYN1deg is not in the archive). *Climatology*: the study's
+  climatologies (ERA5 and AMIP alike, `reference_climatology` / `model_climatology`) are monthly means interpolated
+  between mid-month values, which near the solstice run below a daily climatology: for ERA5 by 10 W m-2 on the
+  onset phase (+54 against +44 W m-2 [+43 against +34.5]; 4 W m-2 clear-sky, from the insolation peak, and 6
+  W m-2 cloud). The runs' anomalies are against an AMIP climatology built the same way, so the ERA5 - model
+  deficit and bridge 3 are affected only by the difference between the two seasonal cycles near the solstice (not
+  measurable here: no daily AMIP shortwave is archived); the absolute anomalies of both sides are about 10 W m-2
+  too large (ERA5 about +44 W m-2 against a daily climatology).
 * **Synthesis** (`synthesis_onset_error.png`). The onset-phase Tmax shortfall of 4.0-5.2 K against ERA5 is, in the
   model's own sensitivities, about 60 % the missed ridge (55-64 %), 4-8 % the too-wet surface and about 40 % the
   missed clear-sky shortwave beyond the ridge (37-45 %); nothing substantial is left [daily mean: 39-46 %, 4-7 %,
@@ -754,8 +770,8 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   therefore the circulation and its clear skies, not the land initial state; the land states DART provides are
   drier and act in the expected direction, at the size the model's coupling implies. These are within-model
   associations applied to the ERA5 departures: the shortwave deficit is not independent of the circulation and the
-  land (clear skies follow subsidence and dry soils), and ERA5's surface shortwave is a reanalysis product (not
-  checked against satellite retrievals here).
+  land (clear skies follow subsidence and dry soils); ERA5's surface shortwave anomaly agrees with CERES EBAF at
+  the monthly scale (June 2012 +29 against +32 W m-2, cloud in both), not checked within the onset week.
 * **Comparison with DeAngelis et al. (2020)** (J. Climate 33, 6229-6253, doi:10.1175/JCLI-D-19-0863.1; SubX
   hindcasts of the 2012 Great Plains flash drought, 1999-2015 reference). Their abstract: skillful predictions are
   restricted to the first two forecast weeks in most models, better (3-4 weeks or more) for certain models and
@@ -784,6 +800,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 | 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.png`) | 15, section 5b |
 | 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.png`); member relations (`synthesis_relations.png`) | 16, section 7 |
 | 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.png`) | 16, section 7 |
+| 7b | ERA5 against CERES EBAF surface shortwave anomalies (June, all-sky and clear-sky), 2012 monthly anomalies and the ERA5 daily series (`synthesis_shortwave_check.png`) | 16, section 7 |
 
 ## 9. Status and order of work
 
@@ -797,8 +814,10 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
    shortwave anomaly added to 14 (2026-12-21).
 4. Synthesis: attribution and member relations, bridge 3, comparison with DeAngelis et al. (2020), figures (16,
    section 7): done 2026-12-21; drift of the runs bounded with the drift-free control (15, section 5b).
-5. Open: surface shortwave against a satellite product (CERES) for the 2012 onset; an AMIP OMEGA500 climatology
-   for subsidence anomalies; the strategy design in the attribution (read DA_ATM and DA_LND_CLIMFILL).
+   Surface shortwave against CERES EBAF (16, step 4): monthly agreement done 2026-12-21.
+5. Open: the onset week against daily CERES SYN1deg (not archived); the AMIP seasonal cycle of the shortwave near
+   the solstice (daily AMIP FSDS not archived); an AMIP OMEGA500 climatology for subsidence anomalies; the strategy
+   design in the attribution (read DA_ATM and DA_LND_CLIMFILL).
 
 ## 10. Cautions
 

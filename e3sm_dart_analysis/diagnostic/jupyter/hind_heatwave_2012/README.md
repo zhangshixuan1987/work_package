@@ -52,8 +52,9 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
 16. `16_compute_and_plot_synthesis.ipynb` - attribution and synthesis: A, L, I and total of the information design
     and DART/DART - ERA5/DATM for the land stages, ridge, subsidence, shortwave and onset metrics; member relations
     (ridge, EF, shortwave, subsidence, soil water); bridge 3, the residual split into the shortwave deficit beyond the
-    ridge and what is left; comparison with DeAngelis et al. (2020) in METHODS.md section 7
-    (`util/heatwave_synthesis.py`). Run after 04, 05, 14 and 15.
+    ridge and what is left; the observed shortwave anomaly checked against CERES EBAF (monthly: June 2012 ERA5 +29,
+    CERES +32 W/m2, cloud in both; ERA5's onset-phase +54 W/m2 is +44 against a daily climatology); comparison with
+    DeAngelis et al. (2020) in METHODS.md section 7 (`util/heatwave_synthesis.py`). Run after 04, 05, 14 and 15.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

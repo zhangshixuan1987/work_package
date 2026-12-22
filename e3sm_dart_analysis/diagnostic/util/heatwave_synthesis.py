@@ -343,5 +343,168 @@ def plot_synthesis(res: pd.DataFrame, brk: pd.DataFrame, configs, cfg, *, contro
     return fig
 
 
+# --------------------------------------------------------------------------
+# Satellite check of the observed shortwave anomaly (step 4)
+# --------------------------------------------------------------------------
+CERES_FILE = "CERES_EBAF/raw_data/CERES_EBAF_Ed4.1_Subset_200003-202112.nc"   # relative to the observation root
+CERES_VARIABLES = {"all": "sfc_sw_down_all_mon", "clear": "sfc_sw_down_clr_t_mon"}
+ERA5_DAILY = "ERA5/1x1/daily/ERA5.daily.en00.{var}.{year}01-{year}12.nc"
+ERA5_VARIABLES = {"all": "FSDS", "clear": "FSDSC"}
+SKY_LABELS = {"all": "all-sky", "clear": "clear-sky", "cloud": "cloud effect (all minus clear)"}
+
+
+def _sky(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    df["cloud"] = df["all"] - df["clear"]
+    return df
+
+
+def shortwave_check(observation_root, land_support_dir, region: dict, *, years=(2001, 2018), clim_years=(2001, 2014),
+                    exclude_years=(2012,), target: int = 2012, months=(5, 6, 7, 8), windows: dict | None = None):
+    """Surface downward shortwave over ``region`` (land) from CERES EBAF Ed4.1 (monthly) and ERA5 (daily, averaged to
+    months): all-sky, clear-sky and their difference (the cloud effect). Anomalies of each product against its own
+    calendar-month climatology over ``clim_years`` without ``exclude_years`` (the anomaly the study uses for ERA5).
+
+    Returns ``monthly`` (year, month, product, sky: value, anomaly) for ``years`` and ``months``; ``summary`` for
+    ``target`` (each month and product: anomaly, rank among ``years``, interannual SD, and the ERA5 - CERES
+    correlation of the anomalies over ``years``); ``daily`` the ERA5 daily anomaly of ``target`` (against the
+    calendar-day mean over the climatology years, 15-day running), with ``attrs["windows"]``: the mean anomaly over
+    each of ``windows`` ({name: (start, end)}) against that daily climatology and against the study's climatology
+    (monthly means interpolated between mid-month values)."""
+    import xarray as xr
+    from pathlib import Path
+    from util.fcst_init_data import region_masks
+    from util.heatwave_case import region_mean, region_weights
+
+    root = Path(observation_root)
+    base = [y for y in range(clim_years[0], clim_years[1] + 1) if y not in exclude_years]
+    with xr.open_dataset(root / CERES_FILE) as ds:
+        w = region_weights(region_masks([region], ds.lat.values, ds.lon.values,
+                                        land_support_dir=land_support_dir).isel(region=0, drop=True))
+        cer = pd.DataFrame({k: region_mean(ds[v], w).load().to_series() for k, v in CERES_VARIABLES.items()})
+    cer.index = pd.MultiIndex.from_arrays([cer.index.year, cer.index.month], names=["year", "month"])
+    days = {}
+    for k, v in ERA5_VARIABLES.items():
+        parts = []
+        for y in range(years[0], years[1] + 1):
+            with xr.open_dataset(root / ERA5_DAILY.format(var=v, year=y)) as ds:
+                parts.append(region_mean(ds[v], w).load().to_series())
+        days[k] = pd.concat(parts)
+    days = _sky(pd.DataFrame(days))
+    era = days.groupby([days.index.year, days.index.month]).mean()
+    era.index.names = ["year", "month"]
+    rows = []
+    for name, df in (("CERES", _sky(cer)), ("ERA5", era)):
+        df = df[df.index.get_level_values("year").isin(range(years[0], years[1] + 1))
+                & df.index.get_level_values("month").isin(months)]
+        clim = df[df.index.get_level_values("year").isin(base)].groupby(level="month").mean()
+        an = df - clim.reindex(df.index.get_level_values("month")).set_axis(df.index)
+        for sky in ("all", "clear", "cloud"):
+            rows.append(pd.DataFrame({"product": name, "sky": sky, "value": df[sky], "anomaly": an[sky]}).reset_index())
+    monthly = pd.concat(rows, ignore_index=True)
+    out = []
+    for (mon, sky), g in monthly.groupby(["month", "sky"]):
+        wide = g.pivot(index="year", columns="product", values="anomaly")
+        r = wide.drop(index=target).corr().loc["ERA5", "CERES"]
+        for prod in ("CERES", "ERA5"):
+            s = wide[prod]
+            out.append(dict(month=mon, sky=sky, product=prod, anomaly=s[target], rank=int((s >= s[target]).sum()),
+                            n_years=int(s.notna().sum()), sd=s.drop(index=target).std(), corr_era5_ceres=r,
+                            mean_difference_era5_ceres=float((g[g["product"] == "ERA5"].set_index("year").value
+                                                              - g[g["product"] == "CERES"].set_index("year").value).mean())))
+    summary = pd.DataFrame(out)
+    doy = days.index.dayofyear
+    clim_d = days[days.index.year.isin(base)].groupby(doy[days.index.year.isin(base)]).mean()
+    clim_d = pd.concat([clim_d.iloc[-7:], clim_d, clim_d.iloc[:7]]).rolling(15, center=True).mean().iloc[7:-7]
+    tgt = days[days.index.year == target]
+    daily = tgt - clim_d.reindex(tgt.index.dayofyear).set_axis(tgt.index)
+    # the study's climatology (fcst_init_data.reference_climatology, source "monthly"): calendar-month means
+    # interpolated linearly between mid-month values; near the solstice it runs below the daily climatology
+    mclim = era[era.index.get_level_values("year").isin(base)].groupby(level="month").mean()
+    mid = pd.DatetimeIndex([pd.Timestamp(target, m, 1) + (pd.Timestamp(target, m, 1) + pd.offsets.MonthEnd(0)
+                                                          - pd.Timestamp(target, m, 1)) / 2 for m in mclim.index])
+    interp = (mclim.set_axis(mid).reindex(mid.union(tgt.index)).interpolate("time").reindex(tgt.index))
+    win = []
+    for n, (a, b) in (windows or {}).items():
+        a, b = pd.Timestamp(a), pd.Timestamp(b)
+        for s in daily:
+            win.append(dict(window=n, start=a.date(), end=b.date(), sky=s, anomaly_daily_clim=daily.loc[a:b, s].mean(),
+                            anomaly_monthly_clim=(tgt.loc[a:b, s] - interp.loc[a:b, s]).mean()))
+    daily.attrs["windows"] = pd.DataFrame(win)
+    return monthly, summary, daily
+
+
+_PRODUCT_STYLE = {"ERA5": dict(color="k", marker="o"), "CERES": dict(color="#e66101", marker="s")}
+
+
+def plot_shortwave_check(monthly: pd.DataFrame, summary: pd.DataFrame, daily: pd.DataFrame, cfg, *, target: int = 2012,
+                         month: int = 6, windows: dict | None = None, title=None):
+    """(a, b) ERA5 against CERES regional shortwave anomaly in ``month`` of every year (all-sky, clear-sky; the target
+    year a star); (c) the target year's monthly anomalies by product and sky; (d) the ERA5 daily anomaly of the target
+    year with the CERES monthly anomaly as steps and the onset windows shaded."""
+    import calendar as cal
+    fig, axes = _panel_grid(2, 2, dates=False, sharex=False, aspect=0.8)
+    for ax, sky, letter in ((axes[0, 0], "all", "a"), (axes[0, 1], "clear", "b")):
+        g = monthly[(monthly.month == month) & (monthly.sky == sky)].pivot(index="year", columns="product",
+                                                                            values="anomaly")
+        o = g.drop(index=target)
+        ax.plot(o.CERES, o.ERA5, "o", color="0.35", ms=8 * _lw(1.0), zorder=3)
+        ax.plot(g.CERES[target], g.ERA5[target], "*", color="#d7191c", mec="k", ms=20 * _lw(1.0), zorder=4)
+        lim = np.nanmax(np.abs(g.values)) * 1.15
+        ax.plot([-lim, lim], [-lim, lim], color="0.55", lw=_lw(1.0), ls="--", zorder=1)
+        ax.set_xlim(-lim, lim)
+        ax.set_ylim(-lim, lim)
+        r = summary[(summary.month == month) & (summary.sky == sky)].corr_era5_ceres.iloc[0]
+        ax.text(0.04, 0.95, f"r = {r:.2f} (without {target})", transform=ax.transAxes, va="top")
+        _style_panel(ax, cfg, f"({letter}) {SKY_LABELS[sky]}, {cal.month_name[month]}", "ERA5 anomaly (W/m2)",
+                     dates=False, xlabel="CERES anomaly (W/m2)")
+        ax.axhline(0, color="0.8", lw=_lw(0.8), zorder=1)
+        ax.axvline(0, color="0.8", lw=_lw(0.8), zorder=1)
+    ax = axes[1, 0]
+    s = summary.set_index(["month", "sky", "product"])
+    mons = sorted(summary.month.unique())
+    skies = ("all", "clear", "cloud")
+    hatches = {"all": None, "clear": "//", "cloud": ".."}
+    width = 0.13
+    for i, mon in enumerate(mons):
+        for j, sky in enumerate(skies):
+            for k, prod in enumerate(("ERA5", "CERES")):
+                x = i + (j * 2 + k - 2.5) * width
+                ax.bar(x, s.loc[(mon, sky, prod), "anomaly"], width=width, color=_PRODUCT_STYLE[prod]["color"],
+                       hatch=hatches[sky], edgecolor="w" if prod == "ERA5" else "k", lw=_lw(0.5), zorder=2,
+                       alpha=0.85)
+    ax.set_xticks(range(len(mons)))
+    ax.set_xticklabels([cal.month_abbr[m] for m in mons])
+    _style_panel(ax, cfg, f"(c) {target} monthly anomaly", "W/m2", zero=True, dates=False, grid="y")
+    ax = axes[1, 1]
+    sel = daily[(daily.index.month >= mons[0]) & (daily.index.month <= mons[-1])]
+    for n, (a, b) in (windows or {}).items():
+        ax.axvspan(pd.Timestamp(a), pd.Timestamp(b) + pd.Timedelta(days=1), color="#f2c14e" if n == "onset" else "0.88",
+                   zorder=0)
+    ax.plot(sel.index, sel["all"], color="k", lw=_lw(1.6), zorder=3)
+    ax.plot(sel.index, sel["clear"], color="k", lw=_lw(1.2), ls="--", zorder=3)
+    c = monthly[(monthly["product"] == "CERES") & (monthly.year == target)]
+    for sky, ls in (("all", "-"), ("clear", "--")):
+        for _, row in c[c.sky == sky].iterrows():
+            a = pd.Timestamp(target, int(row.month), 1)
+            ax.plot([a, a + pd.offsets.MonthBegin(1)], [row.anomaly] * 2, color=_PRODUCT_STYLE["CERES"]["color"],
+                    lw=_lw(3.0), ls=ls, zorder=4)
+    import matplotlib.dates as mdates
+    ax.xaxis.set_major_locator(mdates.MonthLocator())
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%b"))
+    _style_panel(ax, cfg, f"(d) {target} daily ERA5, monthly CERES", "W/m2", zero=True, dates=False)
+    handles = [_marker("*", "#d7191c", str(target), ms=14), _marker("o", "0.35", "other years", ms=8),
+               _patch(_PRODUCT_STYLE["ERA5"]["color"], "ERA5"), _patch(_PRODUCT_STYLE["CERES"]["color"], "CERES EBAF"),
+               _patch("w", "all-sky", edgecolor="k"), _patch("w", "clear-sky", hatch="//", edgecolor="k"),
+               _patch("w", "cloud effect", hatch="..", edgecolor="k"),
+               _line("k", "ERA5 daily all-sky"), _line("k", "ERA5 daily clear-sky", ls="--", lw=1.4),
+               _line(_PRODUCT_STYLE["CERES"]["color"], "CERES monthly", lw=3.0)]
+    if windows:
+        handles += [_patch("0.88", "pre-onset week"), _patch("#f2c14e", "onset phase")]
+    _shared_legend(fig, handles, title, ncol=4)
+    return fig
+
+
 __all__ = ["TERMS", "SYNTHESIS_METRICS", "RELATION_PREDICTORS", "member_frame", "attribution", "member_relations",
-           "residual_decomposition", "plot_attribution", "plot_relations", "plot_synthesis"]
+           "residual_decomposition", "plot_attribution", "plot_relations", "plot_synthesis",
+           "shortwave_check", "plot_shortwave_check"]
