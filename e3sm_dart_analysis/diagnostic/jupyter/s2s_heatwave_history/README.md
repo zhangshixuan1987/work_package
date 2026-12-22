@@ -41,7 +41,7 @@ targeted initialization tests, is in [`hind_heatwave_2012`](../hind_heatwave_201
    underlying physical mechanisms.
 2. **Seasonal heat-wave prediction (14) and onset timing (24).** Does realistic event generation translate into prediction of the
    observed seasons? Weakly: the ensemble-mean HWF has ACC 0.27 (E3SM-Reanalysis) and 0.11 (E3SM-FOSIRL), ROC area 0.62 / 0.52
-   for an upper-tercile summer, and no probabilistic skill (CRPSS about 0) (14). Other June-July aggregates are
+   for an upper-tercile summer (without 2012 the E3SM-Reanalysis ACC is 0.03: its skill rests on 2012; hind 17), and no probabilistic skill (CRPSS about 0) (14). Other June-July aggregates are
    similarly weak, highest in the West and Southwest and, within regions, where the model's own coupling is strong
    (14). Grid-point HWF and HWN have about the regional skill, but the seasonal maximum heat-wave area does not
    (MSSS < 0). Onset dates carry no skill beyond chance (24), as expected at these leads: anchored on the 34 observed
@@ -154,7 +154,7 @@ local onset is not the regional onset (definitions: `METHODS.md` section 0).
    against ERA5 (`history_seasonal_skill.csv`, `history_seasonal_rank.csv`, `history_seasonal_HWF/HWN`: ACC, detrended
    ACC, MSSS, CRPSS, upper-tercile ROC area); then skill across aggregation levels (weekly hot days, June-July hot days
    and heat wave days, mean anomaly: ACC, detrended ACC, MSSS, CRPSS) and where it is: per-cell June-July ACC by NOAA
-   climate region and by observed or the model's own coupling tercile. *Message*: weak seasonal information (HWF ACC 0.27 / 0.11,
+   climate region and by observed or the model's own coupling tercile. *Message*: weak seasonal information (HWF ACC 0.27 / 0.11, 0.03 / 0.12 without 2012,
    ROC 0.62 / 0.52; HWN 0.21 / 0.21, CRPSS about 0; hot days ACC 0.32 / 0.24, mean anomaly 0.35 / 0.37), weekly hot days skilful in June only; highest in the West and
    Southwest; within regions the observed coupling contrast is largely the warming trend, but cells where the model's
    own TCI is strong keep higher skill after detrending (an association, not a demonstration that the model's too
