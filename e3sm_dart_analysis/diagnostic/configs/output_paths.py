@@ -29,6 +29,7 @@ WORKFLOW_NAMES = (
     "fcst_s2s_tcc",
     "hind_lead_eval",
     "hind_heatwave_2012",
+    "hind_heatwave_2012_strategy",   # supplementary: hind_heatwave_2012 with CONFIG_GROUP "heatwave_2012_strategy"
     "s2s_heatwave_history",
     "hind_atm_mjo",
     "hind_atm_eval",

@@ -703,7 +703,8 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 * **Attribution** (`attribution`). A, L, I and the total of the information design (Y00 E3SM-CLIM/CLIM, Y10
   E3SM-DART/CLIM, Y01 E3SM-CLIM/DART, Y11 E3SM-DART/DART), and E3SM-DART/DART - E3SM-ERA5/DATM, per start and the
   mean of the starts (members unpaired, starts independent; 90 %). The strategy design is computed when its two
-  mixed configurations are in `CONFIG_GROUP` (`heatwave_2012_strategy`); its runs are not read in the main set.
+  mixed configurations are in `CONFIG_GROUP` (`heatwave_2012_strategy`); its runs are not read in the main set
+  (results below, after the reading).
   L here mixes land information with land spread (one CLIM land state, section 2). Mean of the starts:
 
 | Metric | A (DART atmosphere) | L (DART land) | I | total | DART/DART - ERA5/DATM |
@@ -729,6 +730,36 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   under the DART atmosphere (4d). Against E3SM-ERA5/DATM, E3SM-DART/DART gains nothing (event mean -0.6 [-0.5] K,
   onset phase -0.5 K). Neither component changes the onset-phase subsidence detectably, and none brings the
   shortwave anomaly near ERA5's.
+* **Strategy design** (supplementary; notebooks 11, 14, 15, 16 run with `CONFIG_GROUP = "heatwave_2012_strategy"`,
+  outputs in the separate workflow tree `hind_heatwave_2012_strategy/`, so the main products keep the main set; run
+  2026-12-21, executed copies in `run_logs`). Its information-design and contrast rows equal the main tree's exactly.
+  Y00 E3SM-ERA5/DATM, Y10 E3SM-DART/DATM, Y01 E3SM-ERA5/DART, Y11 E3SM-DART/DART; its total is the
+  E3SM-DART/DART - E3SM-ERA5/DATM contrast above. Mean of the starts, 90 %:
+
+| Metric | A (DART vs ERA5 atmosphere) | L (DART vs DATM land) | I | total |
+|---|---|---|---|---|
+| root-zone water, pre-onset (kg m-2) | -1.8 [-2.6] | -1.5 [-1.7] | +2.1 [+3.3] | -1.2 [-1.0] |
+| EF, pre-onset | -0.01 [-0.02*] | -0.01 [-0.01] | +0.02 [+0.03*] | 0.00 [+0.01] |
+| sensible heat, pre-onset (W m-2) | +0.9 [+2.9*] | +1.6 [+1.3] | -2.2 [-4.8*] | +0.3 [-0.5] |
+| eddy ridge, onset (m) | +2.4 [-1.8] | -2.3 [+1.0] | -3.9 [-0.2] | -3.7 [-0.9] |
+| shortwave anomaly, onset (W m-2) | +1.6 [-4.3*] | -3.9 [-0.5] | -1.2 [-0.3] | -3.5 [-5.1*] |
+| T, pre-onset week (K) | +0.4 [+0.4] | -0.1 [-0.3] | -0.6 [-0.3] | -0.4 [-0.2] |
+| T, onset phase (K) | +0.2 [-0.1] | -0.5 [-0.3] | -0.3 [-0.1] | -0.5 [-0.5*] |
+| onset warming (K) | -0.2 [-0.5] | -0.4 [0.0] | +0.4 [+0.3] | -0.2 [-0.2] |
+| T, observed event (K) | -0.1 [-0.2] | -0.3 [-0.2] | -0.2 [-0.1] | -0.6* [-0.5*] |
+| onset matched (fraction) | 0.00 [+0.14*] | +0.02 [+0.10] | -0.06 [-0.17] | -0.04 [+0.06] |
+
+  (* = 90 % interval excludes 0.) Reading: replacing the ERA5 atmosphere by DART's, or the DATM-forced land by
+  DART's, changes nothing detectable for the onset with the daily maximum; every term's interval spans 0 except the
+  total over the observed event (-0.6 K: E3SM-DART/DART colder than the CAPT-like reference). The starts disagree
+  (onset-phase total +0.4, -0.4, -1.2, -1.0 K from 16 to 31 May): the deficit is at the 26 and 31 May starts, split
+  between A and L at 26 May (-0.8, -0.8 K), the starts whose DART atmosphere begins with the domain-wide height
+  deficit of section 4c (a coincidence in timing, not tested). The two land analyses differ too little (pre-onset EF
+  0.01, root-zone water 1.5 kg m-2) for L to be detectable, consistent with bridge 1; the information design's land
+  effect is therefore about having a dry 2012 land at all, not about which 2012 land analysis. With the daily mean the
+  DART atmosphere raises the match rate (+0.14) and the pre-onset sensible heat but dims the onset (-4.3 W m-2), and
+  its total is 0.5 K colder. Figure `synthesis_attribution_strategy.png` (strategy tree); its relations and bridge 3
+  pool the 7 configurations and are not used (the main tree's 5-configuration ones stand).
 * **Member relations** (`member_relations`; 400 members, departures from their configuration-and-start mean).
   Onset-phase T per within-SD: eddy ridge +1.15 K (1.06-1.25) [+1.03], shortwave anomaly +1.51 (1.40-1.63) [+0.94],
   subsidence -0.91 (-1.04 to -0.79) [-0.73], root-zone water -0.30 [-0.25], EF -0.02 [+0.03]; the same in every
@@ -809,6 +840,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 | 4c | Drift-free control: anomaly against the AMIP climatology by lead week and the difference to E3SM-CLIM/CLIM (`bridge_drift_control.png`) | 15, section 5b |
 | 6 | Attribution: A, L, I, total and DART/DART - ERA5/DATM per start and mean (`synthesis_attribution.png`); member relations (`synthesis_relations.png`) | 16, section 7 |
 | 7 | Onset-phase error under the three references and its ridge, EF, shortwave and leftover parts (`synthesis_onset_error.png`) | 16, section 7 |
+| S1 | Strategy-design attribution: A, L, I, total per start and mean (`synthesis_attribution_strategy.png`, `figure/hind_heatwave_2012_strategy/`) | 16 (strategy group), section 7 |
 | 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.png`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.png`) | 16, section 7 |
 
 ## 9. Status and order of work
@@ -826,8 +858,8 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
    Surface shortwave against CERES (16, step 4): EBAF monthly and SYN1deg daily (archived for 1 May-31 August
    2001-2018), bridge 3 with CERES, done 2026-12-21.
 5. Open: the AMIP seasonal cycle of the shortwave near the solstice (daily AMIP FSDS not archived); the late-June
-   clear-sky dimming in CERES; an AMIP OMEGA500 climatology for subsidence anomalies; the strategy
-   design in the attribution (read DA_ATM and DA_LND_CLIMFILL).
+   clear-sky dimming in CERES; an AMIP OMEGA500 climatology for subsidence anomalies. Strategy design in the
+   attribution: done 2026-12-21 (section 7, strategy tree).
 
 ## 10. Cautions
 

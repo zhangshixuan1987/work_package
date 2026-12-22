@@ -56,6 +56,9 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     CERES +32 W/m2, cloud in both; SYN1deg daily r = 0.95, onset phase ERA5 +44 against CERES +38 W/m2 with a daily
     climatology [+34.5 / +21]) and bridge 3 redone with CERES (Tmax residual still explained); comparison with
     DeAngelis et al. (2020) in METHODS.md section 7 (`util/heatwave_synthesis.py`). Run after 04, 05, 14 and 15.
+    The strategy design (DART vs ERA5 atmosphere, DART vs DATM land; supplementary) comes from 11, 14, 15, 16 run with
+    `CONFIG_GROUP = "heatwave_2012_strategy"` and `WORKFLOW_NAME = "hind_heatwave_2012_strategy"` (separate output tree):
+    no term detectable for the onset, E3SM-DART/DART 0.6 [0.5] K colder than E3SM-ERA5/DATM over the event.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these
