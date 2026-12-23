@@ -281,6 +281,15 @@ and events ending by 31 July (`onset_robustness`).
    downstream ridge helps less; clear sky and dry land are weak day to day; no model term differs from ERA5. On the
    first day ERA5's episodes last longer with a ridge downstream (+0.96 days per SD), a link the model has more weakly.
    2012's upstream trough stayed deep for 13 days (1.8th percentile) and the episode ended when it filled. Run after 33.
+- `35_compute_and_plot_circulation_bias.ipynb` - is the missed 2012 stall a circulation bias or a predictability
+   limit? June-July eddy Z500 variability, persistence and the frequency of deep 13-day troughs and highs (with the 2012
+   trough and the 2012 member rate of hind 18); the mean state (stationary waves Z500* and the 500-hPa geostrophic jet)
+   of both sources and the AMIP reference minus ERA5; actual and perfect-model skill of weekly box means at lead weeks
+   5-13 (`util/heatwave_circbias.py`). *Message*: the model makes 2012-like troughs more often than ERA5 (3.1-3.2 % of
+   13-day windows against 0.6 %), varies 16-25 % too much and persists as long; the 2012 members made the trough at
+   about that climatological rate (5.0 %). The jet is 2 degrees poleward; stationary-wave biases are a few metres.
+   Perfect-model skill is 0-0.25 from week 5 on and actual skill is near zero: a predictability limit, not a bias.
+   Run after 33, 34 and `hind_heatwave_2012` 18.
 
 ## Running
 
