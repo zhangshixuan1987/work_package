@@ -17,7 +17,7 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 3.4 | Land-atmosphere coupling | s2s 13 |
 | 3.5 | Circulation before onset | s2s 33 |
 | 3.6 | What keeps the ridge in place | s2s 34 |
-| 4.1-4.2 | Seasonal statistics, aggregation levels | s2s 14 (2012 left out: hind 17) |
+| 4.1-4.2 | Seasonal statistics, aggregation levels, skill by coupling (SI Text S7) | s2s 14 (2012 left out: hind 17) |
 | 4.3 | Onset timing | s2s 24 |
 | 4.4 | The 2012 season | s2s 30 |
 | 5.1 | The observed path | s2s 30; hind 01 |
@@ -57,7 +57,7 @@ continue from block to block, and one legend serves all blocks. The single produ
 
 ## Supplement
 
-The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness), S4 (circulation before onset), S5 (what keeps the ridge in place), S6 (circulation bias or predictability limit).
+The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness), S4 (circulation before onset), S5 (what keeps the ridge in place), S6 (circulation bias or predictability limit), S7 (seasonal skill by coupling).
 
 | Fig. | Product (notebook) |
 |---|---|
@@ -73,6 +73,7 @@ The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART 
 | S21-S23 | `history_persistence_coefficients`, `history_persistence_maps`, `history_persistence_hazard` (s2s 34) |
 | S24 | `precursor_trough` (hind 18) |
 | S25-S28 | `history_circulation_variability`, `history_circulation_sd_maps`, `history_circulation_mean_state`, `history_circulation_predictability` (s2s 35) |
+| S29, S30 | `history_skill_hot_days_tci_detrended`, `history_skill_hot_days_tci_detrended_modelbasis` (s2s 14) |
 
 Figures render with a non-interactive backend: set `MPLBACKEND=Agg` when a login shell has `DISPLAY` set, or the
 plot calls wait on the X server.
