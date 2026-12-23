@@ -963,6 +963,49 @@ CTM90 in brackets where it differs).
   the onset phase; L stays detectable before the period (+0.99 K, 0.26 to 1.72; the 16 May start +0.08) and over the
   whole period (+0.35 K, 0.05 to 0.65), not in the first episode (+0.65 K, -0.45 to +1.76, two of four starts).
 
+## 7d. The circulation trajectory: precursor, ridge and initialization (notebook 18; since 2026-12-22)
+
+**Question.** Do the members follow the observed upstream circulation into the sustained episode? Does a member's
+precursor tell whether it builds the ridge? Which initialization terms move the circulation measures?
+
+**Data and windows.**
+- F20TR members (5 configurations x 4 starts x 20), the 1 May 2012 coupled members (`s2s_heatwave_history` 33) and
+  ERA5, all on 1 June-10 July.
+- Eddy Z500 as in 33: sector 20-76N, 140E-30W, minus its daily mean, at 2 degrees. F20TR anomalies are against the
+  AMIP climatology, ERA5 against its own 2001-2014 climatology. Removing the sector mean also removes the
+  DART-atmosphere height offset.
+- Windows are 33's, counted from 23 June: 9-15, 16-20, 21-23 and 24-28 June, and late 29 June-7 July.
+
+**Measures.**
+- **Upstream score.** `r_up` and `amp_up` against ERA5 over 30-66N, 180-110W. Also `r_era5c` and `r_e3smc` against
+  33's composites.
+- **Ridge days.** Days of 23 June-7 July with the ridge-box eddy Z500 at or above `ridge_day_m` = 18 m (0.5 SD of
+  ERA5 June-July 1980-2018, 35 m); also the longest run and the mean.
+- **Placement.** Longitude of the 35-50N maximum within 130-60W.
+
+**Statistics.**
+- Member links: within-group correlation (configuration and start means removed), 5-95 % from resampling members.
+- A, L, I: as in section 7, per start, then averaged over the starts (90 %).
+
+**Results.**
+- **ERA5.** 12 ridge days (longest run 6), +36 m. Placed at 97W in 24-28 June and 89W late. Its 16-20 June upstream
+  pattern correlates -0.39 with ERA5's historical composite.
+- **Configurations.**
+  - Ridge days 5.2-7.2, mean ridge +4 to +15 m, placement 89-95W.
+  - Members' `r_up` in 16-20 June: 0.09-0.21 (10-20 % at >= 0.5).
+  - Ensemble-mean `r_up`: 0.29-0.72, with amplitude 0.12-0.20.
+- **Member links.** Precursor in 16-20 June against ridge days: -0.05 (-0.14 to +0.03). The same with the composites
+  as templates. Only 21-23 June goes with the ridge (0.15-0.19).
+- **A, L, I.**
+  - A: `r_up` (16-20 June) +0.12 (4/4), ridge days +1.4 (4/4), mean ridge +7.8 m (4/4).
+  - L: about zero for every measure.
+  - I: -0.10 on `r_up` (4/4).
+  - E3SM-DART/DART minus E3SM-ERA5/DATM: `r_e3smc` -0.17 (4/4); ridge unchanged.
+- **1 May 2012.** E3SM-Reanalysis `r_up` 0.22 (4 of 10 at >= 0.5), 4.5 ridge days. E3SM-FOSIRL -0.13, 3.9 days.
+- **Reading, with 33.** Representation is adequate. The 2012 pathway is uncommon and is not predicted, and the ridge
+  does not follow from the precursor member by member. The atmospheric initialization raises the ridge, but not
+  through the measured precursor.
+
 ## 8. Figures
 
 | Figure | Content | Sources |

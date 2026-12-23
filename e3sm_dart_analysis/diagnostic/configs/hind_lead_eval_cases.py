@@ -124,6 +124,17 @@ HEATWAVE_OVERLAP_YEARS = (2001, 2014)   # years both studies share (target year 
 # free-running E3SMv3 DECK AMIP members (observed SST/sea ice, same grid): the model mean-bias reference of the 2012
 # study and the AMIP curves of the s2s compatibility check; all three members of the archive
 HEATWAVE_AMIP_CASES = ("v3.LR.amip_0101", "v3.LR.amip_0151", "v3.LR.amip_0201")
+# circulation before the heat (util.heatwave_precursor; s2s_heatwave_history 33, hind_heatwave_2012 18): eddy Z500
+# (anomaly minus its cos-lat mean over precursor_box, each day) on the North Pacific-North America-western Atlantic
+# sector, coarsened to precursor_coarsen degrees; windows in days from the onset (s2s: each dataset's own onsets);
+# the upstream pattern is scored over upstream_box (west of the ridge box) in precursor_score_window
+HEATWAVE_PRECURSOR_BOX = dict(lat=(20.0, 76.0), lon=(140.0, 330.0))    # 20-76N, 140E-30W
+HEATWAVE_UPSTREAM_BOX = dict(lat=(30.0, 66.0), lon=(180.0, 250.0))     # 30-66N, 180-110W: North Pacific to the Rockies
+HEATWAVE_PRECURSOR_WINDOWS = (("d-14 to d-8", -14, -8), ("d-7 to d-3", -7, -3), ("d-2 to d0", -2, 0),
+                              ("d+1 to d+5", 1, 5))
+HEATWAVE_PRECURSOR_SCORE_WINDOW = "d-7 to d-3"
+HEATWAVE_PRECURSOR_PATTERN_R = 0.5      # an event "has" a pattern when its upstream pattern correlation reaches this
+HEATWAVE_RIDGE_PERSIST_SD = 0.5         # ridge persistence: days with eddy ridge >= this many SD of June-July days
 
 
 @dataclass(frozen=True)
@@ -141,6 +152,13 @@ class HeatwaveSettings(_Settings):
     map_box: dict = field(default_factory=lambda: dict(HEATWAVE_MAP_BOX))                   # CONUS
     region: dict = field(default_factory=lambda: dict(HEATWAVE_REGION))                     # 35-45N, 105-85W land
     obs_period: tuple = ("2012-05-16", "2012-07-31")   # covers every start's simulated days
+    # circulation on the observed dates (hind_heatwave_2012 18; util.heatwave_precursor), as s2s 33
+    precursor_box: dict = field(default_factory=lambda: dict(HEATWAVE_PRECURSOR_BOX))
+    upstream_box: dict = field(default_factory=lambda: dict(HEATWAVE_UPSTREAM_BOX))
+    precursor_coarsen: int = 2
+    precursor_pattern_r: float = HEATWAVE_PRECURSOR_PATTERN_R
+    precursor_days: tuple = ("2012-06-01", "2012-07-10")   # calendar days kept (the period and the weeks before it)
+    ridge_day_m: float = 18.0                     # a "ridge day": ridge-box sector-eddy Z500 >= 0.5 SD of ERA5 Jun-Jul 1980-2018 (35 m)
     clim_years: tuple = HEATWAVE_OVERLAP_YEARS  # climatologies and threshold
     exclude_years: tuple = (HEATWAVE_TARGET_YEAR,)   # left out of clim_years: the event year
     amip_cases: tuple = HEATWAVE_AMIP_CASES
@@ -308,6 +326,16 @@ class HeatwaveHistorySettings(_Settings):
     onset_gap_merge: int = 0
     # observed-onset forecast (s2s_heatwave_history 24): onset-match tolerances (days), primary onset_tolerance_days
     onset_windows: tuple = (3, 7, 14)
+    # circulation before the onsets (s2s_heatwave_history 33; util.heatwave_precursor), shared with hind 18
+    precursor_box: dict = field(default_factory=lambda: dict(HEATWAVE_PRECURSOR_BOX))
+    upstream_box: dict = field(default_factory=lambda: dict(HEATWAVE_UPSTREAM_BOX))
+    precursor_windows: tuple = HEATWAVE_PRECURSOR_WINDOWS
+    precursor_score_window: str = HEATWAVE_PRECURSOR_SCORE_WINDOW
+    precursor_pattern_r: float = HEATWAVE_PRECURSOR_PATTERN_R
+    ridge_persist_sd: float = HEATWAVE_RIDGE_PERSIST_SD
+    precursor_coarsen: int = 2                  # 1-degree cells averaged per side
+    precursor_bin_days: int = 10                # onset-calendar bins of the reweighting (as calendar_matched_summary)
+    precursor_strong_share: float = 0.2         # strongest share of events (event-mean anomaly) left out in the check
 
 
 @dataclass(frozen=True)

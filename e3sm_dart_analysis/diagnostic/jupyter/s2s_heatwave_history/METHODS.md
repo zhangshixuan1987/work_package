@@ -860,3 +860,58 @@ circulation development and the exceptionally dry land state. After controlling 
 clear evidence that an insufficient conditional temperature response to dryness is the principal failure. This is
 a statistical statement about conditional relationships, not a demonstration that the model's land-atmosphere
 coupling is correct; that would need land-perturbation experiments (the 2012 F20TR factorial of `hind_heatwave_2012`).
+
+## 8. Circulation before the model's own heat waves (notebook 33; since 2026-12-22)
+
+**Question.** Does E3SMv3 generate central-U.S. heat waves through an observed-like circulation evolution, and is
+2012's pathway a common one? This is representation, not prediction. Each dataset is aligned on its own onsets.
+
+**Sample and weights.**
+- The isolated-onset sample of Part 2: ERA5 27 events, E3SM-Reanalysis 268, E3SM-FOSIRL 265, model events on the
+  model threshold.
+- Model events are reweighted to ERA5's onset calendar: 10-day bins from 1 June, weight
+  p_ERA5(bin) / p_source(bin), recomputed in each resample.
+- Intervals resample start years (1000 times; members and events of a year together).
+- Checks (`history_precursor_checks.csv`): unweighted, all onsets, and without the strongest 20 % of events (by
+  event-mean anomaly).
+
+**Fields.**
+- Eddy Z500: the anomaly against each dataset's leave-one-year-out daily climatology (members pooled; smoothed
+  +-`half_window`), minus its cos-lat mean over the sector 20-76N, 140E-30W on the same day, at 2 degrees
+  (`history_precursor_z500_<group>.nc`, main data directory).
+- Windows from the onset: d-14 to d-8, d-7 to d-3, d-2 to d0, d+1 to d+5. Longitude-time diagrams over 35-50N, lags
+  -20 to +10.
+
+**Measures.**
+- **Upstream score.** Pattern correlation over 30-66N, 180-110W in d-7 to d-3, with:
+  - the event's own composite, with its year left out (`r_own`);
+  - ERA5's composite (`r_era5`, and the amplitude along it, `amp_era5`);
+  - the ERA5 2012 event (`r_2012`).
+
+  Shares at r >= 0.5.
+- **Ridge.** The eddy ridge of Part 2 (ridge box minus the CONUS mean):
+  - before onset (d-7 to d-1) and at onset (d0 to d+5);
+  - persistence: days from d0 at or above 0.5 SD of the dataset's onset-season ridge;
+  - build-up start: the first day of the run of positive ridge ending at d0.
+
+**Results** (upstream box; model values E3SM-Reanalysis / E3SM-FOSIRL).
+- Composite pattern correlation with ERA5:
+
+  | window | E3SM-Reanalysis | E3SM-FOSIRL |
+  |---|---|---|
+  | d-14 to d-8 | 0.12 | 0.43 |
+  | d-7 to d-3 | 0.74 | 0.80 |
+  | d-2 to d0 | 0.94 | 0.95 |
+  | d+1 to d+5 | 0.96 | 0.95 |
+
+  Unchanged under the checks, apart from the noisy early window.
+- Ridge: onset 28 / 28 m against ERA5's 24 m; persistence 7.2 / 7.3 against 7.4 days; build-up start d-2.1 / d-2.3
+  against d-3.2 (difference +0.9 to +1.1 days, interval -0.5 to +2.7). None significant. Ridge SD 31 vs 28 m.
+- `r_own`: median 0.14-0.15 everywhere. Share above 0.5: 26 % ERA5, 28 / 23 % model.
+- 2012:
+  - correlation with ERA5's composite -0.17;
+  - onset ridge 52 m, 11 days of persistence;
+  - share of events with a 2012-like precursor: 4 % ERA5 (1 of 27), 12 / 10 % model (difference +0.09, +0.01 to
+    +0.15; +0.06, -0.02 to +0.11).
+- Reading: *multiple pathways, 2012 uncommon*. There is no missing or biased precursor beyond timing.
+

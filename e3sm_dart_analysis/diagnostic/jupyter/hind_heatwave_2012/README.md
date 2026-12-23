@@ -70,6 +70,16 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     attribution with the starts as the sample (L before the period and over the period, not the first episode)
     (`util/heatwave_robustness.py`; METHODS.md section 7c). Run after 04, 11, 14, 15, 16 and `s2s_heatwave_history`
     14 and 25.
+18. `18_compute_and_plot_precursor_circulation.ipynb` - the circulation trajectory on the observed dates (1 June-10
+    July). Windows are those of `s2s_heatwave_history` 33, counted from 23 June. Contents: eddy Z500 maps and
+    longitude-time diagrams by configuration; member upstream scores before the sustained episode (against ERA5 2012
+    and the historical composites); ridge days, persistence and placement in 23 June-7 July; the member-level link
+    of precursor to ridge; A, L and I of every measure; and the 1 May 2012 coupled members on the same measures
+    (`util/heatwave_precursor.py`). *Message*: the ridge is in the right place but too weak and brief: 5.2-7.2 ridge
+    days and +4 to +15 m, against ERA5's 12 days and +36 m. Members follow the observed upstream pattern only weakly
+    (r 0.09-0.21), and that score does not predict their ridge (within-group r -0.05). The atmospheric term A raises
+    both (+0.12; +1.4 days, +7.8 m, 4 of 4 starts), and the land term L is about zero. The 1 May members that match
+    the precursor still miss the ridge. Run after 14 and `s2s_heatwave_history` 33.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

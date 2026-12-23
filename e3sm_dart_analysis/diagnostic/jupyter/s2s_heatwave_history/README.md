@@ -229,7 +229,7 @@ and events ending by 31 July (`onset_robustness`).
    ERA5 residual beyond ridge and EF is mostly selection (matched members exceed the regression by +1.9 K, ERA5 by
    +1.65 K; 2012 +0.6 K beyond its matched members) and does not grow with pre-onset dryness.
 
-### Part 3. The 2012 case (30-32)
+### Part 3. The 2012 case (30-33)
 
 - `30_compute_and_plot_2012_placement.ipynb` - 2012 in its seasonal forecast (`history_2012_seasonal_rank`: forecast
    rank, ERA5 in the ensemble, P(upper tercile)), 2012 among the observed events and their forecasts; the implication
@@ -258,6 +258,18 @@ and events ending by 31 July (`onset_robustness`).
    (`history_2012_local`): ERA5 20.9 local heat-wave days per central-U.S. cell (coverage up to 0.90), the most of 39
    years; E3SM-Reanalysis member mean 6.9, also its most, but a third of ERA5's. The regression terms are statistical
    associations, not causal land sensitivities.
+- `33_compute_and_plot_precursor_circulation.ipynb` - circulation before the heat waves the model generates (the
+   Part 2 representation question, with 2012 placed among the events). Each dataset is aligned on its own isolated
+   onsets, and the model events are reweighted to ERA5's onset calendar. Contents: eddy Z500 composites and maps by
+   window (d-14 to d+5); longitude-time diagrams at 35-50N; ridge build-up, amplitude and persistence; each event's
+   upstream pattern score against its own composite, ERA5's and 2012's, with the shares above r = 0.5. Year-resampled
+   intervals, with checks: unweighted, all onsets, and without the strongest 20 % (`util/heatwave_precursor.py`; the
+   sector fields are cached for `hind_heatwave_2012` 18). *Message*: the model makes heat waves through ERA5's wave
+   train. Composite correlation over the upstream box is 0.74-0.80 in d-7 to d-3 and 0.94-0.95 in d-2 to d0, with the
+   same persistence (7.2-7.3 vs 7.4 days). The early signal is weaker, and the build-up is about a day later. Single
+   events are diverse everywhere: 23-28 % resemble their own composite. A 2012-like precursor (anti-correlated with
+   ERA5's composite) precedes 4 % of ERA5 events and 10-12 % of model events. This gives the reading *multiple
+   pathways, 2012 uncommon*.
 
 ## Running
 
