@@ -45,13 +45,13 @@ PANELS = [
     dict(title="Initialization",
          question="Do better atmosphere and land initial states supply it?",
          data="2012 prescribed-SST hindcasts, starts 16-31 May, DART and free-running states in 2\u00d72, 20 members",
-         analyses=["A, L and I by phase", "error against ERA5 and ERA5-Land",
-                   "episodes and transitions", "ridge and shortwave accounting"],
-         findings=["DART atmosphere +1.1 K over the period",
-                   "DART land +1.0 K the week before; EF -0.03 to -0.04",
-                   "together: a third of the root-zone error, 13-19 % of the T error",
+         analyses=["A, L and I by phase", "each initialization under the other's two states",
+                   "error against ERA5 and ERA5-Land", "ridge and shortwave accounting"],
+         findings=["DART atmosphere +1.1 K over the period; 92 % of the first-episode ridge error removed",
+                   "DART land +1.0 K the week before, only under the free-running atmosphere",
+                   "together: a third of the root-zone error, 13 % of the onset T error, 8 % of its ridge error",
                    "no onset; ridge and clear skies take nearly all of the 4-5 K shortfall"],
-         takeaway="Initialization does not supply the ridge"),
+         takeaway="It improves the early state, not the onset ridge"),
 ]
 
 PHASES = [("first episode", "2012-06-17", "2012-06-20", "#e6862e"),
@@ -135,8 +135,8 @@ def plot_storyline(path: str | Path, figure_format: str = "pdf") -> Path:
             fig.patches.append(FancyArrowPatch((left + w + 0.002, 0.55), (left + w + gap - 0.002, 0.55),
                                                transform=fig.transFigure, arrowstyle="-|>",
                                                mutation_scale=22, lw=2, color="0.35"))
-    fig.text(0.5, 0.065, "The 2012 forecast was limited by the circulation, not by the model's heat-wave physics "
-             "or its land initialization", ha="center", va="center", fontsize=15, weight="bold",
+    fig.text(0.5, 0.065, "What initialization improves is not what limits the 2012 forecast: the onset ridge and "
+             "its clear skies were missing", ha="center", va="center", fontsize=15, weight="bold",
              bbox=dict(boxstyle="round,pad=0.5", fc="#f2f2f2", ec="0.4", lw=1.2))
     fig.text(0.5, 0.018, "Panels (a)-(c): 1 May coupled hindcasts (s2s_heatwave_history); panel (d): 2012 "
              "initialization hindcasts (hind_heatwave_2012); bridge: the model's own onset sensitivity",

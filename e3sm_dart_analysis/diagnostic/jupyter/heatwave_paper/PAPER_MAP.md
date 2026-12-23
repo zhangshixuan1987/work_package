@@ -53,6 +53,17 @@ continue from block to block, and one legend serves all blocks. The single produ
 
 ## Supplement
 
-Drift and reference (s2s 00); aspects and local heat waves (s2s 10, 12); lead decay (hind 16); the strategy design
-(6.6); `robustness_bridge_transfer`, `robustness_transitions`, `robustness_ordering`,
-`robustness_seasonal_influence`, `robustness_start_dependence` (hind 17); CTM90 versions.
+The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness).
+
+| Fig. | Product (notebook) |
+|---|---|
+| S1 | `history_reference_drift` (s2s 00) |
+| S2 | `history_aspects` (s2s 10) |
+| S3-S5 | `history_local_climatology_maps`, `history_local_distributions`, `history_local_coverage` (s2s 12) |
+| S6 | `synthesis_lead_decay` (hind 16) |
+| S7 | `hind_heatwave_2012_strategy/synthesis_period_attribution_strategy` (hind 16, CONFIG_GROUP "heatwave_2012_strategy") |
+| S8-S12 | `robustness_bridge_transfer`, `robustness_transitions`, `robustness_ordering`, `robustness_seasonal_influence`, `robustness_start_dependence` (hind 17) |
+| S13, S14 | `CTM90/synthesis_period_attribution` (hind 16), `CTM90/robustness_error_budget` (hind 17) |
+
+Figures render with a non-interactive backend: set `MPLBACKEND=Agg` when a login shell has `DISPLAY` set, or the
+plot calls wait on the X server.
