@@ -914,4 +914,9 @@ coupling is correct; that would need land-perturbation experiments (the 2012 F20
   - share of events with a 2012-like precursor: 4 % ERA5 (1 of 27), 12 / 10 % model (difference +0.09, +0.01 to
     +0.15; +0.06, -0.02 to +0.11).
 - Reading: *multiple pathways, 2012 uncommon*. There is no missing or biased precursor beyond timing.
-
+- CTM90 (daily mean, onset 27 June 2012):
+  - model composites 0.60 / 0.59 in d-7 to d-3 and 0.91 / 0.94 in d-2 to d0; persistence and build-up as in CTX90;
+  - 2012 correlates +0.65 with ERA5's composite; 2012-like shares 19 % ERA5, 16 / 10 % model;
+  - ERA5 events more diverse (8 % above 0.5 with their own composite).
+- Robust under both definitions: the wave train, the diversity of events, and the model's 2012-like rate being
+  about ERA5's. The rarity of 2012's precursor holds only for the daily-maximum onset.

@@ -269,7 +269,9 @@ and events ending by 31 July (`onset_robustness`).
    same persistence (7.2-7.3 vs 7.4 days). The early signal is weaker, and the build-up is about a day later. Single
    events are diverse everywhere: 23-28 % resemble their own composite. A 2012-like precursor (anti-correlated with
    ERA5's composite) precedes 4 % of ERA5 events and 10-12 % of model events. This gives the reading *multiple
-   pathways, 2012 uncommon*.
+   pathways, 2012 uncommon*. Under CTM90 (onset 27 June) 2012's precursor is typical (r +0.65, 19 % of ERA5 events),
+   so its rarity depends on the onset definition. The wave train, the event diversity and the model's 2012-like rate
+   hold under both definitions.
 
 ## Running
 

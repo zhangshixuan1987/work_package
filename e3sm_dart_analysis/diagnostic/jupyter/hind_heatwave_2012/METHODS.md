@@ -1002,7 +1002,7 @@ precursor tell whether it builds the ridge? Which initialization terms move the 
   - I: -0.10 on `r_up` (4/4).
   - E3SM-DART/DART minus E3SM-ERA5/DATM: `r_e3smc` -0.17 (4/4); ridge unchanged.
 - **1 May 2012.** E3SM-Reanalysis `r_up` 0.22 (4 of 10 at >= 0.5), 4.5 ridge days. E3SM-FOSIRL -0.13, 3.9 days.
-- **Reading, with 33.** Representation is adequate. The 2012 pathway is uncommon and is not predicted, and the ridge
+- **Reading, with 33.** Representation is adequate. (2012's precursor is uncommon only when anchored to the CTX90 onset, 23 June; anchored to CTM90's 27 June it is typical, see 33.) The 2012 pathway is uncommon and is not predicted, and the ridge
   does not follow from the precursor member by member. The atmospheric initialization raises the ridge, but not
   through the measured precursor.
 
