@@ -285,7 +285,7 @@ Part 3, the 2012 case:
 
 ## `heatwave_paper/`
 
-Figures of the heat-wave paper that are not single products of one analysis notebook: `01_plot_paper_figures.ipynb` draws Figure 1, the storyline graphic (`util/heatwave_storyline.py`), and composes Figures 4 (s2s 23, 13), 5 (s2s 14, 24), 6 (hind 01, s2s 30), 7 (s2s 32), 10 (hind 04) and 11 (hind 16, 14) from the cached products with `heatwave_history.compose_figure`; nothing is recomputed. [`heatwave_paper/PAPER_MAP.md`](heatwave_paper/PAPER_MAP.md) lists the notebook behind every section and figure of the paper. Outputs `figure/heatwave_paper/`.
+Figures of the heat-wave paper that are not single products of one analysis notebook: `01_plot_paper_figures.ipynb` draws Figure 1, the storyline graphic (`util/heatwave_storyline.py`), and composes Figures 4 (s2s 23, 13), 5 (s2s 34), 6 (s2s 14, 24), 7 (hind 01, s2s 30), 8 (s2s 32), 11 (hind 04) and 12 (hind 16, 14, 18) from the cached products with `heatwave_history.compose_figure`; nothing is recomputed. [`heatwave_paper/PAPER_MAP.md`](heatwave_paper/PAPER_MAP.md) lists the notebook behind every section and figure of the paper. Outputs `figure/heatwave_paper/`.
 
 ## `hind_ic_test/`
 

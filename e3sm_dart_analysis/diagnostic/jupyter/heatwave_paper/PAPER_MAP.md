@@ -41,17 +41,18 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 2 | 3.1 | `history_method_detection` (s2s 01) |
 | 3 | 3.2 | `history_event_temperature` (s2s 11) |
 | 4 | 3.3, 3.4 | `heatwave_paper/onset_development` (heatwave_paper 01): `history_phase_fluxes` (s2s 23), `history_coupling_maps` (s2s 13) |
-| 5 | 4.1-4.3 | `heatwave_paper/forecast_information` (heatwave_paper 01): `history_seasonal_HWF`, `history_activity_skill` (s2s 14), `history_onset_skill` (s2s 24) |
-| 6 | 4.4, 5.1 | `heatwave_paper/season_2012` (heatwave_paper 01): `heatwave_coverage` (hind 01), `history_2012`, `history_2012_seasonal_rank` (s2s 30) |
-| 7 | 5.2 | `heatwave_paper/members_2012` (heatwave_paper 01): `history_2012_circulation`, `history_2012_land_evolution` (s2s 32) |
-| 8 | 5.3 | `history_events_conditioning` (s2s 26) |
-| 9 | 6.2 | `synthesis_period_attribution` (hind 16) |
-| 10 | 6.3 | `heatwave_paper/episodes_2012` (heatwave_paper 01): `heatwave_onset_outcomes_amip`, `heatwave_episode_structure_amip` (hind 04) |
-| 11 | 6.4 | `heatwave_paper/spread_2012` (heatwave_paper 01): `synthesis_relations` (hind 16), `circulation_z500_maps_onset` (hind 14) |
-| 12 | 6.5 | `synthesis_onset_error_ceres` (hind 16) |
-| 13 | 6.7 | `robustness_error_budget` (hind 17) |
+| 5 | 3.6 | `heatwave_paper/ridge_persistence` (heatwave_paper 01): `history_persistence_coefficients`, `history_persistence_hazard`, `history_persistence_maps` (s2s 34) |
+| 6 | 4.1-4.3 | `heatwave_paper/forecast_information` (heatwave_paper 01): `history_seasonal_HWF`, `history_activity_skill` (s2s 14), `history_onset_skill` (s2s 24) |
+| 7 | 4.4, 5.1 | `heatwave_paper/season_2012` (heatwave_paper 01): `heatwave_coverage` (hind 01), `history_2012`, `history_2012_seasonal_rank` (s2s 30) |
+| 8 | 5.2 | `heatwave_paper/members_2012` (heatwave_paper 01): `history_2012_circulation`, `history_2012_land_evolution` (s2s 32) |
+| 9 | 5.3 | `history_events_conditioning` (s2s 26) |
+| 10 | 6.2 | `synthesis_period_attribution` (hind 16) |
+| 11 | 6.3 | `heatwave_paper/episodes_2012` (heatwave_paper 01): `heatwave_onset_outcomes_amip`, `heatwave_episode_structure_amip` (hind 04) |
+| 12 | 6.4 | `heatwave_paper/spread_2012` (heatwave_paper 01): `synthesis_relations` (hind 16), `circulation_z500_maps_onset` (hind 14), `precursor_trough` (hind 18) |
+| 13 | 6.5 | `synthesis_onset_error_ceres` (hind 16) |
+| 14 | 6.7 | `robustness_error_budget` (hind 17) |
 
-Figures 4-7, 10 and 11 are composed by `heatwave_history.compose_figure`: each block keeps its panels, panel letters
+Figures 4-8, 11 and 12 are composed by `heatwave_history.compose_figure`: each block keeps its panels, panel letters
 continue from block to block, and one legend serves all blocks. The single products stay in their own notebooks.
 
 ## Supplement
@@ -66,7 +67,7 @@ The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART 
 | S6 | `synthesis_lead_decay` (hind 16) |
 | S7 | `hind_heatwave_2012_strategy/synthesis_period_attribution_strategy` (hind 16, CONFIG_GROUP "heatwave_2012_strategy") |
 | S8-S12 | `robustness_bridge_transfer`, `robustness_transitions`, `robustness_ordering`, `robustness_seasonal_influence`, `robustness_start_dependence` (hind 17) |
-| S13, S14 | `CTM90/synthesis_period_attribution` (hind 16), `CTM90/robustness_error_budget` (hind 17) |
+| S13, S14 | `CTM90/synthesis_period_attribution` (hind 16), `CTM90/robustness_error_budget` (hind 17); CTM90 versions of Figures 10 and 14 |
 | S15-S17 | `history_precursor_maps`, `history_precursor_hovmoller`, `history_precursor_patterns` (s2s 33) |
 | S18-S20 | `precursor_hovmoller`, `precursor_maps`, `precursor_members` (hind 18) |
 | S21-S23 | `history_persistence_coefficients`, `history_persistence_maps`, `history_persistence_hazard` (s2s 34) |

@@ -386,6 +386,65 @@ def plot_long_short(cfg, maps: xr.Dataset, labels: dict, *, vmax: float = 60.0, 
     return fig
 
 
+
+def _coef_axis(ax, pm, labels, *, kind="coef", scale=1.0, xlabel="", panel="", P=None):
+    """One coefficient panel: a row per predictor, each group with its 5-95 % interval; returns the handles."""
+    from util.heatwave_history import COLORS
+    P = P or list(dict.fromkeys(pm.predictor))
+    groups = list(dict.fromkeys(pm.group))
+    d = pm[pm.kind == kind]
+    for k, g in enumerate(groups):
+        s = d[d.group == g].set_index("predictor").reindex(P)
+        y = np.arange(len(P)) + (k - (len(groups) - 1) / 2) * 0.22
+        s = s.assign(value=s.value * scale, lo=s.lo * scale, hi=s.hi * scale)
+        ax.errorbar(s.value, y, xerr=[s.value - s.lo, s.hi - s.value], fmt="o", ms=11, color=COLORS.get(g, f"C{k}"),
+                    capsize=4, lw=_lw(2), label=labels.get(g, g))
+    ax.axvline(0, color="0.4", lw=_lw(1))
+    ax.set_yticks(range(len(P)))
+    ax.set_yticklabels([{**PREDICTORS, **INDEX_LABELS, **HAZARD_LABELS}.get(p, p) for p in P], fontsize=fs("tick"))
+    ax.set_ylim(len(P) - 0.5, -0.5)
+    ax.set_xlabel(xlabel, fontsize=fs("label"))
+    ax.set_title(_panel_title(panel), loc="left", fontsize=fs("title"))
+    ax.tick_params(labelsize=fs("tick"))
+    ax.grid(alpha=0.3, lw=_lw(0.6), axis="x")
+    return ax.get_legend_handles_labels()[0]
+
+
+def plot_persistence_pair(cfg, pm: pd.DataFrame, hm: pd.DataFrame, labels: dict, *, title=None, figsize=None):
+    """Paper figure block: (a) episode length on the first-day state (days per SD), (b) daily end probability on the
+    state of each day (percentage points per SD); ERA5 and both model sources with 5-95 %."""
+    from util.heatwave_history import _panel_grid, _shared_legend
+    fig, axes = _panel_grid(1, 2, figsize=figsize, sharex=False, dates=False, aspect=1.0, panel_width=6.5)
+    h = _coef_axis(axes.flat[0], pm, labels, xlabel="days of persistence per SD",
+                   panel="(a) episode length, first-day state")
+    _coef_axis(axes.flat[1], hm, labels, scale=100.0, xlabel="percentage points per SD",
+               panel="(b) daily end probability")
+    _shared_legend(fig, h, title=title, ncol=len(h))
+    return fig
+
+
+def plot_long_minus_short(cfg, maps: xr.Dataset, labels: dict, *, vmax: float = 60.0, title=None, figsize=None):
+    """Paper figure block: long minus short episodes (eddy Z500 on the first ridge day), one map per group."""
+    import cartopy.crs as ccrs
+    G = list(maps.group.values)
+    fig, axes = _map_axes(1, len(G), figsize, panel=(6.2, 2.6))
+    lev = np.linspace(-vmax, vmax, 13)
+    cf = None
+    for j, g in enumerate(G):
+        ax = axes[0, j]
+        cf = _draw_map(ax, cfg, maps.lat.values, maps.lon.values, (maps.long - maps.short).sel(group=g).values, lev)
+        for box in (DOWN_BOX, UP_BOX):
+            (a0, a1), (o0, o1) = box["lat"], box["lon"]
+            ax.plot([o0, o1, o1, o0, o0], [a0, a0, a1, a1, a0], color="m", lw=_lw(1.2), transform=ccrs.PlateCarree())
+        ax.set_title(_panel_title(f"({chr(97 + j)}) {labels.get(g, g)}, long minus short"), loc="left",
+                     fontsize=fs("title") * 0.85)
+    cb = fig.colorbar(cf, ax=axes.ravel().tolist(), orientation="horizontal", shrink=0.5, pad=0.03)
+    cb.set_label("eddy Z500 on the first ridge day, long minus short episodes (m)", fontsize=fs("label"))
+    cb.ax.tick_params(labelsize=fs("tick"))
+    if title:
+        fig.suptitle(title, fontsize=fs("suptitle"))
+    return fig
+
 # ---------------------------------------------------------------------------
 # The 2012 prescribed-SST members (hind_heatwave_2012 18)
 # ---------------------------------------------------------------------------
