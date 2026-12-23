@@ -16,6 +16,7 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 3.3 | Development toward onset | s2s 20-23 |
 | 3.4 | Land-atmosphere coupling | s2s 13 |
 | 3.5 | Circulation before onset | s2s 33 |
+| 3.6 | What keeps the ridge in place | s2s 34 |
 | 4.1-4.2 | Seasonal statistics, aggregation levels | s2s 14 (2012 left out: hind 17) |
 | 4.3 | Onset timing | s2s 24 |
 | 4.4 | The 2012 season | s2s 30 |
@@ -25,12 +26,12 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 6.1 | What the initial states change | hind 02, 10, 11 |
 | 6.2 | Heat through the study period | hind 16 (start-level intervals: hind 17) |
 | 6.3 | Episodes and the break | hind 04 |
-| 6.4 | What sets the spread among members | hind 11, 12, 14, 18 |
+| 6.4 | What sets the spread among members | hind 11, 12, 14, 18 (persistence and trough: 18 section 6.3) |
 | 6.5 | What the forecasts miss | hind 15, 16, 17 |
 | 6.6 | DART against an ERA5 start | `hind_heatwave_2012_strategy` (CONFIG_GROUP "heatwave_2012_strategy") |
 | 6.7 | Initialization effect against the observational error | hind 17 |
 | 6.8 | Robustness | hind 17 |
-| 7.3 | Three readings of the circulation failure (table) | s2s 33, hind 18 |
+| 7.3 | Three readings of the circulation failure (table) | s2s 33, 34, hind 18 |
 
 ## Main figures
 
@@ -55,7 +56,7 @@ continue from block to block, and one legend serves all blocks. The single produ
 
 ## Supplement
 
-The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness), S4 (circulation before onset).
+The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness), S4 (circulation before onset), S5 (what keeps the ridge in place).
 
 | Fig. | Product (notebook) |
 |---|---|
@@ -68,6 +69,8 @@ The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART 
 | S13, S14 | `CTM90/synthesis_period_attribution` (hind 16), `CTM90/robustness_error_budget` (hind 17) |
 | S15-S17 | `history_precursor_maps`, `history_precursor_hovmoller`, `history_precursor_patterns` (s2s 33) |
 | S18-S20 | `precursor_hovmoller`, `precursor_maps`, `precursor_members` (hind 18) |
+| S21-S23 | `history_persistence_coefficients`, `history_persistence_maps`, `history_persistence_hazard` (s2s 34) |
+| S24 | `precursor_trough` (hind 18) |
 
 Figures render with a non-interactive backend: set `MPLBACKEND=Agg` when a login shell has `DISPLAY` set, or the
 plot calls wait on the X server.

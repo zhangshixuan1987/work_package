@@ -1006,6 +1006,23 @@ precursor tell whether it builds the ridge? Which initialization terms move the 
   does not follow from the precursor member by member. The atmospheric initialization raises the ridge, but not
   through the measured precursor.
 
+## 7e. What keeps a member's ridge in place (notebook 18 section 6.3; since 2026-12-23)
+
+- **Episodes.** As in `s2s_heatwave_history` 34, in every member: start 12-30 June after two days below 18 m, cap 12
+  days. Shortwave, EF and root-zone water as departures from the configuration-and-start mean.
+- **Member persistence** (551 episodes; within configuration and start; days per SD): first-day ridge +0.73 (0.49 to
+  0.98), downstream +0.57 (0.35 to 0.81), upstream -0.62 (-0.85 to -0.39); speed, shortwave and dry land not
+  significant (-0.24 for dry land).
+- **Downstream in 23-28 June.** ERA5 +26 m; 34.5 % of members reach it; A -8.6, L +5.6 (ns); E3SM-DART/DART minus
+  E3SM-ERA5/DATM +14.6 m (3.4 to 25.9).
+- **Anchoring trough, 24 June-6 July** (window from ERA5's 2012 episode in 34). ERA5 -58 m, <= -30 m on 12 of 13 days
+  (1.4th percentile of June-July 13-day means). Configurations -5 to -16 m, 4-5 trough days; 1 May members +1 / +10 m.
+  4.8 % of members as deep, 1.5 % as many trough days. A -2.5, L +0.1 (ns), I +10.2 m (0.8 to 19.6); total +7.8 m
+  (1.0 to 14.7), -1.15 trough days.
+- **Reading.** The forecasts miss the stalled wave after onset, not only the precursor before it. The model holds its
+  ridges the way ERA5 does, but the 2012 runs do not produce the persistent trough, and the initial states do not
+  change that.
+
 ## 8. Figures
 
 | Figure | Content | Sources |

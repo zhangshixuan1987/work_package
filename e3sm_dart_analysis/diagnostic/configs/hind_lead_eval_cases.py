@@ -135,6 +135,7 @@ HEATWAVE_PRECURSOR_WINDOWS = (("d-14 to d-8", -14, -8), ("d-7 to d-3", -7, -3), 
 HEATWAVE_PRECURSOR_SCORE_WINDOW = "d-7 to d-3"
 HEATWAVE_PRECURSOR_PATTERN_R = 0.5      # an event "has" a pattern when its upstream pattern correlation reaches this
 HEATWAVE_RIDGE_PERSIST_SD = 0.5         # ridge persistence: days with eddy ridge >= this many SD of June-July days
+HEATWAVE_RIDGE_DAY_M = 18.0             # a "ridge day": ridge-box sector-eddy Z500 >= 0.5 SD of ERA5 Jun-Jul 1980-2018 (35 m)
 
 
 @dataclass(frozen=True)
@@ -158,7 +159,7 @@ class HeatwaveSettings(_Settings):
     precursor_coarsen: int = 2
     precursor_pattern_r: float = HEATWAVE_PRECURSOR_PATTERN_R
     precursor_days: tuple = ("2012-06-01", "2012-07-10")   # calendar days kept (the period and the weeks before it)
-    ridge_day_m: float = 18.0                     # a "ridge day": ridge-box sector-eddy Z500 >= 0.5 SD of ERA5 Jun-Jul 1980-2018 (35 m)
+    ridge_day_m: float = HEATWAVE_RIDGE_DAY_M
     clim_years: tuple = HEATWAVE_OVERLAP_YEARS  # climatologies and threshold
     exclude_years: tuple = (HEATWAVE_TARGET_YEAR,)   # left out of clim_years: the event year
     amip_cases: tuple = HEATWAVE_AMIP_CASES
@@ -336,6 +337,7 @@ class HeatwaveHistorySettings(_Settings):
     precursor_coarsen: int = 2                  # 1-degree cells averaged per side
     precursor_bin_days: int = 10                # onset-calendar bins of the reweighting (as calendar_matched_summary)
     precursor_strong_share: float = 0.2         # strongest share of events (event-mean anomaly) left out in the check
+    ridge_day_m: float = HEATWAVE_RIDGE_DAY_M   # ridge episodes (34)
 
 
 @dataclass(frozen=True)

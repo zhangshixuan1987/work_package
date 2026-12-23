@@ -41,11 +41,13 @@ from util.fcst_init_data import _ERA5_DAILY, _convert, _normalize, region_masks
 from util.heatwave_case import _parallel_map, climatologies, onset_metrics, runs, series_events
 from util.hind_case_io import cached_dataset, cached_table
 
-COMPONENT = {"TREFHT": "atm", "PRECT": "atm", "LHFLX": "atm", "SHFLX": "atm", "Z500": "atm", "SOILWATER_10CM": "lnd"}
+COMPONENT = {"TREFHT": "atm", "PRECT": "atm", "LHFLX": "atm", "SHFLX": "atm", "Z500": "atm", "SOILWATER_10CM": "lnd",
+             "FSDS": "atm", "CLDTOT": "atm", "OMEGA500": "atm"}
 DOMAIN = {"Z500": "ridge"}                       # every other variable: the land of the region
-MODEL_SCALE = {"PRECT": 8.64e7}                 # m s-1 -> mm day-1
+MODEL_SCALE = {"PRECT": 8.64e7, "OMEGA500": 864.0}   # m s-1 -> mm day-1; Pa s-1 -> hPa day-1
 UNITS = {"TREFHT": "K", "PRECT": "mm day-1", "LHFLX": "W m-2", "SHFLX": "W m-2", "Z500": "m",
-         "SOILWATER_10CM": "kg m-2", "EF": "1"}
+         "SOILWATER_10CM": "kg m-2", "EF": "1", "FSDS": "W m-2", "CLDTOT": "1", "OMEGA500": "hPa day-1"}
+UNITLESS = ("CLDTOT",)
 OBS_NAME = {"SOILWATER_10CM": "ERA5-Land"}       # every other variable: ERA5
 _SM_FILE = "sm/era5land_sm_elm10_{year}_l10flat.nc"
 _MODEL_FILE = "{case}/EN{member:02d}/post/{comp}/180x360_aave/ts/daily/0yr/{var}_{year}{m0:02d}_{year}{m1:02d}.nc"
@@ -225,6 +227,8 @@ def read_observations(cfg: HeatwaveHistorySettings, observation_root, land_suppo
             da.attrs["units"] = units
             if var == "PRECT" and units == "m":          # ERA5 daily total precipitation (m) -> mm day-1
                 values = da.values * 1000.0
+            elif var in UNITLESS:                           # a 0-1 fraction in both datasets: no conversion
+                values = da.values
             else:
                 values = _convert(da, var).values if var != "PRECT" else da.values
             rows.append(_area_mean(values.astype("float64"), weights[DOMAIN.get(var, "region")]))

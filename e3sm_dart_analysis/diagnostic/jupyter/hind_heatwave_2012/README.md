@@ -79,7 +79,11 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     days and +4 to +15 m, against ERA5's 12 days and +36 m. Members follow the observed upstream pattern only weakly
     (r 0.09-0.21), and that score does not predict their ridge (within-group r -0.05). The atmospheric term A raises
     both (+0.12; +1.4 days, +7.8 m, 4 of 4 starts), and the land term L is about zero. The 1 May members that match
-    the precursor still miss the ridge. Run after 14 and `s2s_heatwave_history` 33.
+    the precursor still miss the ridge. Section 6.3 asks what keeps a member's ridge in place
+    (`util/heatwave_persistence.py`, with `s2s_heatwave_history` 34): a deep upstream trough and a ridge downstream,
+    not the member's shortwave or land. ERA5 2012 kept that trough for 12 of 13 days (24 June-6 July, 1.4th
+    percentile); 4.8 % of members are as deep and no initialization produces it (I +10 m, shallower). Run after 14
+    and `s2s_heatwave_history` 33 and 34.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

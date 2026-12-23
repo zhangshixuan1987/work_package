@@ -272,6 +272,15 @@ and events ending by 31 July (`onset_robustness`).
    pathways, 2012 uncommon*. Under CTM90 (onset 27 June) 2012's precursor is typical (r +0.65, 19 % of ERA5 events),
    so its rarity depends on the onset definition. The wave train, the event diversity and the model's 2012-like rate
    hold under both definitions.
+- `34_compute_and_plot_ridge_persistence.ipynb` - what keeps a central U.S. ridge in place. Ridge episodes (ridge-box
+   eddy Z500 >= 18 m, starting 1 June-15 July) in ERA5 and the 1 May hindcasts. Their length is regressed on the
+   first-day state (downstream and upstream eddy Z500, phase speed, a clear-sky/subsidence index from FSDS, CLDTOT and
+   OMEGA500, a dry-land index), and the daily end probability on the state of each day. Also long-minus-short maps and
+   the 2012 episode (`util/heatwave_persistence.py`). *Message*: a ridge lasts while the trough upstream stays deep:
+   +6.4 percentage points of daily end probability per SD of upstream Z500 in ERA5, +4.3 to +5.5 in the model; the
+   downstream ridge helps less; clear sky and dry land are weak day to day; no model term differs from ERA5. On the
+   first day ERA5's episodes last longer with a ridge downstream (+0.96 days per SD), a link the model has more weakly.
+   2012's upstream trough stayed deep for 13 days (1.8th percentile) and the episode ended when it filled. Run after 33.
 
 ## Running
 

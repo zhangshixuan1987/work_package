@@ -920,3 +920,41 @@ coupling is correct; that would need land-perturbation experiments (the 2012 F20
   - ERA5 events more diverse (8 % above 0.5 with their own composite).
 - Robust under both definitions: the wave train, the diversity of events, and the model's 2012-like rate being
   about ERA5's. The rarity of 2012's precursor holds only for the daily-maximum onset.
+
+## 9. What keeps the ridge in place (notebook 34; since 2026-12-23)
+
+**Question.** Once a central U.S. ridge forms, what goes with it lasting: a ridge downstream (blocking), the trough
+upstream, a stalled wave train, the clear-sky and subsidence feedback, or dry land? Does E3SMv3 keep its ridges for the
+same reasons as ERA5?
+
+**Episodes.** Ridge-box eddy Z500 of 33 (sector-mean removed, leave-one-year-out climatology). Start on a day at or
+above 18 m (`HEATWAVE_RIDGE_DAY_M`, 0.5 SD of ERA5 June-July) after two days below, between 1 June and 15 July; one-day
+dips bridged; cap 21 days; episodes reaching 31 July censored.
+
+**Predictors.** First-day ridge (control); downstream (40-60N, 80-50W) and upstream (35-55N, 140-115W) eddy Z500; phase
+speed of the 35-50N wave train (130E-50W) over d-3 to d0, from the best-correlating daily shift; `clear` = mean z-score
+of FSDS, minus CLDTOT and minus OMEGA500 over the `CENTRAL_US` box; `dry` = minus the mean z-score of EF and 0-10 cm
+soil water over d-5 to d-1.
+
+**Statistics.** Standardized OLS of length per dataset; year bootstrap (5-95 %), model minus ERA5 on the same
+resamples. Daily survival: linear probability OLS of "ends after day k" on the state of day k (ridge, its change,
+downstream, upstream, clear, dry). Long (>= 6 days) minus short (<= 3 days) composite maps.
+
+**Results.**
+- Episodes: ERA5 102 (2.7 per season, 4.8 days, 30 % >= 6 days); model 1102 / 1087 (2.85 per season, 5.3-5.4 days,
+  33-35 %).
+- Length on first-day state (days per SD): downstream +0.96 (0.37 to 1.45) in ERA5, +0.29 / +0.46 in the model
+  (difference -0.67 / -0.50, upper bounds 0.01 / 0.04); upstream -0.40 (ns) / -0.61 / -0.63; clear +0.62 (-0.10 to 1.51)
+  / -0.07 / +0.36; dry about 0; phase speed -0.37 (ns) in ERA5, +0.08 / +0.29 in the model (E3SM-FOSIRL minus ERA5
+  +0.66, 0.07 to 1.37). ERA5's fastest third of episodes lasts 3.1 days against about 5.
+- Daily end probability (percentage points per SD; daily rate 0.18-0.21): upstream +6.4 (3.9 to 9.5) in ERA5,
+  +4.3 / +5.5 in the model; downstream -2.2 / -2.2 / -3.1; clear -1.4 (ns) / -0.8 / -0.7; dry -2.0 (ns) / -1.8 / -0.9.
+  No model term differs from ERA5.
+- 2012 (ERA5 episode 24 June, 15 days, 95th percentile): first-day upstream -100 m (1st percentile), ridge 86th,
+  downstream 74th, clear 89th, dry 96th percentile. Predicted 7.5-7.7 days. The upstream trough stayed at -17 to -100 m
+  for 13 days (13-day mean -50 m, 1.8th percentile of June-July 1980-2018) and the episode ended when it filled.
+- Reading: the ridge is held by an anchored, amplified wave (upstream trough first, downstream ridge second), in ERA5
+  and the model alike. Land and cloud feedbacks do not measurably prolong it. The model's start-day downstream link and
+  the shortening of fast-moving episodes are weaker. 2012 lasted because the trough stayed; hind 18 section 6.3 tests
+  the forecasts.
+
