@@ -42,7 +42,7 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 3 | 3.2 | `history_event_temperature` (s2s 11) |
 | 4 | 3.3, 3.4 | `heatwave_paper/onset_development` (heatwave_paper 01): `history_phase_fluxes` (s2s 23), `history_coupling_maps` (s2s 13) |
 | 5 | 3.6 | `heatwave_paper/ridge_persistence` (heatwave_paper 01): `history_persistence_coefficients`, `history_persistence_hazard`, `history_persistence_maps` (s2s 34) |
-| 6 | 4.1-4.3 | `heatwave_paper/forecast_information` (heatwave_paper 01): `history_seasonal_HWF`, `history_activity_skill` (s2s 14), `history_onset_skill` (s2s 24) |
+| 6 | 4.1-4.3 | `heatwave_paper/forecast_information` (heatwave_paper 01): `history_seasonal_HWF`, `history_activity_skill`, `history_skill_hot_days_tci_detrended` (s2s 14), `history_onset_skill` (s2s 24) |
 | 7 | 4.4, 5.1 | `heatwave_paper/season_2012` (heatwave_paper 01): `heatwave_coverage` (hind 01), `history_2012`, `history_2012_seasonal_rank` (s2s 30) |
 | 8 | 5.2 | `heatwave_paper/members_2012` (heatwave_paper 01): `history_2012_circulation`, `history_2012_land_evolution` (s2s 32) |
 | 9 | 5.3 | `history_events_conditioning` (s2s 26) |
@@ -73,7 +73,7 @@ The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART 
 | S21-S23 | `history_persistence_coefficients`, `history_persistence_maps`, `history_persistence_hazard` (s2s 34) |
 | S24 | `precursor_trough` (hind 18) |
 | S25-S28 | `history_circulation_variability`, `history_circulation_sd_maps`, `history_circulation_mean_state`, `history_circulation_predictability` (s2s 35) |
-| S29, S30 | `history_skill_hot_days_tci_detrended`, `history_skill_hot_days_tci_detrended_modelbasis` (s2s 14) |
+| S29 | `history_skill_hot_days_tci_detrended_modelbasis` (s2s 14; the observed-coupling version is Figure 6i-q) |
 
 Figures render with a non-interactive backend: set `MPLBACKEND=Agg` when a login shell has `DISPLAY` set, or the
 plot calls wait on the X server.

@@ -543,9 +543,13 @@ def plot_grid_skill(cfg, cells: pd.DataFrame, summ: pd.DataFrame, labels: dict, 
               & (summ.trend == trend)].set_index(
         ["region", "source", "tercile"])
     from util.fcst_init_plotting import fs
-    from util.heatwave_history import _lw, _shared_legend
-    fig, axes = plt.subplots(3, 3, figsize=figsize or (20, 16), sharey=True, layout="constrained")
-    fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.03, hspace=0.04)
+    from util.heatwave_history import _host_subplots, _lw, _panel_title, _shared_legend
+    hosted = _host_subplots(3, 3, sharey=True)          # a block of a composed figure
+    if hosted:
+        fig, axes = hosted
+    else:
+        fig, axes = plt.subplots(3, 3, figsize=figsize or (20, 16), sharey=True, layout="constrained")
+        fig.get_layout_engine().set(w_pad=0.06, h_pad=0.06, wspace=0.03, hspace=0.04)
     rng = np.random.default_rng(0)
     lo = min(-0.3, np.floor(d.acc.min() * 10) / 10) - 0.15                          # room for the text rows
     hi = max(0.8, np.ceil(d.acc.max() * 10) / 10) + 0.1
@@ -584,7 +588,7 @@ def plot_grid_skill(cfg, cells: pd.DataFrame, summ: pd.DataFrame, labels: dict, 
         ax.set_xticks(range(3))
         ax.set_xticklabels(["Strong", "Mod.", "Weak"])
         k = list(CLIMATE_REGIONS).index(reg)
-        ax.set_title(f"({chr(97 + k)}) {reg}", loc="left", fontsize=fs("title") * 0.9)
+        ax.set_title(_panel_title(f"({chr(97 + k)}) {reg}"), loc="left", fontsize=fs("title") * 0.9)
         if a0 is not None and a1 is not None:
             ax.set_title(f"all {a0['mean']:.2f} | {a1['mean']:.2f} (n={a0['n']})", loc="right", fontsize=fs("tick") * 0.8)
         ax.grid(axis="y", alpha=0.3, lw=_lw(0.6))
