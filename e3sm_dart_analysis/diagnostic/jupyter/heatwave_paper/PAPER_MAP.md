@@ -31,7 +31,7 @@ definition, CTM90 the sensitivity. The manuscript text no longer names notebooks
 | 6.6 | DART against an ERA5 start | `hind_heatwave_2012_strategy` (CONFIG_GROUP "heatwave_2012_strategy") |
 | 6.7 | Initialization effect against the observational error | hind 17 |
 | 6.8 | Robustness | hind 17 |
-| 7.3 | Three readings of the circulation failure (table) | s2s 33, 34, hind 18 |
+| 7.3 | Three readings of the circulation failure (table); bias or predictability limit | s2s 33, 34, 35, hind 18 |
 
 ## Main figures
 
@@ -57,7 +57,7 @@ continue from block to block, and one legend serves all blocks. The single produ
 
 ## Supplement
 
-The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness), S4 (circulation before onset), S5 (what keeps the ridge in place).
+The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART against an ERA5 start), S3 (robustness), S4 (circulation before onset), S5 (what keeps the ridge in place), S6 (circulation bias or predictability limit).
 
 | Fig. | Product (notebook) |
 |---|---|
@@ -72,6 +72,7 @@ The doc's "Supporting Information" tab: Text S1 (drift and reference), S2 (DART 
 | S18-S20 | `precursor_hovmoller`, `precursor_maps`, `precursor_members` (hind 18) |
 | S21-S23 | `history_persistence_coefficients`, `history_persistence_maps`, `history_persistence_hazard` (s2s 34) |
 | S24 | `precursor_trough` (hind 18) |
+| S25-S28 | `history_circulation_variability`, `history_circulation_sd_maps`, `history_circulation_mean_state`, `history_circulation_predictability` (s2s 35) |
 
 Figures render with a non-interactive backend: set `MPLBACKEND=Agg` when a login shell has `DISPLAY` set, or the
 plot calls wait on the X server.
