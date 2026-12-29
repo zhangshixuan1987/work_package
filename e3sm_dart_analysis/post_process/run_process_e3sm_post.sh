@@ -73,6 +73,10 @@ else
   fi
   script=$scr_dir/${kind}_${ens}_${tag}.bash
 fi
+# 08 and 09 without the leading zero: the templates do arithmetic on the months, and bash rejects these as octal
+# numbers (starts from June on; the products then went to a "-2012yr" directory)
+[[ $m0 == 0[89] ]] && m0=${m0#0}
+[[ $m1 == 0[89] ]] && m1=${m1#0}
 sed -e "s#@ROOT@#$root#g" -e "s#@CASE@#$case#g" -e "s#@ENS@#$ens#g" \
     -e "s#@YR_SRT@#$y0#g" -e "s#@YR_END@#$y1#g" -e "s#@MTH_SRT@#$m0#g" -e "s#@MTH_END@#$m1#g" \
     "$tmpl" > "$script"
