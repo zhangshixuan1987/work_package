@@ -62,7 +62,7 @@ for the ``obs`` comparison).
 ERA5 values are taken at the nearest 0.25-degree grid point at 00Z.
 
 Other observation sets are recognized from the layout of the observation root
-(``obs_source``): ERA5-Land (``<root>/1x1/3hourly/ERA5_Land_<date>_00UTC.nc``,
+(``obs_source``): ERA5-Land (``<root>/1x1/snapshots_00utc/ERA5_Land_<date>_00UTC.nc``,
 same variable names as ERA5) for land and the NOAA/NSIDC sea-ice CDR
 (``<root>/1x1/daily/ICEFRAC.daily.<year>.nc``, read as ``ci``) for sea ice,
 both on a 1-degree grid and sampled at the nearest cell.
@@ -165,7 +165,7 @@ ELM_TSUB_WEIGHTS = np.clip(np.minimum(ELM_SOIL_INTERFACES[4:11], 2.89) - ELM_SOI
 
 # Observation sets other than ERA5 (0.25 degree), recognized from the root
 # layout. Both are on a 1-degree grid, lat -89.5..89.5, lon 0.5..359.5.
-ERA5_LAND_FILE = "1x1/3hourly/ERA5_Land_{date}_00UTC.nc"     # one 00Z snapshot per file
+ERA5_LAND_FILE = "1x1/snapshots_00utc/ERA5_Land_{date}_00UTC.nc"     # one 00Z snapshot per file
 NSIDC_FILE = "1x1/daily/ICEFRAC.daily.{year:04d}.nc"         # daily means, one file per year
 NSIDC_VARS = {"ci": "ICEFRAC"}
 
@@ -251,7 +251,7 @@ def _resolve_obs_fields(
 def obs_source(root: str | Path | None = None) -> str:
     """Observation set under ``root``: ``"era5"``, ``"era5_land"``, or ``"nsidc"``."""
     root = Path(ERA5_ROOT if root is None else root)
-    if (root / "1x1" / "3hourly").is_dir() and any((root / "1x1" / "3hourly").glob("ERA5_Land_*.nc")):
+    if (root / "1x1" / "snapshots_00utc").is_dir() and any((root / "1x1" / "snapshots_00utc").glob("ERA5_Land_*.nc")):
         return "era5_land"
     if (root / "1x1" / "daily").is_dir() and any((root / "1x1" / "daily").glob("ICEFRAC.daily.*.nc")):
         return "nsidc"
