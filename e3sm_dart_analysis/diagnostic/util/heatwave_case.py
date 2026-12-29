@@ -107,20 +107,22 @@ def _parallel_map(func, jobs, workers):
 
 
 def model_box(config: str, season: str, variable: str, members, box: dict, *, n_days: int, data_root,
-              land_support_dir, cache: Path | None = None, force: bool = False, workers: int = 4) -> xr.DataArray:
+              land_support_dir, cache: Path | None = None, force: bool = False, workers: int = 4,
+              inits=None) -> xr.DataArray:
     """(init, member, lead, lat, lon) daily field of ``members`` on ``box``; cached in ``cache``.
+    ``inits``: start dates (default: those of ``season``).
 
     Each (start, member) file is cut to the box before the daily averaging (``open_member_daily(box=)``)
     and the files are read by ``workers`` processes (``workers=1``: serially in this process). On a login
     node keep ``workers`` small (memory is limited per user); on a compute node it can be much larger.
     """
     key = ",".join(members)
+    inits = [np.datetime64(i, "D") for i in (init_dates([season])[season] if inits is None else inits)]
     if cache is not None and cache.exists() and not force:
         da = xr.load_dataarray(cache)
-        if (da.attrs.get("members") == key and da.attrs.get("box") == str(box) and da.sizes["lead"] == n_days
+        if (list(da.init.values.astype("datetime64[D]")) == inits and da.attrs.get("members") == key and da.attrs.get("box") == str(box) and da.sizes["lead"] == n_days
                 and case_current(da.attrs, config)):
             return da
-    inits = list(init_dates([season])[season])
     members = list(members)
     names = {config: case_names()[config]}
     jobs = [(config, i, m, variable, n_days, box, data_root, land_support_dir, names) for i in inits for m in members]

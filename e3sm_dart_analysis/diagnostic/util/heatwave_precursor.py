@@ -727,7 +727,7 @@ def hind_fields(case, configs) -> xr.Dataset:
             case.runs   # every configuration must be post-processed before a read
         da = model_box(c, cfg.season, "Z500", case.members[c], box, n_days=cfg.n_days, cache=cache,
                        force=case.force_inputs, workers=cfg.workers, data_root=p.input_data_root,
-                       land_support_dir=p.land_support_dir)
+                       land_support_dir=p.land_support_dir, inits=case.inits)
         if not (np.allclose(da.lat, obs.lat) and np.allclose(da.lon, obs.lon)):
             raise ValueError(f"model ({c} Z500) and ERA5 grids differ on the sector")
         print(f"[MODEL] {c} Z500 sector: {dict(da.sizes)}", flush=True)

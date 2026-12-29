@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 
 
@@ -120,6 +121,14 @@ HEATWAVE_PERCENTILE = 0.9
 HEATWAVE_HALF_WINDOW = 7          # days on either side for the calendar-day climatology and percentile
 HEATWAVE_MIN_EVENT_DAYS = 3
 HEATWAVE_TARGET_YEAR = 2012
+# start dates of hind_heatwave_2012 (HeatwaveSettings.start_set). "may": the four May starts (main; the JJA list of
+# fcst_init_experiment_config.SEASONS, which hind_lead_eval uses); "may_june": plus 4 and 9 June 2012, written to the
+# subdirectory may_june/ of the data and figure directories. The June starts sample shorter leads of the event
+# (9 June is 8 days before the study period), so report them separately as well as pooled.
+HEATWAVE_START_SETS = {
+    "may": ("2012-05-16", "2012-05-21", "2012-05-26", "2012-05-31"),
+    "may_june": ("2012-05-16", "2012-05-21", "2012-05-26", "2012-05-31", "2012-06-04", "2012-06-09"),
+}
 HEATWAVE_OVERLAP_YEARS = (2001, 2014)   # years both studies share (target year left out): 2012 climatology, AMIP check
 # free-running E3SMv3 DECK AMIP members (observed SST/sea ice, same grid): the model mean-bias reference of the 2012
 # study and the AMIP curves of the s2s compatibility check; all three members of the archive
@@ -147,12 +156,13 @@ class HeatwaveSettings(_Settings):
     primary: tuple = ("CLIM_BASE", "ERA5CLIMFILL", "DA_COUPLED")                               # Q1 and Q2
     ic_defect: tuple = ()                       # configs started without radiative tracers: QC only (none now)
     season: str = "JJA"
+    start_set: str = "may"                      # HEATWAVE_START_SETS: "may" (four starts) or "may_june" (six)
     n_days: int = 61                            # simulated days used (lead 1 = start date)
     max_members: int | None = None              # e.g. 4 for a quick test
     require_all_members: bool = True
     map_box: dict = field(default_factory=lambda: dict(HEATWAVE_MAP_BOX))                   # CONUS
     region: dict = field(default_factory=lambda: dict(HEATWAVE_REGION))                     # 35-45N, 105-85W land
-    obs_period: tuple = ("2012-05-16", "2012-07-31")   # covers every start's simulated days
+    obs_period: tuple = ("2012-05-16", "2012-07-31")   # extended to the last start's last day (may_june: 8 August)
     # circulation on the observed dates (hind_heatwave_2012 18; util.heatwave_precursor), as s2s 33
     precursor_box: dict = field(default_factory=lambda: dict(HEATWAVE_PRECURSOR_BOX))
     upstream_box: dict = field(default_factory=lambda: dict(HEATWAVE_UPSTREAM_BOX))
@@ -226,6 +236,18 @@ class HeatwaveSettings(_Settings):
     # member "builds the ridge" when its onset-phase ridge-box Z500 anomaly reaches this fraction of ERA5's
     circulation_variables: tuple = ("Z500", "T850", "U850", "V850", "FSDS", "OMEGA500")
     ridge_fraction: float = 0.5
+
+    def __post_init__(self):
+        if self.start_set not in HEATWAVE_START_SETS:
+            raise ValueError(f"Unknown start_set {self.start_set!r}; choose from {list(HEATWAVE_START_SETS)}")
+        last = date.fromisoformat(self.starts[-1]) + timedelta(days=self.n_days - 1)
+        if last.isoformat() > self.obs_period[1]:
+            object.__setattr__(self, "obs_period", (self.obs_period[0], last.isoformat()))
+
+    @property
+    def starts(self) -> tuple[str, ...]:
+        """Start dates of ``start_set``."""
+        return HEATWAVE_START_SETS[self.start_set]
 
     @property
     def primary_bias(self) -> str:

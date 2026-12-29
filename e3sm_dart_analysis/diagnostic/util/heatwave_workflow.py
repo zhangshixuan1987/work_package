@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from configs.fcst_init_experiment_config import balanced_runs, case_stamp, check_configs, init_dates, readiness
+from configs.fcst_init_experiment_config import balanced_runs, case_stamp, check_configs, readiness
 from configs.fcst_init_experiment_config import members as config_members
 from configs.hind_lead_eval_cases import HeatwaveSettings
 from configs.output_paths import workflow_output_dirs
@@ -73,11 +73,12 @@ class HeatwaveCase:
         p = settings.paths
         self.data_dir, self.figure_dir = workflow_output_dirs(p.workflow_name,
                                                               *definition_subdirs(settings.heatwave_definition),
+                                                              *(() if settings.start_set == "may" else (settings.start_set,)),
                                                               output_root=p.diagnostic_output_root)
         print(f"[DEFINITION] {DEFINITION_LABELS[settings.heatwave_definition]}")
         self.scored = [c for c in settings.configs if c not in settings.ic_defect]   # scores, rankings, contrasts
         self.primary = [c for c in settings.primary if c in self.scored]
-        self.inits = list(init_dates([settings.season])[settings.season])
+        self.inits = [np.datetime64(i, "D") for i in settings.starts]
         self.members = {c: tuple(config_members(c, settings.season))[:settings.max_members] for c in settings.configs}
         self.years = [y for y in range(settings.clim_years[0], settings.clim_years[1] + 1)
                       if y not in settings.exclude_years]
@@ -89,7 +90,9 @@ class HeatwaveCase:
 
     def stamp(self, *keys: str, extra: str = "") -> str:
         d = self.cfg.heatwave_definition    # CTM90 (the original daily-mean products) keeps its stamps
-        return self.cfg.stamp(*keys) + extra + case_stamp(self.cfg.configs) + ("" if d == "CTM90" else f"|{d}")
+        s = self.cfg.start_set              # the May starts (main) keep their stamps
+        return (self.cfg.stamp(*keys) + extra + case_stamp(self.cfg.configs) + ("" if d == "CTM90" else f"|{d}")
+                + ("" if s == "may" else f"|starts={s}"))
 
     @property
     def metrics_stamp(self) -> str:
@@ -103,7 +106,7 @@ class HeatwaveCase:
     def runs(self) -> list:
         """(config, season) pairs whose members are post-processed (raises when one is missing)."""
         status = readiness(list(self.cfg.configs), [self.cfg.season], streams=(("atm", "daily"), ("atm", "6hourly")),
-                           data_root=self.cfg.paths.input_data_root)
+                           data_root=self.cfg.paths.input_data_root, inits=self.inits)
         out = balanced_runs(status, self.cfg.require_all_members)
         print(f"[RUNS] {out}\n[STARTS] {[str(i) for i in self.inits]}\n"
               f"[MEMBERS] {({c: len(m) for c, m in self.members.items()})}")
@@ -203,7 +206,7 @@ class HeatwaveCase:
             if self.force_inputs or not cache.exists():
                 self.runs   # every configuration must be post-processed before a read
             da = model_box(config, cfg.season, variable, self.members[config], cfg.map_box, n_days=cfg.n_days,
-                           cache=cache, force=self.force_inputs, workers=cfg.workers,
+                           cache=cache, force=self.force_inputs, workers=cfg.workers, inits=self.inits,
                            data_root=cfg.paths.input_data_root, land_support_dir=cfg.paths.land_support_dir)
             if not (np.allclose(da.lat, self.obs.T.lat) and np.allclose(da.lon, self.obs.T.lon)):
                 raise ValueError(f"model ({config} {variable}) and observation grids differ on the map box")

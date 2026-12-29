@@ -366,14 +366,22 @@ def balanced_runs(status, require_all_members: bool = True) -> list[tuple[str, s
 
 
 def readiness(configs=CONFIG_KEYS, seasons=tuple(SEASONS), streams=(("atm", "daily"),),
-              data_root=DEFAULT_INPUT_DATA_ROOT):
-    """Table (config, season, init, stream) -> number of members whose stream is regenerated."""
+              data_root=DEFAULT_INPUT_DATA_ROOT, inits=None):
+    """Table (config, season, init, stream) -> number of members whose stream is regenerated.
+
+    ``inits``: start dates checked instead of those of ``SEASONS`` (one season only), for a study with its own
+    start list (``HeatwaveSettings.starts``)."""
     import pandas as pd
 
+    dates = init_dates(seasons)
+    if inits is not None:
+        if len(dates) != 1:
+            raise ValueError(f"inits needs exactly one season, not {list(dates)}")
+        dates = {s: tuple(np.datetime64(i, "D") for i in inits) for s in dates}
     rows = []
     for c in configs:
-        for s, inits in init_dates(seasons).items():
-            for i in inits:
+        for s, starts in dates.items():
+            for i in starts:
                 for comp, freq in streams:
                     n = sum(stream_ready(c, i, m, comp, freq, data_root) for m in members(c, s))
                     rows.append(dict(config=c, season=s, init=str(i), stream=f"{comp}_{freq}",

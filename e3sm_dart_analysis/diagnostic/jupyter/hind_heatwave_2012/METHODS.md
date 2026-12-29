@@ -89,6 +89,15 @@ alone:
 | sea ice | as above | each CLIMO set has its own restart set; not resolved (polar only, far from the box) |
 | members | BASE EN01-EN20 (Y00) vs the season's 20 DART numbers; exchangeable, used whole | CLIM_BASE EN01 unperturbed + 19 perturbations, CLIMO_ATM 20 perturbations |
 
+### June starts (option, added 2026-12-29)
+
+`HeatwaveSettings.start_set` (`HEATWAVE_START_SETS`): `"may"` (default, the four starts above; every result in this file)
+or `"may_june"`, which adds 4 and 9 June 2012 (same members, 61 days, to 4 and 9 August) and extends `obs_period` to
+8 August. The observed event, first episode and study period are the same for both sets (checked, CTX90 and CTM90).
+Outputs go to `may_june/`; the notebooks stop until every configuration of the group has its June post-processing.
+The June starts sample shorter leads (17 June, the start of the study period, is lead day 14 and 9; day 33 to 18 for
+the May starts), so report May and June separately next to the six-start pool.
+
 ### Initial-state sources (checked 2026-12-22)
 
 * **DATM land**: offline ELM runs (`20241109.v3-LR.DATM...`, data atmosphere with active land, ocean and sea ice)

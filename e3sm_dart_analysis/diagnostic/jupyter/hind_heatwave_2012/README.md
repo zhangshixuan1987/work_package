@@ -5,7 +5,8 @@ the June-July 2012 central U.S. heat wave (35-45N, 105-85W land), in the May 201
 (00Z 16, 21, 26, 31 May; 20 members per configuration). Heat waves are defined on daily maximum T2m (CTX90pct of
 Perkins and Alexander 2013; observed event 23 June-7 July; the study period 17 June-7 July, wk 3-8, runs from the first heat episode through a below-threshold break and the onset phase to the sustained heat, `METHODS.md` section 3); the daily mean (CTM90; 27 June-7 July) is the
 sensitivity, run with `CASE_OVERRIDES={"heatwave_definition": "CTM90"}` into the `CTM90/` output subfolders
-(`METHODS.md` section 3b). Model temperature anomalies are taken against the E3SMv3 AMIP climatology (three
+(`METHODS.md` section 3b). `CASE_OVERRIDES={"start_set": "may_june"}` adds the 4 and 9 June 2012 starts (six starts,
+`may_june/` output subfolders; needs the June runs of every configuration, `METHODS.md` section 2). Model temperature anomalies are taken against the E3SMv3 AMIP climatology (three
 members, 2001-2014 without 2012; the model's mean bias removed), since four starts allow no lead-dependent model
 climatology; the observed climatology (`none`, absolute heat) is the sensitivity. Region, boxes, event rules,
 overlap years and AMIP members are shared with `../s2s_heatwave_history` (`HEATWAVE_*` in
