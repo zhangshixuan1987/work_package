@@ -155,7 +155,7 @@ class EarlyVerification:
     @property
     def stamp(self) -> str:
         keys = ("verify_windows", "verify_variables", "verify_contrasts", "verify_boot", "pre_onset_days")
-        return self.case.metrics_stamp + self.cfg.stamp(*keys)
+        return self.case.metrics_stamp + self.cfg.stamp(*keys) + "|era5_00z=day_end"
 
     @cached_property
     def products(self) -> tuple:
@@ -1032,7 +1032,6 @@ def ridge_series(case) -> xr.Dataset:
     climatology years (``clim_years`` without ``exclude_years``; 31-day running mean). The same for the mean over
     the whole map box (``*_dom``): the eddy ridge (``eddy_ridge``) is the box anomaly minus the domain anomaly,
     the ridge without a domain-wide height offset."""
-    from util.fcst_init_data import _reference_series
     cfg, p = case.cfg, case.cfg.paths
     box = cfg.ridge_box
     days = pd.date_range(*cfg.obs_period, freq="D").values
@@ -1063,10 +1062,9 @@ def ridge_series(case) -> xr.Dataset:
     ds["obs_Z500_dom"] = dmean(obs).reindex(time=days)
     clim, clim_d = [], []
     for y in case.years:
-        r = _reference_series("Z500", f"{y}-{days[0].astype('datetime64[D]').astype(str)[5:]}",
-                              f"{y}-{days[-1].astype('datetime64[D]').astype(str)[5:]}", p.observation_root)
-        from util.fcst_init_data import _convert
-        r = _convert(r, "Z500")
+        r = observed_box("Z500", f"{y}-{days[0].astype('datetime64[D]').astype(str)[5:]}",
+                         f"{y}-{days[-1].astype('datetime64[D]').astype(str)[5:]}", cfg.map_box,
+                         observation_root=p.observation_root)
         for fn, out in ((bmean, clim), (dmean, clim_d)):
             q = fn(r).load()
             q = q.assign_coords(time=pd.to_datetime(q.time.values).strftime("%m-%d"))

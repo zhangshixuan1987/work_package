@@ -25,7 +25,7 @@ import xarray as xr
 from configs.fcst_init_experiment_config import (case_attrs, case_current, case_names, config_label, init_dates, relabel,
                                                 set_case_names)
 from util.fcst_init_data import (_reference_series, _convert, model_climatology,
-                                 open_member_daily, reference_climatology)
+                                 open_member_daily, reference_climatology, spec)
 from util.fcst_init_plotting import LEGEND_BOX, fig_size, fs, lead_label, readable
 
 _DAY = np.timedelta64(1, "D")
@@ -140,10 +140,12 @@ def model_box(config: str, season: str, variable: str, members, box: dict, *, n_
 
 
 def observed_box(variable: str, start: str, end: str, box: dict, *, observation_root) -> xr.DataArray:
-    """(time, lat, lon) daily observations (the variable's reference product) on ``box``."""
+    """(time, lat, lon) daily observations (the variable's reference product) on ``box``. A ``00z`` variable (pressure
+    levels) is the 00Z state ending each day, labelled by that day, as ``model_box`` labels its lead days."""
     days = pd.date_range(start, end, freq="D")
-    series = _reference_series(variable, days[0], days[-1], observation_root)
-    series = series.reindex(time=days.values)
+    shift = pd.Timedelta(days=1 if spec(variable).sampling == "00z" else 0)
+    series = _reference_series(variable, days[0] + shift, days[-1] + shift, observation_root)
+    series = series.reindex(time=(days + shift).values).assign_coords(time=days.values)
     out = _convert(to_box(series, box).load(), variable).rename(variable)
     return out
 

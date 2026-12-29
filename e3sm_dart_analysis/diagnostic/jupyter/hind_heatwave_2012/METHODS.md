@@ -314,6 +314,10 @@ independent of both and carry the days 1-10 comparison. A symmetric check agains
 `eam.i` of the cycled run, daily to 1 June) is possible for the first 1-16 days of the 16-26 May starts but not built.
 Withheld observations (radiosondes or surface stations not assimilated) are not available in the archive.
 
+Dating of the pressure-level fields (Z500, T/Q/U/V at 850 hPa, U200): the model gives the 00Z state ending each day,
+and ERA5 is read at the same instant and labelled by the same day (`observed_box`). Until 2026-12-29 ERA5 was labelled
+by the day its 00Z begins, one day early against the model.
+
 **11, land pathway.** Over the central U.S. land points, per member: rain in days 1-10, day-1 soil water (top 1 m and
 5 cm), accumulated rain and mean shortwave from the start to 19 June, pre-onset-week soil water, evaporative fraction
 (ELM and EAM) and sensible heat, onset-phase sensible heat and the temperature metrics of 04. (a) Ensemble-mean

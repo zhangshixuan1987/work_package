@@ -254,12 +254,7 @@ class WinterStormCase:
             root = cfg.paths.observation_root
             obs = {}
             for v in ENV_VARS:
-                if v == "Z500":   # 00Z state ending each day: read the next day's 00Z and label it with the day
-                    x = observed_box(v, str((days.min() + pd.Timedelta(days=1)).date()),
-                                     str((days.max() + pd.Timedelta(days=1)).date()), cfg.env_box, observation_root=root)
-                    x = x.assign_coords(time=x.time.values - np.timedelta64(1, "D"))
-                else:
-                    x = observed_box(v, str(days.min().date()), str(days.max().date()), cfg.env_box, observation_root=root)
+                x = observed_box(v, str(days.min().date()), str(days.max().date()), cfg.env_box, observation_root=root)
                 obs[v] = x.sel(time=days.values)
             sources = [xr.Dataset(obs)]
             for c in cfg.configs:
