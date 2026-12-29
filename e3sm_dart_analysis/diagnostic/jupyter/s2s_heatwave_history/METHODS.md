@@ -475,11 +475,11 @@ last column gives the daily mean (CTM90, E3SM-Reanalysis / E3SM-FOSIRL) where it
   section 5b) this supports its `amip` end and rules out its `none` end, under the assumption that the F20TR runs
   adjust at least as fast as the coupled ones (without the ocean part of the excess). That study has since replaced
   the assumption with a drift-free control (15 section 5c: E3SM-CLIM/CLIM starts from a branch of an AMIP member,
-  so `amip` is exact for it; the runs from observed states are never colder than it): ridge about 60 % [40 %],
-  residual 1.3-1.8 K [2.0-2.4 K], `none` excluded, consistent with this test. Its synthesis (16, bridge 3) puts
+  so `amip` is exact for it; the runs from observed states are never colder than it): ridge 60-70 % [40 %],
+  residual 1.0-1.5 K [2.1-2.5 K], `none` excluded, consistent with this test. Its synthesis (16, bridge 3) puts
   most of the Tmax residual in the shortwave the runs miss beyond the ridge (ERA5 +54 W/m2 against +5 to +10, both
-  against interpolated monthly climatologies; ERA5 +44 against a daily one, CERES +38; -1.8 to -2.0 K [-0.7 to
-  -0.9 K], -1.6 to -1.7 K [-0.3 to -0.5 K] with the observed anomaly from CERES). Results of this directory are unaffected (own reference).
+  against interpolated monthly climatologies; ERA5 +44 against a daily one, CERES +38; -1.75 to -1.9 K [-0.7 to
+  -0.9 K], -1.5 to -1.65 K [-0.3 to -0.5 K] with the observed anomaly from CERES). Results of this directory are unaffected (own reference).
 * **Caveats**: 34 observed events (31 with the daily mean) in 39 years; E3SM-FOSIRL soil water missing in 9 years; no
   detrending.
 
@@ -964,8 +964,8 @@ downstream, upstream, clear, dry). Long (>= 6 days) minus short (<= 3 days) comp
 such states, or are they not predictable at these leads?
 
 **Methods.** Eddy Z500 of 33 in the upstream (35-55N, 140-115W), ridge and downstream (40-60N, 80-50W) boxes, June-July
-1980-2018. Daily and 13-day SD, autocorrelation (e-folding), share of 13-day windows beyond each depth (2012: -58 m;
-12 of 13 days at or below -30 m), year bootstrap. Mean state: June-July Z500 of ERA5, each 1 May source (members and
+1980-2018. Daily and 13-day SD, autocorrelation (e-folding), share of 13-day windows beyond each depth (2012, daily means:
+-50 m; 10 of 13 days at or below -30 m), year bootstrap. Mean state: June-July Z500 of ERA5, each 1 May source (members and
 years pooled) and the AMIP climatology of the 2012 hindcasts (2001-2014, monthly interpolated); stationary waves Z500*
 (minus the mean over the sector's longitudes at each latitude) and the 500-hPa geostrophic zonal wind. Predictability:
 weekly box means at lead weeks 5-13; actual skill = 9-member mean against ERA5 (mean over the 10 leave-one-out subsets),
@@ -973,9 +973,10 @@ perfect-model skill = each member against the mean of the other 9.
 
 **Results.**
 - SD 16-25 % above ERA5 (upstream 53 against 42 m daily); autocorrelation identical (e-folding 3 days).
-- Upstream 13-day mean at or below -58 m: ERA5 0.6 % (0.2-1.3), model 3.1-3.2 %; 12 of 13 days at or below -30 m:
-  0.6 % against 1.2-1.3 %. Downstream highs at or above +58 m: 2.8 % against 5.5-5.8 %.
-- 2012 prescribed-SST members: 5.0 % as deep, 1.5 % as persistent (about the model's climatological rate).
+- Upstream 13-day mean at or below -50 m: ERA5 1.8 % (0.7-3.4), model 5.5-5.7 %; 10 of 13 days at or below -30 m:
+  2.9 % against 4.9-5.3 %. Downstream highs at or above +50 m: 5.2 % against 8.4-8.5 %.
+- 2012 prescribed-SST members: 7.8 % as deep, 6.2 % as persistent (about the model's climatological rate or slightly
+  above it). Before 2026-12-29 the 2012 trough was taken from hind 18, which read ERA5 one day early (-58 m).
 - Jet (220-290E): ERA5 12.3 m s-1 at 45N; coupled 13.3-13.4 m s-1 at 47N; AMIP 12.5 m s-1 at 47N. Z500* box biases
   +1.5 to +5.4 m (upstream, ridge), downstream -1.4 to +0.9 m (AMIP -10.2 m); AMIP ridge bias up to +25 m off the
   West Coast.

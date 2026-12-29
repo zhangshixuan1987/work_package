@@ -221,7 +221,7 @@ and events ending by 31 July (`onset_robustness`).
    test (5c, `history_reference_test.png`): the 2012 study's construction on the coupled runs doubles their events,
    and their own 2012 residual (-1.7 K drift-free) becomes -0.75 K (`amip`) / +0.7 K (`none`); at that study's onset
    leads the coupled runs already carry the AMIP bias plus +0.28 K [+0.8 K], which places its bracket at the `amip` end;
-   its drift-free control (15 section 5c) confirms this (residual 1.3-1.8 K [2.0-2.4 K], `none` excluded).
+   its drift-free control (15 section 5c) confirms this (residual 1.0-1.5 K [2.1-2.5 K], `none` excluded).
 - `26_compute_and_plot_event_member_diagnosis.ipynb` - the member diagnosis of 31 (begun as step 5 of the 2012 diagnosis) and its
    regression without the event's year for every observed event 1980-2018, with a selection control (members
    matched to the event). *Message*: timing is at chance in general (2012 at the 88th percentile); 2012 stands out
@@ -285,9 +285,9 @@ and events ending by 31 July (`onset_robustness`).
    limit? June-July eddy Z500 variability, persistence and the frequency of deep 13-day troughs and highs (with the 2012
    trough and the 2012 member rate of hind 18); the mean state (stationary waves Z500* and the 500-hPa geostrophic jet)
    of both sources and the AMIP reference minus ERA5; actual and perfect-model skill of weekly box means at lead weeks
-   5-13 (`util/heatwave_circbias.py`). *Message*: the model makes 2012-like troughs more often than ERA5 (3.1-3.2 % of
-   13-day windows against 0.6 %), varies 16-25 % too much and persists as long; the 2012 members made the trough at
-   about that climatological rate (5.0 %). The jet is 2 degrees poleward; stationary-wave biases are a few metres.
+   5-13 (`util/heatwave_circbias.py`). *Message*: the model makes 2012-like troughs more often than ERA5 (5.5-5.7 % of
+   13-day windows against 1.8 %), varies 16-25 % too much and persists as long; the 2012 members made the trough at
+   about that climatological rate (7.8 %). The jet is 2 degrees poleward; stationary-wave biases are a few metres.
    Perfect-model skill is 0-0.25 from week 5 on and actual skill is near zero: a predictability limit, not a bias.
    Run after 33, 34 and `hind_heatwave_2012` 18.
 

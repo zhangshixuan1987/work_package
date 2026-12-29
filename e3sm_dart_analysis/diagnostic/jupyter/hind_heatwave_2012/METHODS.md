@@ -207,36 +207,36 @@ are the same, but **every phase window follows the observed event**, so it moves
 | pre-onset week / onset phase (10-15) | 16-22 Jun / 23-28 Jun | 20-26 Jun / 27 Jun-4 Jul |
 | onset lead day (16, 21, 26, 31 May starts) | 39, 34, 29, 24 | 43, 38, 33, 28 |
 | ERA5 warming across the onset; onset-phase anomaly | 2.58 K; 5.74 K | 2.64 K; 5.29 K |
-| ERA5 ridge-box / eddy ridge, pre-onset (12) | +14 / +8 m | +26 / +26 m |
-| ERA5 ridge-box / eddy ridge, onset phase (12; maps of 14, used by 15, 16 and the paper: eddy +52 [+40] m) | +39 / +50 m | +38 / +37 m |
+| ERA5 ridge-box / eddy ridge, pre-onset (12) | +7 / +5 m | +28 / +33 m |
+| ERA5 ridge-box / eddy ridge, onset phase (12; maps of 14, used by 15, 16 and the paper: eddy +56 [+38] m) | +50 / +53 m | +39 / +35 m |
 | matched - chance, pooled over starts (04, `amip`) | initialized -0.03 to +0.01 (at chance); E3SM-CLIM/CLIM +0.04 | -0.04 to +0.05; E3SM-CLIM/CLIM +0.06 |
 | early false events per member | initialized 0.36-0.66; E3SM-CLIM/CLIM 0.19 | 0.30-0.50; 0.05 |
 | member warming across the onset, minus ERA5's (`amip`) | -2.5 to -2.9 K; E3SM-CLIM/CLIM -2.0 K | -2.3 to -2.8 K; -2.4 K |
 | onset-phase anomaly, minus ERA5's (`amip`; `none` in brackets) | -4.0 to -5.2 K [-2.6 to -3.8 K] | -3.8 to -4.8 K [-2.7 to -3.6 K] |
-| eddy ridge, onset phase, ensemble median (12) | +5 to +12 m against +50 m | +6 to +13 m against +37 m |
+| eddy ridge, onset phase, ensemble median (12) | +4 to +13 m against +53 m | +7 to +14 m against +35 m |
 | coupled bridge coefficients, s2s window at the detected onset (15) | a = 0.65 K / 10 m, b = -0.49 K / 0.1 EF (23 Jun window) | 0.62 / -0.29 (27 Jun) |
-| onset-phase error = ridge part + EF part + residual (15, mean of the starts, `amip`) | -4.0 to -5.2 K = -2.6 to -3.2 (58-64 %) + -0.18 to -0.41 + -1.3 to -1.8 | -3.8 to -4.8 K = -1.6 to -2.0 (39-46 %) + -0.17 to -0.31 + -2.0 to -2.4 |
-| same, `none` (the other end of the bracket) | -2.6 to -3.8 K = -2.6 to -3.2 (81-100 %) + -0.18 to -0.41 + -0.3 to +0.2 | -2.7 to -3.6 K = -1.7 to -2.1 (56-64 %) + -0.17 to -0.31 + -0.8 to -1.2 |
-| ridge share / unexplained residual, bracket (`amip` to `none`) | 58-100 % / 0 to 1.8 K | 39-64 % / 0.8 to 2.4 K |
-| same, coupled-like drift (D = B + X, 15 section 5b; X at the onset leads +0.28 K [+0.80 K]) | -4.3 to -5.5 K; 55-60 % / 1.6 to 2.0 K | -4.6 to -5.6 K; 33-39 % / 2.8 to 3.2 K |
+| onset-phase error = ridge part + EF part + residual (15, mean of the starts, `amip`) | -4.0 to -5.2 K = -2.8 to -3.4 (63-70 %) + -0.18 to -0.41 + -1.0 to -1.5 | -3.8 to -4.8 K = -1.5 to -2.0 (37-44 %) + -0.17 to -0.31 + -2.1 to -2.5 |
+| same, `none` (the other end of the bracket) | -2.6 to -3.8 K = -2.8 to -3.4 (87-108 %) + -0.18 to -0.41 + -0.1 to +0.4 | -2.7 to -3.6 K = -1.5 to -2.0 (51-59 %) + -0.17 to -0.31 + -0.9 to -1.3 |
+| ridge share / unexplained residual, bracket (`amip` to `none`) | 63-108 % / -0.4 to 1.5 K | 37-59 % / 0.9 to 2.5 K |
+| same, coupled-like drift (D = B + X, 15 section 5b; X at the onset leads +0.28 K [+0.80 K]) | -4.3 to -5.5 K; 60-65 % / 1.3 to 1.8 K | -4.6 to -5.6 K; 32-37 % / 2.9 to 3.3 K |
 | event probability, main threshold, ERA5 / model threshold height (09, `amip`) | 0.36-0.57 / 0.20-0.43 | 0.24-0.46 / 0.11-0.31 |
 
 Reading. With the daily maximum the event starts on 23 June, four days before the mean-temperature event, with a
-weak pre-onset ridge and an eddy ridge that builds to +50 m in the onset phase (+52 m on the 1-degree maps of
+weak pre-onset ridge and an eddy ridge that builds to +53 m in the onset phase (+56 m on the 1-degree maps of
 14, whose ERA5 climatology is monthly means interpolated to the day; 12 uses a 31-day running calendar-day
-climatology on the daily box means. Same index, about 2 m apart; the bridge (15), the synthesis (16) and the paper
-use the maps value, +52 m). All configurations miss this ridge
-(by 40-49 m), and with it 2.6-3.2 K of the missing onset warming, the same amount under both references. Its share
-depends on how much of the model's warm bias the runs carry at these leads, which they cannot measure: about 60 %
-with all of it removed (`amip`, residual 1.3-1.8 K) and 81-100 % with none removed (`none`, residual about 0), so the
-ridge explains 60-100 % and 0-1.8 K is unexplained [daily mean: 39-64 %, 0.8-2.4 K]. The symmetric reference test
+climatology on the daily box means. Same index, about 3 m apart; the bridge (15), the synthesis (16) and the paper
+use the maps value, +56 m). All configurations miss this ridge
+(by 43-52 m), and with it 2.8-3.4 K of the missing onset warming, the same amount under both references. Its share
+depends on how much of the model's warm bias the runs carry at these leads, which they cannot measure: 63-70 %
+with all of it removed (`amip`, residual 1.0-1.5 K) and 87-108 % with none removed (`none`, residual about 0), so the
+ridge explains 63-100 % and 0-1.5 K is unexplained [daily mean: 37-59 %, 0.9-2.5 K]. The symmetric reference test
 (`../s2s_heatwave_history` 25 section 5c, 15 section 5b) favours the `amip` end: at these leads the coupled May-1
-runs carry the whole AMIP bias and 0.3 K [0.8 K] more, which would leave 1.6-2.0 K [2.8-3.2 K] unexplained and the
-ridge at 55-60 % [33-39 %]. The drift-free E3SM-CLIM/CLIM (a continuation of an AMIP member, for which `amip` is
-exact) settles it within the study (15 section 5c, section 5b): ridge 58 % [43 %], residual 1.76 K [2.41 K], and the
-runs started from observed states are never colder than it, so about 60 % [40 %] and 1.3-1.8 K [2.0-2.4 K] is the
+runs carry the whole AMIP bias and 0.3 K [0.8 K] more, which would leave 1.3-1.8 K [2.9-3.3 K] unexplained and the
+ridge at 60-65 % [32-37 %]. The drift-free E3SM-CLIM/CLIM (a continuation of an AMIP member, for which `amip` is
+exact) settles it within the study (15 section 5c, section 5b): ridge 63 % [41 %], residual 1.51 K [2.49 K], and the
+runs started from observed states are never colder than it, so 60-70 % [40 %] and 1.0-1.5 K [2.1-2.5 K] is the
 supported reading and `none` (no residual) is excluded. Notebook 16 (section 7) attributes the residual to the
-missed clear-sky shortwave beyond the ridge (-1.8 to -2.0 K [-0.7 to -0.9 K]). Onset timing is not better than chance in the initialized runs, which exceed the Tmax
+missed clear-sky shortwave beyond the ridge (-1.75 to -1.9 K [-0.7 to -0.9 K]), which slightly exceeds it with the daily maximum. Onset timing is not better than chance in the initialized runs, which exceed the Tmax
 threshold more often in June. The land results do not change sign (the EF part is 0.2-0.4 K). With the coupled
 model's own (wider) threshold height the event probabilities fall by 0.1-0.3 (09): ERA5's height on AMIP-referenced
 anomalies inflates model events, as `../s2s_heatwave_history` 01 measures (about 1.4 times ERA5's events).
@@ -339,6 +339,10 @@ coupling.
 **Results** (10, 11; 7 configurations, 20 members, pooled over the four May starts, central U.S. land; 15 Dec 2026).
 RMSE changes are (a - b) / b; "significant" means the 5-95 % member-resampling interval excludes zero.
 
+*Not recomputed:* the strategy configurations were not rerun after the ERA5 date correction of 2026-12-29 (above;
+ERA5's 00Z Z500, T850, Q850 and winds had been read one day early). In this block and the
+next, their percentages for those variables are the old ones; T2m, TMQ, OLR and precipitation are not affected.
+
 *DART vs ERA5 atmosphere at matched land* (E3SM-DART/DATM - E3SM-ERA5/DATM; E3SM-DART/DART - E3SM-ERA5/DART gives the same picture;
 strategy design: the pre-onset and onset-phase rows use the daily-mean windows):
 
@@ -353,7 +357,7 @@ strategy design: the pre-onset and onset-phase rows use the daily-mean windows):
 * Onset phase: Z500 is much worse (+49 to +56 %): the DART-started runs have a -31 m Z500 mean error where the
   ERA5-started runs have +8 m. This is mostly a domain-wide height offset, not a weaker ridge: with the domain mean
   removed the DART-started ridge is as strong as the ERA5-started one (4c, section 5). The total (E3SM-DART/DART - E3SM-ERA5/DATM,
-  onset phase over the region) is worse in 2-m temperature (+12 % [+12 %]) and Z500 (+49 % [+52 %]); in precipitation
+  onset phase over the region) is worse in 2-m temperature (+12 % [+12 %]) and Z500 (+90 % [+57 %], recomputed); in precipitation
   +5 %, not significant [IMERG +8 %, OLR +9 %].
 * Outcome: by the planning table, *some variables improve (large-scale circulation at days 6-20), the onset does
   not*; the independent precipitation shows an early degradation, not a benefit.
@@ -451,10 +455,10 @@ Daily maximum (CTX90; pre-onset 16-22 June, onset phase 23-28 June); daily mean 
 | early false events per member | 0.19 | 0.49 | 0.66 | 0.49 | 0.36 | | 0.30-0.50 / 0.05 |
 | warming across the onset, member median (K) | 0.64 | -0.25 | -0.16 | 0.13 | 0.06 | 2.58 | -0.14 to 0.28 / 0.34 / 2.64 |
 | onset-phase anomaly, member median (K) | 0.22 | 1.70 | 1.34 | 1.64 | 0.84 | 5.74 | 0.86-1.54 / 0.49 / 5.29 |
-| ridge Z500 anomaly (box), pre-onset / onset phase (m) | -5 / +10 | +26 / +27 | -15 / -12 | -18 / -14 | -1 / +10 | +14 / +39 | ERA5 +26 / +38 |
-| domain-mean Z500 anomaly (map box), onset phase (m) | +5 | +15 | -21 | -26 | +7 | -11 | ERA5 +1 |
-| eddy ridge (box minus domain), pre-onset / onset phase (m) | -7 / +5 | +10 / +12 | +7 / +9 | +7 / +12 | -7 / +3 | +8 / +50 | +6 to +13 against +37 |
-| members reaching half of ERA5, onset phase, box / eddy | 0.35 / 0.18 | 0.59 / 0.35 | 0.18 / 0.19 | 0.12 / 0.26 | 0.42 / 0.21 | | eddy 0.26-0.48 |
+| ridge Z500 anomaly (box), pre-onset / onset phase (m) | -5 / +10 | +26 / +27 | -15 / -12 | -18 / -14 | -1 / +10 | +7 / +50 | ERA5 +28 / +39 |
+| domain-mean Z500 anomaly (map box), onset phase (m) | +4 | +14 | -21 | -26 | +6 | -3 | ERA5 +4 |
+| eddy ridge (box minus domain), pre-onset / onset phase (m) | -7 / +6 | +10 / +13 | +8 / +9 | +7 / +13 | -7 / +4 | +5 / +53 | +7 to +14 against +35 |
+| members reaching half of ERA5, onset phase, box / eddy | 0.30 / 0.18 | 0.51 / 0.35 | 0.16 / 0.19 | 0.12 / 0.26 | 0.38 / 0.20 | | eddy 0.30-0.50 |
 | antecedent rain / GPCP | 1.64 | 1.36 | 1.28 | 1.28 | 1.66 | 1 | 1.32-1.66 |
 | pre-onset evaporative fraction error (EAM vs ERA5) | +0.08 | +0.04 | +0.04 | +0.07 | +0.05 | | +0.06 to +0.10 |
 
@@ -472,12 +476,12 @@ a domain-wide height offset; the `ridge` verdict of `onset_fidelity.csv` needs h
   onset-phase anomaly 0.2-1.7 K against 5.7 K [0.5-1.5 against 5.3 K]; 5-15 % [3-6 %] of members reach 75 % of the
   ERA5 anomaly). Against the observed climatology (`none`) the model anomalies are about 1.4 K larger (its mean bias).
 * **Physical evolution:** with the daily maximum the observed onset phase (23-28 June) has ERA5's eddy ridge at
-  +50 m under CONUS-wide heights 11 m below normal: the ridge builds with the onset, from +8 m in the week before.
-  On the box index E3SM-ERA5/DATM has a ridge (+27 m against +39 m) and the DART-atmosphere runs have none (-12 to -14 m),
-  mostly a domain-wide offset (-21 to -26 m over the map box; E3SM-ERA5/DATM +15 m) that at the 26 and 31 May starts
-  begins 40-60 m low and is never recovered. The ridge shape (eddy index) is weak in *every* configuration: +3 to
-  +12 m against +50 m [+6 to +13 against +37 m], the DART-atmosphere runs (+9 to +12 m) as strong as E3SM-ERA5/DATM
-  (+12 m) and stronger than the climatological atmosphere (+3 to +5 m); 18-35 % of members reach half of ERA5's eddy
+  +53 m under near-normal CONUS-wide heights (-3 m): the ridge builds with the onset, from +5 m in the week before.
+  On the box index E3SM-ERA5/DATM has a ridge (+27 m against +50 m) and the DART-atmosphere runs have none (-12 to -14 m),
+  mostly a domain-wide offset (-21 to -26 m over the map box; E3SM-ERA5/DATM +14 m) that at the 26 and 31 May starts
+  begins 40-60 m low and is never recovered. The ridge shape (eddy index) is weak in *every* configuration: +4 to
+  +13 m against +53 m [+7 to +14 against +35 m], the DART-atmosphere runs (+9 to +13 m) as strong as E3SM-ERA5/DATM
+  (+13 m) and stronger than the climatological atmosphere (+4 to +6 m); 18-35 % of members reach half of ERA5's eddy
   ridge. Every configuration is too wet before the onset (rain 1.3-1.7 x GPCP) with too much evaporation
   (evaporative fraction +0.04 to +0.08).
 * **Framing that follows:** the onset is not reproduced, so the study asks *how atmospheric and land
@@ -612,32 +616,32 @@ outcome), so step 3 generates hypotheses.
 
 **Results** (14; 5 configurations of `heatwave_2012`, 4 starts x 20 members; 16 Dec 2026; daily maximum [daily mean]):
 
-* *No configuration develops the observed circulation.* ERA5 onset phase: ridge +39 m, eddy ridge +52 m under
-  CONUS-wide heights 8 m below normal, T850 +5.7 K, V850 4.1 m s-1, shortwave 333 W m-2, T2m +5.7 K [ridge +38,
-  eddy +40 m, T850 +7.1 K, shortwave 323 W m-2, T2m +5.3 K]. Ensemble means per start: ridge -44 to +35 m, eddy
-  ridge -5 to +22 m, Z500 pattern correlation with ERA5 -0.10 to 0.31, T850 +0.5 to +2.8 K, shortwave 287-305
+* *No configuration develops the observed circulation.* ERA5 onset phase: ridge +50 m, eddy ridge +56 m under
+  near-normal CONUS-wide heights (+2 m), T850 +6.7 K, V850 3.8 m s-1, shortwave 333 W m-2, T2m +5.7 K [ridge +39,
+  eddy +38 m, T850 +7.1 K, shortwave 323 W m-2, T2m +5.3 K]. Ensemble means per start: ridge -44 to +35 m, eddy
+  ridge -5 to +22 m, Z500 pattern correlation with ERA5 -0.10 to 0.32, T850 +0.5 to +2.8 K, shortwave 287-305
   W m-2, T2m -0.1 to +2.5 K [+0.2 to +1.8 K]. Temperature advection is close to ERA5 (-1.2 to +0.1 vs -0.9 K day-1): the deficit is
   in the ridge and the cloud / shortwave, not in the advection. Subsidence: ERA5 +31 hPa day-1 on the onset phase
   [+5], every configuration mean ascent (-10 to -13 [-6 to -11] hPa day-1); shortwave anomaly ERA5 +54 W m-2 [+43],
   configurations +5 to +10 [+6 to +12] (against the interpolated monthly climatologies; ERA5 +44 [+34.5] against a
   daily one, section 7).
 * *A domain-wide height offset in the DART-atmosphere runs.* E3SM-DART/DART and E3SM-DART/CLIM have a domain-mean Z500 anomaly
-  of -7 to -45 m in the onset phase (CLIM and ERA5 atmospheres 0 to +17 m; ERA5 -8 m) and a ridge centroid up to 2
+  of -7 to -45 m in the onset phase (CLIM and ERA5 atmospheres 0 to +17 m; ERA5 +2 m) and a ridge centroid up to 2
   degrees north of ERA5's. Their low box-mean ridge (the "weaker ridge" of 10 and 12) is mostly this uniform offset:
   their eddy ridge (1-21 m) is as large as the other configurations'. The cause of the offset (a column-mean
   temperature drift of the DART-started atmosphere, or the AMIP reference) is not established.
 * *The onset temperature goes with the circulation.* Within configuration and start, r(onset ridge, onset T2m) =
-  0.61 (0.56-0.66) [0.64], eddy ridge 0.67 [0.74], Z500 pattern 0.57 [0.65], shortwave 0.61 [0.56], T850 0.96
+  0.61 (0.56-0.66) [0.64], eddy ridge 0.67 [0.74], Z500 pattern 0.57 [0.69], shortwave 0.61 [0.56], T850 0.96
   [0.95], advection -0.11 [-0.09]; pre-onset ridge 0.32 [0.33]. Land: r(pre-onset soil water, onset T2m) = -0.21
   [-0.24], EF -0.09 [-0.15]. Jointly (standardized), ridge +0.60 [+0.62], soil water -0.18 [-0.19] (predictors
   nearly uncorrelated, r = -0.06): the circulation accounts for most of the member spread of the onset
   temperature, with a smaller, separate soil-water association.
 * *Circulation-conditioned land response (exploratory) is not robust to the definition.* Members building the
-  ridge (box / eddy index, half of ERA5's: 20 / 26 m [19 / 20 m], of 80): E3SM-CLIM/CLIM 28 / 14, E3SM-ERA5/DATM 47 / 28,
-  E3SM-DART/DART 14 / 15, E3SM-DART/CLIM 10 / 21, E3SM-CLIM/DART 34 / 16. Under the climatological atmosphere DART land is warmer
-  among ridge members on the box index (+0.63 K, -0.38 to +1.61) but not on the eddy index (-0.74 K, -2.00 to
-  +0.52; only 12 against 12 members at 3 starts), against no-ridge members -0.44 / +0.38 K. With the daily mean the
-  same contrast was +0.58 K (0.05 to 1.09) and +0.61 K (0.05 to 1.14) among ridge members on both indices. The
+  ridge (box / eddy index, half of ERA5's: 25 / 28 m [20 / 19 m], of 80): E3SM-CLIM/CLIM 24 / 13, E3SM-ERA5/DATM 41 / 25,
+  E3SM-DART/DART 13 / 14, E3SM-DART/CLIM 10 / 20, E3SM-CLIM/DART 30 / 14. Under the climatological atmosphere DART land is warmer
+  among ridge members on the box index (+0.50 K, -0.70 to +1.59) but not on the eddy index (-0.75 K, -2.11 to
+  +0.50; only 11 against 11 members at 3 starts), against no-ridge members -0.31 / +0.41 K. With the daily mean the
+  same contrast was +0.58 K (0.05 to 1.09) and +0.56 K (0.05 to 1.06) among ridge members on both indices. The
   continuous interaction over the overlapping ridge range is +0.15 K per 10 m (-0.07 to +0.37) on the box index
   and +0.27 (0.01 to 0.53) on the eddy index [+0.19 (0.05 to 0.33) and +0.12 (-0.10 to 0.32)]. Under the DART
   atmosphere no land effect appears with either index or definition. The hypothesis that DART land warms the onset
@@ -684,14 +688,14 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
 * **Bridge 2, error decomposition** (`bridge_error_decomposition.csv`, `amip` reference since 2026-12-20, the
   reference the coupled coefficients correspond to: own-climate anomalies, mean bias removed). The onset-phase T2m
   anomaly is 4.0-5.2 K below ERA5's [3.8-4.8 K] (mean of the starts). With the coupled coefficients: the ridge
-  deficit (eddy ridge 40-49 m below ERA5's [27-34 m]) accounts for 2.6-3.2 K (58-64 % [39-46 %]), the too-wet
+  deficit (eddy ridge 43-52 m below ERA5's [25-31 m]) accounts for 2.8-3.4 K (63-70 % [37-44 %]), the too-wet
   pre-onset surface (EF +0.04 to +0.08 above ERA5's 2012 value) for 0.18-0.41 K [0.17-0.31 K] (0.14-0.32 K with the
-  wettest-tercile slope), and 1.3-1.8 K is left [2.0-2.4 K]. E3SM-ERA5/DATM has the smallest error (-4.0 K) because of
+  wettest-tercile slope), and 1.0-1.5 K is left [2.1-2.5 K]. E3SM-ERA5/DATM has the smallest error (-4.0 K) because of
   its smaller ridge and EF deficits; E3SM-CLIM/CLIM the largest (-5.2 K). Against the observed climatology (`none`)
-  the errors are 2.6-3.8 K [2.7-3.6 K] and the residual -0.3 to +0.2 K [0.8-1.2 K]; the ridge and EF parts are the
+  the errors are 2.6-3.8 K [2.7-3.6 K] and the residual -0.1 to +0.4 K [-0.9 to -1.3 K]; the ridge and EF parts are the
   same. The two references differ by the model's warm mean bias (about +1.5 K in late-June Tmax) and bracket the
   answer: `amip` assumes the runs carry all of it at these leads, `none` none of it. The ridge part is therefore
-  60-100 % of the error and the residual 0-1.8 K [39-64 %, 0.8-2.4 K]; the four starts alone cannot say which end
+  63-100 % of the error and the residual 0-1.5 K [37-59 %, 0.9-2.5 K]; the four starts alone cannot say which end
   applies (the drift-free control below does).
 * **Symmetric reference test** (section 5b of 15, `bridge_reference_bracket.csv`; `../s2s_heatwave_history` 25
   section 5c). The May-1 coupled runs have a known drift D, so the construction here can be tested on them. Scored
@@ -701,17 +705,17 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   [daily mean: -2.9 / -1.75 against -4.4 K; residual -0.4 / +0.8 against -1.85 K]. At this study's onset leads
   (24-44 days; weeks 4-7) the excess X = D - B is smaller: +0.28 K on average (-0.1 to +0.7 by start, the longest
   lead largest) [+0.80 K, +0.2 to +1.4]. With D = B + X (`coupled-like`) the errors are 4.3-5.5 K [4.6-5.6 K], the
-  ridge part 55-60 % [33-39 %] and the residual 1.6-2.0 K [2.8-3.2 K]. The coupled runs thus reach the AMIP bias
+  ridge part 60-65 % [32-37 %] and the residual 1.3-1.8 K [2.9-3.3 K]. The coupled runs thus reach the AMIP bias
   before these leads, so the `amip` end is the better-supported one; the excess comes partly from the interactive
   ocean, which the F20TR runs (prescribed SST) do not have, so `coupled-like` is a bound beyond `amip`, not an
-  estimate. Range from this test alone: ridge part 55-64 % [33-46 %], residual 1.3-2.0 K [2.0-3.2 K]; it assumes
+  estimate. Range from this test alone: ridge part 60-70 % [32-44 %], residual 1.0-1.8 K [2.1-3.3 K]; it assumes
   F20TR adjusts at least as fast as the coupled atmosphere-land system. The drift-free control below narrows it.
 * **Drift-free control** (section 5c of 15; `bridge_drift_control.csv`, `bridge_drift_excess.csv`). E3SM-CLIM/CLIM
   starts from `FREE_CLIM`, a branch of the AMIP member `v3.LR.amip_0101` on 1 January 2011: its states are the
   model's own climate on the start dates, so its anomaly against the AMIP climatology carries no drift (D = B
   exactly; checked: -0.2 to +0.4 K over the region at weeks 3-8 while B grows to 2.6 K) and `amip` is exact for it.
-  Its bridge 2 needs no drift assumption: error -5.2 K [-4.75], ridge part 58 % [43 %], EF part -0.4 K [-0.3],
-  residual -1.76 K [-2.41 K]. The configurations started from observed states are warmer than this control at every
+  Its bridge 2 needs no drift assumption: error -5.2 K [-4.75], ridge part 63 % [41 %], EF part -0.4 K [-0.3],
+  residual -1.51 K [-2.49 K]. The configurations started from observed states are warmer than this control at every
   lead week from week 3 and on the onset phase (region: +0.2 to +1.2 K [+0.3 to +0.9], 3-4 of 4 starts; CONUS land
   +0.2 to +0.6 K), never colder: a run still lacking part of B would be colder, unless its own 2012 information
   warmed it by more. For `none` that information would have to be +1.6 to +2.6 K on the onset phase, of which their
@@ -719,15 +723,15 @@ gives a = 0.66, b = -0.37 with the daily maximum. Same definitions here (EF of E
   X = +0.14 to +0.48 K [-0.02 to +0.38] (member-resampling 5-95 % of the mean of the starts within -0.3 to +0.9),
   is an upper estimate of their drift beyond B (it also holds any other 2012 information), close to the coupled
   runs' +0.28 K. With D = B + X (`control-based`) every configuration's residual equals the control's by
-  construction, so `amip` and `control-based` are the two ends the control allows: ridge part 55-64 % [39-46 %],
-  residual 1.3-1.8 K [2.0-2.4 K]. `none` is excluded. A pattern estimate (regressing the CONUS error map on the
+  construction, so `amip` and `control-based` are the two ends the control allows: ridge part 60-70 % [37-44 %],
+  residual 1.0-1.5 K [2.1-2.5 K]. `none` is excluded. A pattern estimate (regressing the CONUS error map on the
   AMIP-bias map, single year) was tested on the 39 coupled years first and rejected: over the region it misses the
   known drift by -0.3 to -0.8 K at weeks 3-9 (`bridge_pattern_drift_validation.csv`).
-* **Reading.** The missing onset warming is mainly a circulation deficit: the missed ridge costs 2.6-3.2 K under
-  either reference, 60-100 % of the deficit with the daily maximum [39-64 % with the daily mean]. Whether a
+* **Reading.** The missing onset warming is mainly a circulation deficit: the missed ridge costs 2.8-3.4 K under
+  either reference, 63-100 % of the deficit with the daily maximum [37-59 % with the daily mean]. Whether a
   substantial part is left unexplained depended on how much of the model's warm bias the runs carry at 24-39-day
-  leads; the drift-free control settles it within the study: about 60 % [40 %] from the ridge and 1.3-1.8 K
-  [2.0-2.4 K] left (the symmetric test with the coupled runs points the same way). Section 7 (bridge 3) attributes
+  leads; the drift-free control settles it within the study: 60-70 % [40 %] from the ridge and 1.0-1.5 K
+  [2.1-2.5 K] left (the symmetric test with the coupled runs points the same way). Section 7 (bridge 3) attributes
   that residual: with the daily maximum it is the shortwave deficit beyond the ridge. Candidates for that residual are cloud and radiation and processes the two predictors miss; the wet bias costs 0.2-0.4 K, and DART land initialization is expected to add about
   0.15 K [0.1 K]. Land matters in the model at about 0.4-0.5 K per 0.1 EF for the daily maximum [0.3 K for the
   daily mean], so recovering the observed 2012 preconditioning (EF 0.66, against 0.70-0.74 simulated) would add
@@ -825,9 +829,10 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
 * **Bridge 3: the residual** (`residual_decomposition`). Within the model the onset-phase shortwave anomaly rises
   +2.8 W m-2 per 10 m of ridge (2.2-3.4) and +2.8 per 0.1 of EF; its part orthogonal to ridge and EF raises the
   onset-phase T by +0.54 K per 10 W m-2 (0.47-0.60) [+0.32]. ERA5's 2012 onset phase had +54 W m-2 [+43]; the runs
-  +5 to +10. Beyond what their ridge and EF deficits imply they lack 34-36 W m-2 [23-28], which costs -1.8 to -2.0 K
-  (5-95 % -1.6 to -2.3) [-0.7 to -0.9 K]. With the daily maximum this is the whole bridge-2 residual: left +0.05 to
-  +0.55 K under `amip` (+0.16 K for the drift-free control); with the daily mean 1.3-1.7 K is left (the shortwave
+  +5 to +10. Beyond what their ridge and EF deficits imply they lack 33-35 W m-2 [23-28], which costs -1.75 to -1.9 K
+  (5-95 % -1.5 to -2.2) [-0.7 to -0.9 K]. With the daily maximum this is more than the whole bridge-2 residual: the
+  three parts exceed the shortfall by 0.35 to 0.75 K under `amip` (0.35 K for the drift-free control, 0.25 to 0.40 K
+  under `control-based`), so they overlap slightly; with the daily mean 1.4-1.7 K is left (the shortwave
   acts mainly on the afternoon maximum; the night-time part of the daily-mean deficit is not explained by these
   predictors).
 * **Satellite check of the observed shortwave** (step 4 of 16, `synthesis_shortwave_check.pdf`,
@@ -857,23 +862,23 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   the same way, so the ERA5 - model deficit is affected only by the difference between the two seasonal cycles
   near the solstice (not measurable here: no daily AMIP shortwave is archived); absolute anomalies of every side
   are about 10 W m-2 too large. *Bridge 3 with CERES* (ERA5's onset-phase anomaly lowered by ERA5 - CERES under
-  the study's climatology, 4.6 W m-2 [12.9]): the orthogonal deficit is 29-32 W m-2 [10-15], the shortwave part
-  -1.56 to -1.71 K (32-39 % of the error) [-0.32 to -0.47 K, 7-11 %], and the left part -0.09 to +0.30 K under
-  `amip`, -0.20 to -0.05 K under `control-based` [-1.7 to -2.0 / -1.9 to -2.1 K]. With the daily maximum the
+  the study's climatology, 4.6 W m-2 [12.9]): the orthogonal deficit is 28-31 W m-2 [10-15], the shortwave part
+  -1.50 to -1.65 K (31-38 % of the error) [-0.33 to -0.48 K, 8-11 %], and the left part +0.10 to +0.50 K under
+  `amip`, 0.00 to +0.15 K under `control-based` [-1.8 to -2.1 / -2.0 to -2.2 K]. With the daily maximum the
   shortwave deficit still accounts for the whole residual; with the daily mean it accounts for less than with ERA5,
   and about 2 K of night-time deficit is left unexplained.
 * **Synthesis** (`synthesis_onset_error.pdf`). The onset-phase Tmax shortfall of 4.0-5.2 K against ERA5 is, in the
-  model's own sensitivities, about 60 % the missed ridge (55-64 %), 4-8 % the too-wet surface and about 40 % the
-  missed clear-sky shortwave beyond the ridge (37-45 %); nothing substantial is left [daily mean: 39-46 %, 4-7 %,
-  17-19 %, 31-36 % left]. Initialization moves the first two only slightly: DART land closes about half of
+  model's own sensitivities, about two thirds the missed ridge (60-70 %), 4-8 % the too-wet surface and about 40 % the
+  missed clear-sky shortwave beyond the ridge (36-44 %); nothing is left, and the parts add up to 7-18 % more than the
+  shortfall [daily mean: 37-44 %, 4-7 %, 17-21 %, 33-38 % left]. Initialization moves the first two only slightly: DART land closes about half of
   E3SM-CLIM/CLIM's EF excess over ERA5 (0.04 of 0.08; bridge 1, +0.15 K) and the DART atmosphere adds about 7 m of
-  eddy ridge (+0.45 K at a = 0.65 K per 10 m), against a 40-49 m ridge
-  deficit and a 35 W m-2 shortwave deficit that no configuration closes. The limit on the 2012 onset in these runs is
+  eddy ridge (+0.45 K at a = 0.65 K per 10 m), against a 43-52 m ridge
+  deficit and a 33-35 W m-2 shortwave deficit that no configuration closes. The limit on the 2012 onset in these runs is
   therefore the circulation and its clear skies, not the land initial state; the land states DART provides are
   drier and act in the expected direction, at the size the model's coupling implies. These are within-model
   associations applied to the ERA5 departures: the shortwave deficit is not independent of the circulation and the
   land (clear skies follow subsidence and dry soils). Taking the observed anomaly from CERES instead of ERA5
-  (satellite check above) lowers the shortwave share to 32-39 % [7-11 %] and leaves the Tmax residual near zero.
+  (satellite check above) lowers the shortwave share to 31-38 % [8-11 %] and the excess to 2-12 %.
 * **Comparison with DeAngelis et al. (2020)** (J. Climate 33, 6229-6253, doi:10.1175/JCLI-D-19-0863.1; SubX
   hindcasts of the 2012 Great Plains flash drought, 1999-2015 reference). Their abstract: skillful predictions are
   restricted to the first two forecast weeks in most models, better (3-4 weeks or more) for certain models and
@@ -911,8 +916,8 @@ heat; mean anomalies; information design, mean of the starts, 90 %; AMIP referen
   drier root zone (L -5 to -8 kg m-2) and lower EF (-0.03 to -0.04) persist through every phase. The +0.6 K of L in
   the 16-22 June week (section 7 table) is the first episode's. Against the lead week, L is not a smooth decay: it
   sits in the first episode and break of single starts and is near zero in the onset phase at every lead.
-* **The break.** In ERA5 the eddy ridge collapses (+9, -4, +52 m through first episode, break and onset phase) under
-  still-sunny skies (shortwave +29, +28, +54 W m-2), with the period's wettest day (4.0 mm on 21 June). The members
+* **The break.** In ERA5 the eddy ridge is weak through the first episode and the break and builds only with the onset
+  (+4, +6, +56 m [+6, +42, +38 m]); the break comes under still-sunny skies (shortwave +29, +28, +54 W m-2), with the period's wettest day (4.0 mm on 21 June). The members
   stay flat through it (E3SM-ERA5/DATM +1.9, +1.6, +1.7 K; E3SM-DART/DART +1.5, +1.7, +1.2 K).
 * **Episodes verified separately** (04 section 6.4, configuration means over the starts): first episode matched
   0.20-0.54 against chance 0.21-0.47 [0.19-0.56 against 0.22-0.51], sustained episode 0.54-0.80 against 0.50-0.79;
@@ -949,24 +954,24 @@ CTM90 in brackets where it differs).
   2012 onset window, eddy ridge) applied without refitting: F20TR member departures slope 1.01, r 0.68 [0.98, 0.75];
   by configuration 0.74 (E3SM-DART/DART) to 1.14; the 20 ensemble means slope 1.12, r 0.80 [0.91, 0.70]. Overlap:
   F20TR ensemble means at the 55-70th (ridge) and 25-48th (EF anomaly) percentiles of the 10140 s2s members; ERA5's
-  2012 eddy ridge at the 99th, its EF anomaly at the 8th. The s2s fit is linear to its 99th ridge percentile and
+  2012 eddy ridge (+56 m) at the 99th, its EF anomaly at the 8th. The s2s fit is linear to its 99th ridge percentile and
   overpredicts the top 1 % (mean +60 m) by 0.38 K (+-0.30); the upper-quarter slope 0.59 instead of 0.68 makes the
-  ridge part of bridge 2 about 10 % smaller (E3SM-CLIM/CLIM -2.7 instead of -3.0 K). Coefficient uncertainty
-  (a, b drawn from their 5-95 %) +-0.2 K on the ridge part; each configuration's own F20TR fit -2.1 to -3.7 K.
+  ridge part of bridge 2 about 10 % smaller (E3SM-CLIM/CLIM -3.0 instead of -3.3 K). Coefficient uncertainty
+  (a, b drawn from their 5-95 %) +-0.2 K on the ridge part; each configuration's own F20TR fit -2.3 to -4.0 K.
 * **Transitions** (`robustness_transitions.csv`, `robustness_episode_structure.csv`). ERA5: -3.2 K into the break,
-  +4.5 K into the onset phase [-1.9, +2.7], eddy ridge -13 then +56 m, shortwave -1 then +26 W m-2, EF anomaly -0.06
+  +4.5 K into the onset phase [-1.9, +2.7], eddy ridge +2 then +50 m [+36, -4], shortwave -1 then +26 W m-2, EF anomaly -0.06
   then +0.06. Member changes centre on zero (means -0.5 to +0.4 K, 5-95 % about +-4 K); 8-19 % of members cool as
-  much into the break, 1-8 % warm as much into the onset phase, 2.5-4 % reach the ridge jump. Members with separate
+  much into the break, 1-8 % warm as much into the onset phase, 4-6 % reach the ridge jump. Members with separate
   episodes do not carry the observed transition (onset change -2.9 to +0.7 K).
 * **Ordering of the accounting** (`robustness_ordering.csv`, `robustness_ordering_r2.csv`). "Shortwave beyond the
   ridge and EF" (bridge 3) is the shortwave anomaly left after regressing it on ridge and EF across member departures.
   All six orderings of ridge, EF and shortwave (Gram-Schmidt on the F20TR member departures, configurations pooled)
   and their average (Shapley); 5-95 % from resampling members within configuration and start. Variance explained:
   ridge 45 % first, 24 % after the shortwave (Shapley 35 %); shortwave 16-38 % (27 %); EF at most 2 %. Shortfall of
-  E3SM-CLIM/CLIM (-5.2 K): ridge -3.1 K first, -1.4 K after the shortwave (Shapley -2.2); ridge + shortwave -5.0 K
-  (-5.3 to -4.7) under every ordering, -4.75 K with CERES; left -0.2 to +0.6 K (AMIP or control-based reference),
-  +1.3 to +2.0 K against the observed climatology (the model's 1.4 K warm mean state). CTM90: ridge + shortwave -2.3
-  to -2.8 K, 1.3-2.0 K left. The paper states the combined circulation-radiation part, not separate shares.
+  E3SM-CLIM/CLIM (-5.2 K): ridge -3.3 K first, -1.5 to -1.6 K after the shortwave (Shapley -2.4); ridge + shortwave
+  -5.2 K (-5.5 to -4.9) under every ordering, -4.9 K with CERES; left 0.0 to +0.8 K (AMIP or control-based reference),
+  +1.5 to +2.2 K against the observed climatology (the model's 1.4 K warm mean state). CTM90: ridge + shortwave -2.3
+  to -2.75 K (-1.9 to -2.3 K with CERES), 1.4-2.2 K left. The paper states the combined circulation-radiation part, not separate shares.
 * **Influence and dependence** (`robustness_seasonal_influence.csv`, `robustness_seasonal_years.csv`,
   `robustness_start_dependence.csv`). s2s seasonal HWF ACC (main definition, 39 years, 5-95 % from resampling years):
   E3SM-Reanalysis 0.27 with all years, 0.03 without 2012 (2012 the most influential year; HWN 0.21 to 0.08);
@@ -1001,20 +1006,20 @@ precursor tell whether it builds the ridge? Which initialization terms move the 
 - A, L, I: as in section 7, per start, then averaged over the starts (90 %).
 
 **Results.**
-- **ERA5.** 12 ridge days (longest run 6), +36 m. Placed at 97W in 24-28 June and 89W late. Its 16-20 June upstream
-  pattern correlates -0.39 with ERA5's historical composite.
+- **ERA5.** 13 ridge days (longest run 7), +40 m. Placed at 97W in 24-28 June and 89W late. Its 16-20 June upstream
+  pattern correlates -0.03 with ERA5's historical composite and 0.41 with E3SM's (33: -0.17 and 0.25-0.27).
 - **Configurations.**
   - Ridge days 5.2-7.2, mean ridge +4 to +15 m, placement 89-95W.
-  - Members' `r_up` in 16-20 June: 0.09-0.21 (10-20 % at >= 0.5).
-  - Ensemble-mean `r_up`: 0.29-0.72, with amplitude 0.12-0.20.
-- **Member links.** Precursor in 16-20 June against ridge days: -0.05 (-0.14 to +0.03). The same with the composites
-  as templates. Only 21-23 June goes with the ridge (0.15-0.19).
+  - Members' `r_up` in 16-20 June: 0.13-0.25 (16-28 % at >= 0.5).
+  - Ensemble-mean `r_up`: 0.48-0.82, with amplitude 0.18-0.31.
+- **Member links.** Precursor in 16-20 June against ridge days: -0.03 (-0.12 to +0.05). The same with the composites
+  as templates. Only 21-23 June goes with the ridge (0.12-0.15).
 - **A, L, I.**
-  - A: `r_up` (16-20 June) +0.12 (4/4), ridge days +1.4 (4/4), mean ridge +7.8 m (4/4).
+  - A: `r_up` (16-20 June) +0.08 (-0.01 to +0.18, 3/4), ridge days +1.4 (4/4), mean ridge +7.8 m (4/4).
   - L: about zero for every measure.
-  - I: -0.10 on `r_up` (4/4).
-  - E3SM-DART/DART minus E3SM-ERA5/DATM: `r_e3smc` -0.17 (4/4); ridge unchanged.
-- **1 May 2012.** E3SM-Reanalysis `r_up` 0.22 (4 of 10 at >= 0.5), 4.5 ridge days. E3SM-FOSIRL -0.13, 3.9 days.
+  - I: -0.07 on `r_up` (3/4, ns).
+  - E3SM-DART/DART minus E3SM-ERA5/DATM: `r_up` -0.11 and `r_e3smc` -0.17 (4/4); ridge unchanged.
+- **1 May 2012.** E3SM-Reanalysis `r_up` 0.32 (2 of 10 at >= 0.5), 4.5 ridge days. E3SM-FOSIRL -0.14, 3.9 days.
 - **Reading, with 33.** Representation is adequate. (2012's precursor is uncommon only when anchored to the CTX90 onset, 23 June; anchored to CTM90's 27 June it is typical, see 33.) The 2012 pathway is uncommon and is not predicted, and the ridge
   does not follow from the precursor member by member. The atmospheric initialization raises the ridge, but not
   through the measured precursor.
@@ -1026,11 +1031,11 @@ precursor tell whether it builds the ridge? Which initialization terms move the 
 - **Member persistence** (551 episodes; within configuration and start; days per SD): first-day ridge +0.73 (0.49 to
   0.98), downstream +0.57 (0.35 to 0.81), upstream -0.62 (-0.85 to -0.39); speed, shortwave and dry land not
   significant (-0.24 for dry land).
-- **Downstream in 23-28 June.** ERA5 +26 m; 34.5 % of members reach it; A -8.6, L +5.6 (ns); E3SM-DART/DART minus
+- **Downstream in 23-28 June.** ERA5 +20 m; 39 % of members reach it; A -8.6, L +5.6 (ns); E3SM-DART/DART minus
   E3SM-ERA5/DATM +14.6 m (3.4 to 25.9).
-- **Anchoring trough, 24 June-6 July** (window from ERA5's 2012 episode in 34). ERA5 -58 m, <= -30 m on 12 of 13 days
-  (1.4th percentile of June-July 13-day means). Configurations -5 to -16 m, 4-5 trough days; 1 May members +1 / +10 m.
-  4.8 % of members as deep, 1.5 % as many trough days. A -2.5, L +0.1 (ns), I +10.2 m (0.8 to 19.6); total +7.8 m
+- **Anchoring trough, 24 June-6 July** (window from ERA5's 2012 episode in 34). ERA5 -49 m, <= -30 m on 11 of 13 days
+  (34, daily means: -50 m, 1.8th percentile of June-July 13-day means). Configurations -5 to -16 m, 4-5 trough days; 1 May members +1 / +10 m.
+  8.8 % of members as deep, 3.5 % as many trough days. A -2.5, L +0.1 (ns), I +10.2 m (0.8 to 19.6); total +7.8 m
   (1.0 to 14.7), -1.15 trough days.
 - **Reading.** The forecasts miss the stalled wave after onset, not only the precursor before it. The model holds its
   ridges the way ERA5 does, but the 2012 runs do not produce the persistent trough, and the initial states do not

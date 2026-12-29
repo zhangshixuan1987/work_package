@@ -48,15 +48,15 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     `../s2s_heatwave_history` 25) applied to 2012: same fit on the 2012 members, expected land effect of each
     initialization contrast, onset-warming error split into ridge, EF and residual parts, and the symmetric
     reference test (the coupled runs' drift at the same leads) and the drift-free control (E3SM-CLIM/CLIM, a
-    continuation of an AMIP member, for which `amip` is exact): `none` excluded, ridge about 60 % [40 %], residual
-    1.3-1.8 K [2.0-2.4 K]; a single-year pattern estimate of the drift tested on the coupled years and rejected
+    continuation of an AMIP member, for which `amip` is exact): `none` excluded, ridge about two thirds [40 %], residual
+    1.0-1.5 K [2.1-2.5 K]; a single-year pattern estimate of the drift tested on the coupled years and rejected
     (`util/heatwave_bridge.py`; METHODS.md section 5b). Run after 11, 12, 14 and `s2s_heatwave_history` 00 and 25.
 16. `16_compute_and_plot_synthesis.ipynb` - attribution and synthesis: A, L, I and total of the information design
     and DART/DART - ERA5/DATM for the land stages, ridge, subsidence, shortwave and onset metrics; member relations
     (ridge, EF, shortwave, subsidence, soil water); bridge 3, the residual split into the shortwave deficit beyond the
     ridge and what is left; the observed shortwave anomaly checked against CERES (EBAF monthly: June 2012 ERA5 +29,
     CERES +32 W/m2, cloud in both; SYN1deg daily r = 0.95, onset phase ERA5 +44 against CERES +38 W/m2 with a daily
-    climatology [+34.5 / +21]) and bridge 3 redone with CERES (Tmax residual still explained); comparison with
+    climatology [+34.5 / +21]) and bridge 3 redone with CERES (Tmax residual still explained, by 0.1-0.5 K too much); comparison with
     DeAngelis et al. (2020) in METHODS.md section 7 (`util/heatwave_synthesis.py`). Run after 04, 05, 14 and 15.
     The strategy design (DART vs ERA5 atmosphere, DART vs DATM land; supplementary) comes from 11, 14, 15, 16 run with
     `CONFIG_GROUP = "heatwave_2012_strategy"` and `WORKFLOW_NAME = "hind_heatwave_2012_strategy"` (separate output tree):
@@ -66,8 +66,8 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     climatology; A + L remove 28-47 % of the root-zone error, 93 % of the T error before the period, 11-19 % in the
     event); the s2s bridge on the F20TR members without tuning (slope 1.01; ERA5's ridge at the 99th percentile of the
     training sample, ridge part about 10 % smaller with the upper-tail slope); member transitions (1-8 % reach the
-    onset warming); the ridge, EF and shortwave accounting under every ordering (ridge -1.4 to -3.1 K, ridge +
-    shortwave -5.0 K of -5.2); the s2s seasonal skill without 2012 (E3SM-Reanalysis HWF ACC 0.27 to 0.03) and the
+    onset warming); the ridge, EF and shortwave accounting under every ordering (ridge -1.5 to -3.4 K, ridge +
+    shortwave -5.2 K of -5.2); the s2s seasonal skill without 2012 (E3SM-Reanalysis HWF ACC 0.27 to 0.03) and the
     attribution with the starts as the sample (L before the period and over the period, not the first episode)
     (`util/heatwave_robustness.py`; METHODS.md section 7c). Run after 04, 11, 14, 15, 16 and `s2s_heatwave_history`
     14 and 25.
@@ -77,13 +77,13 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     and the historical composites); ridge days, persistence and placement in 23 June-7 July; the member-level link
     of precursor to ridge; A, L and I of every measure; and the 1 May 2012 coupled members on the same measures
     (`util/heatwave_precursor.py`). *Message*: the ridge is in the right place but too weak and brief: 5.2-7.2 ridge
-    days and +4 to +15 m, against ERA5's 12 days and +36 m. Members follow the observed upstream pattern only weakly
-    (r 0.09-0.21), and that score does not predict their ridge (within-group r -0.05). The atmospheric term A raises
-    both (+0.12; +1.4 days, +7.8 m, 4 of 4 starts), and the land term L is about zero. The 1 May members that match
+    days and +4 to +15 m, against ERA5's 13 days and +40 m. Members follow the observed upstream pattern only weakly
+    (r 0.13-0.25), and that score does not predict their ridge (within-group r -0.03). The atmospheric term A raises
+    the ridge (+1.4 days, +7.8 m, 4 of 4 starts), not detectably the score (+0.08), and the land term L is about zero. The 1 May members that match
     the precursor still miss the ridge. Section 6.3 asks what keeps a member's ridge in place
     (`util/heatwave_persistence.py`, with `s2s_heatwave_history` 34): a deep upstream trough and a ridge downstream,
-    not the member's shortwave or land. ERA5 2012 kept that trough for 12 of 13 days (24 June-6 July, 1.4th
-    percentile); 4.8 % of members are as deep and no initialization produces it (I +10 m, shallower). Run after 14
+    not the member's shortwave or land. ERA5 2012 kept that trough for 11 of 13 days (24 June-6 July, 1.8th
+    percentile); 8.8 % of members are as deep and no initialization produces it (I +10 m, shallower). Run after 14
     and `s2s_heatwave_history` 33 and 34.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:

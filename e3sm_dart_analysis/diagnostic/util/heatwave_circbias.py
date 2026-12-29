@@ -6,7 +6,8 @@ anomalies against each dataset's own leave-one-year-out climatology, minus the s
 1. Variability and persistence. Does E3SMv3 make deep, persistent troughs upstream of the central U.S. ridge and
    highs downstream of it as often as ERA5? Daily and 13-day standard deviation, autocorrelation, and the frequency of
    13-day windows beyond a threshold (exceedance curves), with intervals from resampling years. The 2012 ERA5 trough
-   (13-day mean -58 m, 12 of 13 days at or below -30 m) and the share of 2012 members that reach it are marked.
+   (``target_trough``: 13-day mean and days at or below -30 m, from the same daily means as the windows) and the share
+   of 2012 members that reach it are marked.
 2. Mean state. June-July mean Z500 of ERA5, the two 1 May coupled sources (1980-2018, leads of 1-3 months) and the
    AMIP runs that serve as the reference of the 2012 prescribed-SST hindcasts (2001-2014): the stationary waves
    (Z500*, the departure from the mean over the sector's longitudes at each latitude) and the 500-hPa geostrophic zonal wind (the jet), each model minus ERA5.
@@ -35,8 +36,8 @@ BOXES = {"up": UP_BOX, "ridge": None, "down": DOWN_BOX}          # ridge: cfg.ri
 BOX_LABELS = {"up": "upstream trough box (35-55N, 140-115W)", "ridge": "ridge box (35-50N, 110-80W)",
               "down": "downstream box (40-60N, 80-50W)"}
 JJ_DAYS = (31, 92)            # 1 June-31 July as days from 1 May
-WINDOW = 13                   # days, the length of the 2012 trough window (24 June-6 July)
-TROUGH_2012 = -58.0           # ERA5 upstream mean over 24 June-6 July 2012 (hind 18)
+WINDOW = 13                   # days, the length of the 2012 trough window
+TROUGH_START = "06-24"        # its first day (24 June-6 July, the window of hind 18)
 TROUGH_DAY_M = -30.0
 G0, OMEGA = 9.80665, 7.292e-5
 
@@ -67,6 +68,15 @@ def _windows(s: np.ndarray, n: int = WINDOW):
     return w.mean(-1), (w <= TROUGH_DAY_M).sum(-1), (w >= -TROUGH_DAY_M).sum(-1)
 
 
+def target_trough(cfg, arr: dict) -> dict:
+    """ERA5's upstream trough of ``cfg.target_year`` over the ``WINDOW`` days from ``TROUGH_START``: ``depth`` (mean,
+    m) and ``days`` (at or below ``TROUGH_DAY_M``), from the ERA5 series of ``arr`` (``box_arrays``)."""
+    y = cfg.target_year
+    k = (pd.Timestamp(f"{y}-{TROUGH_START}") - pd.Timestamp(f"{y}-05-01")).days - JJ_DAYS[0]
+    x = arr["ERA5"]["up"][y - cfg.years[0], 0, k:k + WINDOW]
+    return dict(depth=float(x.mean()), days=int((x <= TROUGH_DAY_M).sum()))
+
+
 def _acf(s: np.ndarray, lags) -> np.ndarray:
     a = s - np.nanmean(s, -1, keepdims=True)
     out = []
@@ -78,10 +88,10 @@ def _acf(s: np.ndarray, lags) -> np.ndarray:
     return np.array(out)
 
 
-def variability_table(cfg, arr: dict, *, n_boot: int = 500) -> pd.DataFrame:
+def variability_table(cfg, arr: dict, trough: dict, *, n_boot: int = 500) -> pd.DataFrame:
     """Per group and box: SD (daily, 13-day), lag-1 and lag-5 autocorrelation, the e-folding lag, and the share (%)
-    of 13-day windows beyond the 2012 trough (-58 m; above +58 m for the highs) and with 12 of 13 days beyond 30 m,
-    5-95 % over resampled years."""
+    of 13-day windows beyond the 2012 trough (``trough`` of ``target_trough``: its depth, the same height for the
+    highs) and with at least its number of days beyond 30 m, 5-95 % over resampled years."""
     rows = []
     years = np.arange(next(iter(arr.values()))["up"].shape[0])
     boot = _boot_years(years, n_boot)
@@ -89,8 +99,8 @@ def variability_table(cfg, arr: dict, *, n_boot: int = 500) -> pd.DataFrame:
         for b, s in d.items():
             m13, lo_n, hi_n = _windows(s)
             sign = -1 if b == "up" else 1
-            ext = (m13 <= TROUGH_2012) if sign < 0 else (m13 >= -TROUGH_2012)
-            per = (lo_n if sign < 0 else hi_n) >= WINDOW - 1
+            ext = (m13 <= trough["depth"]) if sign < 0 else (m13 >= -trough["depth"])
+            per = (lo_n if sign < 0 else hi_n) >= trough["days"]
             acf = _acf(s, range(0, 21))
             efold = float(np.argmax(acf < np.exp(-1))) if (acf < np.exp(-1)).any() else np.nan
             f1 = lambda ix: (100 * np.nanmean(ext[ix]), 100 * np.nanmean(per[ix]))
@@ -136,12 +146,12 @@ def sd_maps(fields: dict) -> xr.Dataset:
     return xr.Dataset({"sd": xr.concat(list(out.values()), pd.Index(list(out), name="group"))})
 
 
-def trough_rates_2012(tt: pd.DataFrame, exclude=("BruteForce", "JRA55_FOSIRL")) -> dict:
+def trough_rates_2012(tt: pd.DataFrame, trough: dict, exclude=("BruteForce", "JRA55_FOSIRL")) -> dict:
     """Share (%) of the 2012 prescribed-SST members (``precursor_trough_members.csv`` of hind 18; the 1 May coupled
-    members of ``exclude`` left out) as deep as ERA5 over 24 June-6 July and with as many trough days."""
+    members of ``exclude`` left out) as deep as ERA5 (``trough``) over 24 June-6 July and with as many trough days."""
     m = tt[~tt.config.isin(list(exclude))]
-    return dict(pct_deep=100 * float((m.up_mean <= TROUGH_2012).mean()),
-                pct_persist=100 * float((m.trough_days >= WINDOW - 1).mean()), n=int(len(m)))
+    return dict(pct_deep=100 * float((m.up_mean <= trough["depth"]).mean()),
+                pct_persist=100 * float((m.trough_days >= trough["days"]).mean()), n=int(len(m)))
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +288,7 @@ def predictability_table(cfg, fields: dict, *, n_boot: int = 500) -> pd.DataFram
 # ---------------------------------------------------------------------------
 # Plots
 # ---------------------------------------------------------------------------
-def plot_variability(cfg, acf: pd.DataFrame, exc: pd.DataFrame, rates: dict, labels: dict, *, title=None,
+def plot_variability(cfg, acf: pd.DataFrame, exc: pd.DataFrame, rates: dict, trough: dict, labels: dict, *, title=None,
                      figsize=None):
     """(a) autocorrelation of the upstream daily eddy Z500, (b) upstream troughs and (c) downstream highs: share of
     13-day windows beyond each threshold, 5-95 %; dashed: ERA5 2012; star: the 2012 members."""
@@ -300,9 +310,9 @@ def plot_variability(cfg, acf: pd.DataFrame, exc: pd.DataFrame, rates: dict, lab
             ax.fill_between(d.threshold, d.lo.clip(lower=1e-3), d.hi, color=COLORS.get(g, "0.5"), alpha=0.15, lw=0)
         ax.set_yscale("log")
         ax.set_ylim(0.05, 100)
-        ax.axvline(-TROUGH_2012, color="k", ls="--", lw=_lw(1.5))
+        ax.axvline(-trough["depth"], color="k", ls="--", lw=_lw(1.5))
         if b == "up":
-            ax.plot([-TROUGH_2012], [max(rates["pct_deep"], 0.06)], "*", ms=18, color="gold", mec="k",
+            ax.plot([-trough["depth"]], [max(rates["pct_deep"], 0.06)], "*", ms=18, color="gold", mec="k",
                     label="2012 prescribed-SST members")
         _style_panel(ax, cfg, txt, "share of windows (%)", dates=False,
                      xlabel="depth of the trough (m)" if b == "up" else "height of the high (m)")
