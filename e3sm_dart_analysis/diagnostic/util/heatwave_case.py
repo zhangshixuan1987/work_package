@@ -465,8 +465,9 @@ def plot_coverage(cfg, cov: pd.DataFrame, window, obs_series: xr.DataArray, thre
     between it and the onset, shaded; ``period`` (first, last day): the study period, whose lead weeks per start
     are added in (b)."""
     H = _hw_style()
-    fig, axes = H._panel_grid(2, 1, figsize=figsize, sharex=True, dates=False, panel_width=14.0, aspect=0.3,
-                              height_ratios=(3, 1.7))
+    hb = 1.7 * max(len(cov), 4) / 4      # (b) grows with more than four starts; (a) keeps its height
+    fig, axes = H._panel_grid(2, 1, figsize=figsize, sharex=True, dates=False, panel_width=14.0,
+                              aspect=0.3 * (3 + hb) / 4.7, height_ratios=(3, hb))
     ax, bx = axes[0, 0], axes[1, 0]
     t = pd.DatetimeIndex(obs_series.time.values)
     half = pd.Timedelta(hours=12)        # daily values are stamped at their day: each day spans +-12 h
