@@ -5,7 +5,7 @@
 #SBATCH --constraint=cpu
 #SBATCH --nodes=1
 #SBATCH --time=03:00:00
-#SBATCH --output=/pscratch/sd/z/zhan391/run_logs/rtenso2026_notebook_runs/strat_series.o%j
+#SBATCH --output=/pscratch/sd/z/zhan391/temp_run/run_logs/rtenso2026_notebook_runs/strat_series.o%j
 # Execute the stratosphere notebooks jupyter/stratosphere/01-08 in order (each builds the caches it needs;
 # the first one that runs reads the native eam.h1 output)
 # (executed copies and logs to RUN_DIR on pscratch; notebooks on disk unchanged).
@@ -13,7 +13,7 @@
 cd /global/cfs/cdirs/m4849/zhan391/work_package/e3sm_s2d_proc/diagnostic
 PY=/global/common/software/e3sm/zhan391/e3sm_analysis/bin
 export PATH=$PY:$PATH
-RUN_DIR=/pscratch/sd/z/zhan391/run_logs/rtenso2026_notebook_runs/strat_series_${SLURM_JOB_ID:-manual}
+RUN_DIR=/pscratch/sd/z/zhan391/temp_run/run_logs/rtenso2026_notebook_runs/strat_series_${SLURM_JOB_ID:-manual}
 mkdir -p $RUN_DIR
 for nb in jupyter/stratosphere/01_model_climatology jupyter/stratosphere/02_vortex_forecast \
           jupyter/stratosphere/03_ssw_occurrence jupyter/stratosphere/04_enso_qbo_background jupyter/stratosphere/05_ssw_dynamics \

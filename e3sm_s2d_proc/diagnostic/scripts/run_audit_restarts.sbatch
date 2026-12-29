@@ -5,7 +5,7 @@
 #SBATCH --nodes=1
 #SBATCH --time=02:00:00
 #SBATCH --array=0-12
-#SBATCH --output=/pscratch/sd/z/zhan391/run_logs/enso_study_inventory/audit_restarts.%A_%a.log
+#SBATCH --output=/pscratch/sd/z/zhan391/temp_run/run_logs/enso_study_inventory/audit_restarts.%A_%a.log
 # Step 2 of docs/framework.md: compare the Reanalysis and FOSIR restarts of every IC date (156 dates, ~47 GB per
 # date and set). Each array task takes every 13th date; finished dates are skipped on resubmission.
 # Afterwards: python scripts/audit_restarts.py --ic-root ... --output-dir ... --combine

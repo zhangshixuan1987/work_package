@@ -7,7 +7,7 @@ Nov starts, FOSIR and Reanalysis, two members. No anomalies, no drift correction
     python run_pilot.py --hindcast-root /global/cfs/cdirs/e3sm/S2S2D/post_process \\
         --ic-root /global/cfs/cdirs/e3sm/zhan391/v3.LR.S2D.ENSINT \\
         --obs-root /global/cfs/cdirs/e3sm/zhan391/data \\
-        --output-dir /pscratch/sd/z/zhan391/run_logs/enso_study_pilot \\
+        --output-dir /pscratch/sd/z/zhan391/temp_run/run_logs/enso_study_pilot \\
         [--index-cache-root /global/cfs/cdirs/e3sm/S2S2D/s2d_diag]
 
 Outputs in --output-dir: nino34_raw.nc, first_winter_precip.nc, initial_ocean_state.nc,

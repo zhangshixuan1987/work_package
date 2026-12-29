@@ -59,7 +59,7 @@ python scripts/run_pilot.py \
     --ic-root /global/cfs/cdirs/e3sm/zhan391/v3.LR.S2D.ENSINT \
     --obs-root /global/cfs/cdirs/e3sm/zhan391/data \
     --index-cache-root /global/cfs/cdirs/e3sm/S2S2D/s2d_diag \
-    --output-dir /pscratch/sd/z/zhan391/run_logs/enso_study_pilot
+    --output-dir /pscratch/sd/z/zhan391/temp_run/run_logs/enso_study_pilot
 ```
 
 ## Conventions

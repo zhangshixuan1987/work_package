@@ -13,7 +13,7 @@ Output root (investigator, 2026-12-08): `/global/cfs/cdirs/e3sm/www/zhan391/E3SM
 - `data/`: diagnostic data, one folder per driver (`--output-dir /global/cfs/cdirs/e3sm/www/zhan391/E3SMv3_S2D/enso_study/data/<folder>`).
 - `figure/<step>/`: figures.
 - Executed notebook copies are not kept here: the notebooks are `jupyter/enso_study/`, and executed
-  copies go to `/pscratch/sd/z/zhan391/run_logs/enso_study_notebooks/<step>/`.
+  copies go to `/pscratch/sd/z/zhan391/temp_run/run_logs/enso_study_notebooks/<step>/`.
 
 The outputs were first written to `/global/cfs/cdirs/e3sm/S2S2D/s2d_diag/enso_study` and copied here
 unchanged (`diff -r` identical). The original was deleted on 2026-12-08 after a second

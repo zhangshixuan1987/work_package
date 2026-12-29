@@ -120,7 +120,7 @@ needs, builds and saves the caches that are missing or stale, reuses valid ones,
 (see "Caches" under Running); there is no build step to run first.
 
 Each notebook finds `util/` by itself (its first code cell adds `diagnostic/` to `sys.path`), so it runs from its own folder.
-Batch scripts are in `scripts/`; run output (logs, executed copies) goes to `/pscratch/sd/z/zhan391/run_logs/`.
+Batch scripts are in `scripts/`; run output (logs, executed copies) goes to `/pscratch/sd/z/zhan391/temp_run/run_logs/`.
 
 
 ### Shared code (`util/`)
@@ -188,7 +188,7 @@ interactively, or headless with its executed copy written outside this tree:
 
 ```bash
 conda activate e3sm_analysis
-jupyter nbconvert --to notebook --execute --output-dir=/pscratch/sd/z/zhan391/run_logs/rtenso2026_notebook_runs \
+jupyter nbconvert --to notebook --execute --output-dir=/pscratch/sd/z/zhan391/temp_run/run_logs/rtenso2026_notebook_runs \
     jupyter/enso/01_enso_plume.ipynb
 ```
 
@@ -268,7 +268,7 @@ applied to the model data (the daily-minus-monthly 10-hPa height offset, about 3
 its question and findings. The polar-vortex notebooks need `ERA5/1x1/daily_zonal` in the reference
 archive (built by `ERA5/scripts/daily_zonal`). On a login node (30 GB per user) run one stratosphere notebook at a time;
 `scripts/run_strat_series.sbatch` runs the whole series on a compute node (executed copies and logs go to
-`/pscratch/sd/z/zhan391/run_logs/rtenso2026_notebook_runs/`, not into this tree).
+`/pscratch/sd/z/zhan391/temp_run/run_logs/rtenso2026_notebook_runs/`, not into this tree).
 
 The notebooks share their loaders in
 `util/strat_diag.py`; edit the notebooks directly.
