@@ -1043,6 +1043,34 @@ precursor tell whether it builds the ridge? Which initialization terms move the 
   ridges the way ERA5 does, but the 2012 runs do not produce the persistent trough, and the initial states do not
   change that.
 
+## 7f. The central and eastern Pacific jet (notebook 19; since 2026-12-29)
+
+**Why.** In a separate check (29 Dec 2026, not in the notebooks), the 9 June 2012 starts with the DART atmosphere follow
+the observed wave train to about 15 June and then lose it, first over East Asia, then across the Pacific. GEOS keeps it
+from starts on or after 9 June (DeAngelis et al. 2020). The 200 hPa jet over the central and eastern Pacific is too
+weak in the same runs. Notebook 19 asks whether that is a bias of the model, how fast it appears, and whether it
+depends on the horizontal resolution.
+
+**Method** (`util/heatwave_jet.py`).
+
+* June-mean U200 of each year of 2001-2014 on a common grid (1 deg latitude, 2 deg longitude), averaged over 42-48N,
+  180-110W. ERA5; the three E3SMv3 AMIP members (their mean); one member (lowest r, i, p, f with files) of every CMIP6
+  `amip` and HighResMIP `highresSST-present` run of the NERSC mirror that covers all 14 years. Runs left out are listed.
+* Bias: mean of the 14 yearly differences from ERA5, with its 5-95 % Student-t range. The years are paired because all
+  runs use observed SST.
+* Resolution: the files' `nominal_resolution`, with seven wrong entries corrected from the grids. Families run at two or more resolutions
+  under the same protocol are compared by paired years (fine minus coarse).
+* Hindcasts: ensemble-mean U200 minus ERA5 on the same dates (00Z ending the day for both), by lead, May starts.
+
+**Results.** E3SMv3 -6.0 m/s (-7.6 to -4.5) against ERA5's 26.1; v1 -9.2, v2 -6.4, v2.1 -5.3. CMIP6 median -5.2 (52
+models), HighResMIP -4.1 (22). Rank correlation of grid spacing with the size of the bias: -0.05 and +0.12. To 25 km:
+CMCC-CM2 +4.0, ECMWF-IFS +3.8, MRI-AGCM3-2 +3.0 (all clear), FGOALS-f3 +2.5 (not clear). 100 to 50 km: MPI-ESM1-2 and
+HadGEM3-GC31 no change, EC-Earth3P -2.9. Hindcasts, days 6-10 / 11-20: E3SM-ERA5/DATM -2.7 / -4.7, E3SM-DART/DART -4.1 / -8.0 m/s.
+
+**Reading.** The weak jet is a bias of the model, shared by most models, that the initial state does not cause. A 25 km
+grid would probably reduce it, but physics and tuning matter at least as much. Whether it causes the missing
+2012 ridge is open: that needs a run with the Pacific winds nudged to ERA5, or a high-resolution start.
+
 ## 8. Figures
 
 | Figure | Content | Sources |

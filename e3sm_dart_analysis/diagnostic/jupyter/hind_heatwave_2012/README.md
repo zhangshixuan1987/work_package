@@ -85,6 +85,12 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     not the member's shortwave or land. ERA5 2012 kept that trough for 11 of 13 days (24 June-6 July, 1.8th
     percentile); 8.8 % of members are as deep and no initialization produces it (I +10 m, shallower). Run after 14
     and `s2s_heatwave_history` 33 and 34.
+19. `19_compute_and_plot_pacific_jet.ipynb` - the June 200 hPa jet over the central and eastern Pacific (42-48N,
+    180-110W), which carries the wave train to North America: E3SMv3 and earlier versions, 52 CMIP6 and 22 HighResMIP
+    models with prescribed SST (`CMIP6_ROOT`, the NERSC mirror), and the hindcasts by lead day (`util/heatwave_jet.py`;
+    METHODS.md section 7f). *Message*: E3SMv3's jet is 6.0 m/s too weak (ERA5 26.1), as in most of CMIP6 (median
+    -5.2); in the hindcasts the bias appears by days 6-10 from ERA5 and DART states alike. A 25 km grid reduces it in
+    all four model families that have one (clearly in three); 100 to 50 km does not. Stands alone; run in any order.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these
