@@ -94,8 +94,15 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
 20. `20_compute_and_plot_nudging_test.ipynb` - the 9 June 2012 start of E3SM-DART/DART, free and with the winds held to
     ERA5 over the North Pacific or over South and East Asia, 10 members each (`util/heatwave_nudging.py`; METHODS.md
     section 7g). *Message*: the ridge returns, from -0.5 m to 28 m (Pacific) and 19 m (Asia) against ERA5's 40 m, so the
-    miss is mainly an error that grows upstream after 9 June. Tmax recovers only half (2.8-2.9 K against 5.9 K). Stands
-    alone. The raw output (`RUN_ROOT`, scratch) is read once; the derived fields are kept in `nudging_june9.nc`.
+    miss is mainly an error that grows upstream after 9 June. The Tmax anomaly recovers
+    only half (2.8-2.9 K against 5.9 K); in actual temperature almost two thirds of the error goes (21). Stands alone. The raw output (`RUN_ROOT`, scratch) is read once; the derived fields are kept in `nudging_june9.nc`.
+21. `21_compute_and_plot_heat_deficit.ipynb` - the heat still missing in the nudged runs of 20: Tmax error by day and phase
+    in actual values and anomalies, error maps, air mass, shortwave and cloud (ERA5 and CERES), rain, root-zone water and
+    evaporative fraction, and the ridge-shortwave relation of the May starts applied to the nudged runs
+    (`util/heatwave_deficit.py`; METHODS.md section 7h). *Message*: -1.3 to -1.4 K is left in actual temperature (free run
+    -3.6 K), -3.0 to -3.1 K in anomalies (-5.4 K). The Pacific run's deficit sits on 27 June-1 July, with a low and cold
+    air over the east of the region, not with a weaker ridge than on 2-7 July. The cause is not tested. Run after 04-18
+    and 20; the first call reads the raw output (compute node), later ones `deficit_{model,reference}.nc`.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

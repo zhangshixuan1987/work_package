@@ -1092,8 +1092,34 @@ trough, 24 June-6 July: -15 / -34 / -49 / -49 m; Tmax, 23-28 June: 0.3 / 3.7 / 3
 ridge index, so removing the mean bias alone would act the other way.
 
 **Reading.** The miss is mainly an error that grows upstream after the start; about half of it traces back to Asia. With a
-nearly correct onset ridge (41 of 43 m) Tmax is still 2.7 K too low, so part of the heat error is not a matter of ridge
-strength; its cause is not tested. Ten members, one start, one event.
+nearly correct onset ridge (41 of 43 m) the Tmax anomaly is still 2.7 K too low, so part of the heat error is not a matter of
+ridge strength. The error in actual temperature is smaller, because the model's climatology is too warm (section 7h). Ten members, one start, one event.
+
+## 7h. The heat deficit left by the nudged runs (notebook 21; since 2026-12-30)
+
+**Why.** Section 7g brings back most of the ridge but not all of the heat. This section measures what is left, when it occurs
+and which errors occur with it.
+
+**Method** (`util/heatwave_deficit.py`). Region means of every member from the raw output; Tmax, T700, V850: daily maximum or
+00Z state ending the day; fluxes, cloud and rain: 00Z-24Z means. References: ERA5, CERES SYN1deg (shortwave and cloud effect),
+GPCP (rain), ERA5-Land (root zone, standardized anomalies only). Two baselines: *actual* (E3SM minus reference) and *anomaly*
+(each side against its own climatology, the model's from AMIP); they differ by the model's climatological bias. Ridge in
+actual values: index plus the difference of the two climatologies (-12.7 m). Phases 23-26 June, 27 June-1 July, 2-7 July,
+chosen after seeing the error. May relation: Tmax on ridge and shortwave (also with evaporative fraction or V850), fitted
+per phase to the departures of 400 May-start members from their configuration-and-start mean, applied to nudged minus free and
+to ERA5 minus nudged; range of implied minus simulated from 2,000 resamples of groups, members and nudged members.
+
+**Results.** Tmax error 23 June-7 July (free / Asia / Pacific): actual -3.6 / -1.4 / -1.3 K, anomaly -5.4 / -3.1 / -3.0 K
+(climatology bias +1.7 K). By phase, actual: Asia 0.0, -1.2, -2.4; Pacific -0.6, -2.8, -0.5 K. Pacific, 27 June-1 July against
+2-7 July: ridge -19 and -19 m (anomaly), T700 -1.7 and +1.3 K, shortwave -18 and 0 W m-2 against ERA5 but +3 and +7 against
+CERES, cloud effect -23 and -9 (ERA5), -14 and -15 (CERES). T700 error of the first phase: -2.9 K east of 95W, -0.5 K west of
+it. Rain 9 June-7 July 79-85 mm (free 107, GPCP 44); root zone 1.8-2.0 SD too wet; evaporative fraction within 1 point of ERA5
+(free +7). May relation: gain 2.0 of 2.4 K (Pacific), 1.6 of 2.3 K (Asia); left, Pacific, 0.4 of 1.3 K (actual), 1.8 of 3.0 K
+(anomaly).
+
+**Reading.** Ridge strength does not separate the Pacific run's cool and warm phases; the displaced low and its cold air do.
+The role of shortwave depends on the reference. Land is too wet but shows no excess evaporative share in the nudged runs. These
+are errors that occur together, not causes: that needs runs with one factor changed. One start, one event, 10 members.
 
 ## 8. Figures
 
@@ -1113,6 +1139,7 @@ strength; its cause is not tested. Ten members, one start, one event.
 | 8 | Initialization effect against the observational error by phase, matched references (`robustness_error_budget.pdf`) | 17, section 7c |
 | S2 | Bridge transfer, transitions, ordering, seasonal influence of 2012, start dependence (`robustness_bridge_transfer.pdf`, `robustness_transitions.pdf`, `robustness_ordering.pdf`, `robustness_seasonal_influence.pdf`, `robustness_start_dependence.pdf`) | 17, section 7c |
 | 7b | ERA5 against CERES surface shortwave anomalies: June EBAF all-sky and clear-sky, 2012 monthly anomalies, ERA5 and CERES SYN1deg daily series (`synthesis_shortwave_check.pdf`); figure 7 with the observed anomaly from CERES (`synthesis_onset_error_ceres.pdf`) | 16, section 7 |
+| 9 | Heat deficit left by the nudged runs: Tmax error by day and phase, error maps, processes, May relation (`deficit_temperature.pdf`, `deficit_maps.pdf`, `deficit_processes.pdf`, `deficit_relation.pdf`) | 21, section 7h |
 
 ## 9. Status and order of work
 
