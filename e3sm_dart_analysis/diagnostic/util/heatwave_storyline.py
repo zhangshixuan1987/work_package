@@ -47,10 +47,10 @@ PANELS = [
          data="2012 prescribed-SST hindcasts, starts 16-31 May, DART and free-running states in 2\u00d72, 20 members",
          analyses=["A, L and I by phase", "each initialization under the other's two states",
                    "error against ERA5 and ERA5-Land", "ridge and shortwave accounting"],
-         findings=["DART atmosphere +1.1 K over the period; 92 % of the first-episode ridge error removed",
+         findings=["DART atmosphere +1.1 K over the period; the small first-episode ridge error removed",
                    "DART land +1.0 K the week before, only under the free-running atmosphere",
-                   "together: a third of the root-zone error, 13 % of the onset T error, 8 % of its ridge error",
-                   "no onset; ridge and clear skies take nearly all of the 4-5 K shortfall"],
+                   "together: a third of the root-zone error, 13 % of the onset T error, 7 % of its ridge error",
+                   "no onset; ridge and clear skies take all of the 4-5 K shortfall"],
          takeaway="It improves the early state, not the onset ridge"),
 ]
 

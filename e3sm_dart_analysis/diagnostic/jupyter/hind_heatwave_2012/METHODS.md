@@ -339,33 +339,35 @@ coupling.
 **Results** (10, 11; 7 configurations, 20 members, pooled over the four May starts, central U.S. land; 15 Dec 2026).
 RMSE changes are (a - b) / b; "significant" means the 5-95 % member-resampling interval excludes zero.
 
-*Not recomputed:* the strategy configurations were not rerun after the ERA5 date correction of 2026-12-29 (above;
-ERA5's 00Z Z500, T850, Q850 and winds had been read one day early). In this block and the
-next, their percentages for those variables are the old ones; T2m, TMQ, OLR and precipitation are not affected.
+Recomputed on 2026-12-29 with ERA5's 00Z Z500, T850, Q850 and winds dated by the day they end (above); T2m, TMQ, OLR and
+precipitation did not change. Ranges below are the two land states (DATM, DART).
 
 *DART vs ERA5 atmosphere at matched land* (E3SM-DART/DATM - E3SM-ERA5/DATM; E3SM-DART/DART - E3SM-ERA5/DART gives the same picture;
 strategy design: the pre-onset and onset-phase rows use the daily-mean windows):
 
 * Days 1-5: precipitation is worse against both independent references (GPCP and IMERG +4 to +5 %, significant);
-  OLR is neutral. Against ERA5, T850 (+13 %), Z500 (+11 %) and TMQ (+6 %) are worse (partly the reference favouring
-  the ERA5 starts), the 850 hPa zonal wind is better (-5 %) despite that, and 2-m temperature is slightly better (-4 %).
-* Days 6-10: 2-m temperature is much worse (+25 %; the DART runs warm to a +0.5 K mean error while the ERA5 runs
-  stay near 0) and TMQ is worse (+13 %); 850 hPa winds, Z500 and U200 are better (-7 to -12 %).
-* Days 11-20: DART is better in the large-scale fields (Z500 -19 %, U850 -6 to -9 %, U200 -7 %, TMQ -8 %) and
-  slightly in IMERG precipitation (-4 %) and OLR (-5 %, DART land): a benefit that appears after the first ten days.
-* Pre-onset week: no significant difference.
-* Onset phase: Z500 is much worse (+49 to +56 %): the DART-started runs have a -31 m Z500 mean error where the
-  ERA5-started runs have +8 m. This is mostly a domain-wide height offset, not a weaker ridge: with the domain mean
+  OLR is neutral. Against ERA5, Z500 (+42 to +50 %), T850 (+18 to +20 %), V850 (+11 to +13 %), TMQ (+5 to +6 %) and Q850
+  (+5 %) are worse (partly the reference favouring the ERA5 starts); U850 and U200 do not differ, and 2-m temperature
+  is slightly better (-4 to -5 %).
+* Days 6-10: T850 (+30 to +31 %), 2-m temperature (+23 to +25 %; the DART runs warm to a +0.5 K mean error while the
+  ERA5 runs stay near 0), TMQ (+13 to +14 %), V850 (+10 to +13 %) and Q850 (+8 to +10 %) are worse; Z500, U850 and U200 do
+  not differ.
+* Days 11-20: DART is better in the large-scale fields (Z500 -14 to -19 %, U850 -8 to -12 %, U200 -11 %, TMQ -6 to -8 %) and
+  slightly in IMERG precipitation (-4 %, DATM land) and OLR (-5 %, DART land): a benefit that appears after the first
+  ten days.
+* Pre-onset week: Z500 is worse with the DART land (+22 %) and OLR better with the DATM land (-10 %); nothing else differs.
+* Onset phase: Z500 is much worse (+54 to +59 %): the DART-started runs have a -33 m Z500 mean error where the
+  ERA5-started runs have +6 m. This is mostly a domain-wide height offset, not a weaker ridge: with the domain mean
   removed the DART-started ridge is as strong as the ERA5-started one (4c, section 5). The total (E3SM-DART/DART - E3SM-ERA5/DATM,
-  onset phase over the region) is worse in 2-m temperature (+12 % [+12 %]) and Z500 (+90 % [+57 %], recomputed); in precipitation
+  onset phase over the region) is worse in 2-m temperature (+12 % [+12 %]) and Z500 (+90 % [+57 %]); in precipitation
   +5 %, not significant [IMERG +8 %, OLR +9 %].
-* Outcome: by the planning table, *some variables improve (large-scale circulation at days 6-20), the onset does
-  not*; the independent precipitation shows an early degradation, not a benefit.
+* Outcome: by the planning table, *some variables improve (large-scale circulation at days 11-20), the onset does
+  not*; the first ten days show a degradation, the independent precipitation included, not a benefit.
 
 *Land at matched atmosphere* (E3SM-ERA5/DART - E3SM-ERA5/DATM, E3SM-DART/DART - E3SM-DART/DATM; daily-mean windows): no detectable effect on any verified
-variable in any window, apart from three isolated small differences (T850 and Q850 -1 to -2 % at days 1-5, OLR +8 %
-pre-onset). *Information design:* the DART atmosphere against climate states (E3SM-DART/CLIM - E3SM-CLIM/CLIM) improves
-everything at days 1-10 (-13 to -64 %), and 2-m temperature, T850 and U200 still in the onset phase (-10 to -13 %).
+variable in any window, apart from one isolated difference (OLR +8 % pre-onset under the DART atmosphere). *Information design:* the DART atmosphere against climate states (E3SM-DART/CLIM - E3SM-CLIM/CLIM) improves
+everything at days 1-10 (-13 to -64 %), and 2-m temperature, T850, U200 and OLR still in the onset phase (-10 to -15 %),
+where Z500 is worse (+43 %, the height offset).
 The DART land against climatological land (E3SM-CLIM/DART - E3SM-CLIM/CLIM) improves 2-m temperature by 4-10 % through the
 pre-onset week. Land initialization matters against a climatological land state (-18.7 kg m-2 of root-zone water
 at day 1), not between the two analysed land states.
