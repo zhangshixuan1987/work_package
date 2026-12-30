@@ -1068,8 +1068,32 @@ CMCC-CM2 +4.0, ECMWF-IFS +3.8, MRI-AGCM3-2 +3.0 (all clear), FGOALS-f3 +2.5 (not
 HadGEM3-GC31 no change, EC-Earth3P -2.9. Hindcasts, days 6-10 / 11-20: E3SM-ERA5/DATM -2.7 / -4.7, E3SM-DART/DART -4.1 / -8.0 m/s.
 
 **Reading.** The weak jet is a bias of the model, shared by most models, that the initial state does not cause. A 25 km
-grid would probably reduce it, but physics and tuning matter at least as much. Whether it causes the missing
-2012 ridge is open: that needs a run with the Pacific winds nudged to ERA5, or a high-resolution start.
+grid would probably reduce it, but physics and tuning matter at least as much. Holding the Pacific winds to ERA5 brings
+most of the 2012 ridge back (section 7g); that run corrects the day-to-day wind errors together with the mean jet, so it
+does not single out the jet bias.
+
+## 7g. Regional wind nudging of the 9 June start (notebook 20; since 2026-12-30)
+
+**Why.** The free 9 June 2012 starts lose the observed wave train after about 15 June (section 7f). Nudging one region at a
+time asks where the error that costs the ridge enters.
+
+**Runs.** E3SM-DART/DART from 00Z 9 June, members EN02, 03, 05, 07, 11-16; same initial states, SST and executable. U and
+V relaxed to ERA5 (6 h; 3-hourly, linear in time; levels 26-66 of 80, about 50-850 hPa) with half-weight edges at 20-70N,
+150E-145W (Pacific) or 0-65N, 60-140E (Asia), 5 degree taper. Temperature, moisture, the boundary layer and North America are
+free. Setup: `run_script/v3_hindcat_lac/README_NUDGE.md`; winds: `ERA5_PL/e3sm_l72_to_l80` of the data archive.
+
+**Method** (`util/heatwave_nudging.py`). Eddy Z500, ridge index and trough box as in section 7e and notebook 18; Tmax anomaly
+of the region against the AMIP climatology, ERA5 against its own. Nudged minus free paired by member, 5-95 % range from
+10,000 resamples of the pairs.
+
+**Results** (free / Asia / Pacific / ERA5). Ridge, 23 June-7 July: -0.5 / 19 / 28 / 40 m; ridge days 4.5 / 7.5 / 9.7 / 13;
+trough, 24 June-6 July: -15 / -34 / -49 / -49 m; Tmax, 23-28 June: 0.3 / 3.7 / 3.0 / 5.7 K, 23 June-7 July: 0.5 / 2.8 / 2.9 /
+5.9 K. All effects exclude zero but the Asia run's trough (-39 to 0 m). ERA5's climatology minus the model's is -13 m on the
+ridge index, so removing the mean bias alone would act the other way.
+
+**Reading.** The miss is mainly an error that grows upstream after the start; about half of it traces back to Asia. With a
+nearly correct onset ridge (41 of 43 m) Tmax is still 2.7 K too low, so part of the heat error is not a matter of ridge
+strength; its cause is not tested. Ten members, one start, one event.
 
 ## 8. Figures
 

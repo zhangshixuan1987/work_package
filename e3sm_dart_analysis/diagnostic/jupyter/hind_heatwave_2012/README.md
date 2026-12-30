@@ -91,6 +91,11 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     METHODS.md section 7f). *Message*: E3SMv3's jet is 6.0 m/s too weak (ERA5 26.1), as in most of CMIP6 (median
     -5.2); in the hindcasts the bias appears by days 6-10 from ERA5 and DART states alike. A 25 km grid reduces it in
     all four model families that have one (clearly in three); 100 to 50 km does not. Stands alone; run in any order.
+20. `20_compute_and_plot_nudging_test.ipynb` - the 9 June 2012 start of E3SM-DART/DART, free and with the winds held to
+    ERA5 over the North Pacific or over South and East Asia, 10 members each (`util/heatwave_nudging.py`; METHODS.md
+    section 7g). *Message*: the ridge returns, from -0.5 m to 28 m (Pacific) and 19 m (Asia) against ERA5's 40 m, so the
+    miss is mainly an error that grows upstream after 9 June. Tmax recovers only half (2.8-2.9 K against 5.9 K). Stands
+    alone. The raw output (`RUN_ROOT`, scratch) is read once; the derived fields are kept in `nudging_june9.nc`.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these
