@@ -1,5 +1,8 @@
 # Heat-wave paper: where every section and figure comes from
 
+**Since 30 December 2026 the paper is planned with eight main figures: see [`STORYLINE.md`](STORYLINE.md) and the notebooks
+`fig1_*` to `fig8_*`. The map below is the 14-figure draft, kept because it links its sections and supplement to notebooks.**
+
 The paper (JGR-Atmospheres draft, Claude Doc "E3SMv3 central U.S. heat waves: from representation to prediction")
 follows four steps: representation, prediction, the 2012 evolution and initialization. Every number in it comes
 from a notebook of `jupyter/s2s_heatwave_history` (s2s, the 1 May coupled hindcasts of 1980-2018) or
