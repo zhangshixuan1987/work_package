@@ -512,7 +512,8 @@ class HeatwaveCase:
         cfg, o = self.cfg, self.obs
 
         def p_event(a: xr.DataArray, thr: xr.DataArray) -> float:
-            hot_m = (a > thr.sel(time=a.time)).sel(time=slice(*o.window)).values    # (member, time)
+            a = a.sel(time=slice(*o.window))    # the thresholds need not cover the days after the event (June starts)
+            hot_m = (a > thr.sel(time=a.time)).values    # (member, time)
             longest = [max((e - s + 1 for s, e in runs(h)), default=0) for h in hot_m]
             return float(np.mean(np.array(longest) >= cfg.min_event_days))
 

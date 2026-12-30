@@ -573,7 +573,8 @@ def _metric_title(m: str, units: dict | None) -> str:
 
 
 def _letter(k: int) -> str:
-    return f"({chr(97 + k)})"
+    """Panel letter: (a) ... (z), then (aa), (ab), ..."""
+    return f"({'' if k < 26 else chr(96 + k // 26)}{chr(97 + k % 26)})"
 
 
 def _start_label(init) -> str:

@@ -93,7 +93,8 @@ alone:
 
 `HeatwaveSettings.start_set` (`HEATWAVE_START_SETS`): `"may"` (default, the four starts above; every result in this file)
 or `"may_june"`, which adds 4 and 9 June 2012 (same members, 61 days, to 4 and 9 August) and extends `obs_period` to
-8 August. The observed event, first episode and study period are the same for both sets (checked, CTX90 and CTM90).
+8 August. Status: complete, 20 members of all seven experiments, run and published 2026-12-30 (results in section 7i).
+The observed event, first episode and study period are the same for both sets (checked, CTX90 and CTM90).
 Outputs go to `may_june/`; the notebooks stop until every configuration of the group has its June post-processing.
 The June starts sample shorter leads (17 June, the start of the study period, is lead day 14 and 9; day 33 to 18 for
 the May starts), so report May and June separately next to the six-start pool.
@@ -1120,6 +1121,41 @@ it. Rain 9 June-7 July 79-85 mm (free 107, GPCP 44); root zone 1.8-2.0 SD too we
 **Reading.** Ridge strength does not separate the Pacific run's cool and warm phases; the displaced low and its cold air do.
 The role of shortwave depends on the reference. Land is too wet but shows no excess evaporative share in the nudged runs. These
 are errors that occur together, not causes: that needs runs with one factor changed. One start, one event, 10 members.
+
+## 7i. May against June starts (notebook 22; since 2026-12-30)
+
+The 4 and 9 June starts of all seven experiments (20 members each, 280 in all) meet 23 June-7 July at lead day 15-20,
+against 24-39 for the May starts. Measures as in 18 (ridge, trough) and 04/05 (Tmax, `amip` reference). A group value is
+the mean of its starts, each with the same weight; 90 % intervals resample members within each experiment and start, so
+the starts are fixed (`util/heatwave_starts.py`; tables `starts_means.csv`, `starts_reach.csv`, `starts_effects.csv` and
+figure `starts_may_june.pdf` in `hind_heatwave_2012_strategy/may_june/`).
+
+| mean of the seven experiments | May | June | ERA5 |
+|---|---|---|---|
+| ridge days / ridge, 23 June-7 July | 6.5 / +11.4 m | 6.0 / +7.1 m | 13 / +39.8 m |
+| upstream trough, 24 June-6 July | -10.5 m | -12.7 m | -49.2 m |
+| Tmax anomaly, 23-28 June / 23 June-7 July | +1.3 / +1.2 K | +1.1 / +0.9 K | +5.7 / +5.9 K |
+| members reaching ERA5: ridge / ridge and trough / Tmax 23 June-7 July | 56 / 11 / 1 of 560 | 22 / 3 / 0 of 280 | |
+
+| effect, 23 June-7 July | May | June |
+|---|---|---|
+| observed - free atmosphere, ridge (m) | +10.5 (+7.0 to +13.9) | +3.7 (-1.0 to +8.6) |
+| observed - free atmosphere, Tmax (K) | +0.85 (+0.57 to +1.11) | +0.25 (-0.15 to +0.65) |
+| DART - ERA5 atmosphere, ridge (m) | -0.4 (-4.5 to +3.9) | -0.7 (-5.9 to +4.4) |
+| DART - ERA5 atmosphere, Tmax (K) | -0.21 (-0.55 to +0.12) | -0.46 (-0.88 to -0.04) |
+| DART - DATM land, Tmax (K) | -0.36 (-0.69 to -0.05) | -0.18 (-0.61 to +0.24) |
+
+* A closer start does not recover the ridge or the heat, and the gain from an observed atmosphere is smaller in June
+  (ridge by 6.8 m, 0.6 to 12.5; Tmax by 0.6 K, 0.1 to 1.1). Part of that is a stronger ridge in E3SM-CLIM/CLIM from the
+  June starts (+8 against +4 m).
+* This supports the reading that the missed onset is mainly a circulation error that grows quickly after the start;
+  section 7g tests it directly.
+* Two June starts of one event, and the ridge is weaker from 9 June than from 4 June in all seven experiments.
+* The other six-start products (`may_june/`) pool six starts. Three kinds of product differ for the May starts too, by
+  design: the "common period" (from the latest start, now 9-15 June), and the bridge fits and drift bounds that pool
+  all starts. All other May values are those of the four-start products (checked on every member table).
+* DA_LND_CLIMFILL 9 June EN24 is a rerun: the first run failed on 4 August (NaN near the Antarctic coast); the rerun is
+  not bit-for-bit, so its heat-wave days differ from the first run's.
 
 ## 8. Figures
 

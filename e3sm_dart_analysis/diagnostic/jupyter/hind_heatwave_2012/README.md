@@ -6,7 +6,7 @@ the June-July 2012 central U.S. heat wave (35-45N, 105-85W land), in the May 201
 Perkins and Alexander 2013; observed event 23 June-7 July; the study period 17 June-7 July, wk 3-8, runs from the first heat episode through a below-threshold break and the onset phase to the sustained heat, `METHODS.md` section 3); the daily mean (CTM90; 27 June-7 July) is the
 sensitivity, run with `CASE_OVERRIDES={"heatwave_definition": "CTM90"}` into the `CTM90/` output subfolders
 (`METHODS.md` section 3b). `CASE_OVERRIDES={"start_set": "may_june"}` adds the 4 and 9 June 2012 starts (six starts,
-`may_june/` output subfolders; needs the June runs of every configuration, `METHODS.md` section 2). Model temperature anomalies are taken against the E3SMv3 AMIP climatology (three
+`may_june/` output subfolders; run and published 2026-12-30 for the main and the strategy sets, May against June in 22, `METHODS.md` sections 2 and 7i). Model temperature anomalies are taken against the E3SMv3 AMIP climatology (three
 members, 2001-2014 without 2012; the model's mean bias removed), since four starts allow no lead-dependent model
 climatology; the observed climatology (`none`, absolute heat) is the sensitivity. Region, boxes, event rules,
 overlap years and AMIP members are shared with `../s2s_heatwave_history` (`HEATWAVE_*` in
@@ -103,6 +103,11 @@ Each notebook reads the data it needs, computes, saves, then plots; they can run
     -3.6 K), -3.0 to -3.1 K in anomalies (-5.4 K). The Pacific run's deficit sits on 27 June-1 July, with a low and cold
     air over the east of the region, not with a weaker ridge than on 2-7 July. The cause is not tested. Run after 04-18
     and 20; the first call reads the raw output (compute node), later ones `deficit_{model,reference}.nc`.
+22. `22_compute_and_plot_may_june_starts.ipynb` - the 4 and 9 June starts against the May starts, all seven experiments
+    (`util/heatwave_starts.py`; METHODS.md section 7i). *Message*: starting at lead day 15-20 instead of 24-39 does not
+    recover the event: ridge +7 m (May +11 m, ERA5 +40 m), Tmax +0.9 K (May +1.2 K, ERA5 +5.9 K); the gain from an
+    observed atmosphere, +10 m and +0.9 K in May, is not detectable in June. Reads the `may_june/` tables of the
+    strategy tree; run after 04, 05, 14 and 18 with that group and the six starts.
 
 Background, how E3SMv3 represents heat wave onset in the 1980-2018 May-1 fully coupled S2S hindcasts:
 [`../s2s_heatwave_history`](../s2s_heatwave_history/README.md) (a different system; not used to calibrate these

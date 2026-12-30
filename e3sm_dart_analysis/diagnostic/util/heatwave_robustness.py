@@ -682,7 +682,7 @@ def plot_error_budget(cfg, eb: pd.DataFrame, windows: dict, roles: dict, styles:
 
 def plot_start_dependence(cfg, sd: pd.DataFrame, windows: dict, *, quantity: str = "T", title=None, figsize=None):
     """A, L and the total of the T anomaly by phase: each start (grey), the mean with the pooled interval (starts
-    independent, as in 16; filled) and with the start-level t interval (the four starts as the sample; open)."""
+    independent, as in 16; filled) and with the start-level t interval (the starts as the sample; open)."""
     from util.heatwave_history import _line, _lw, _marker, _panel_grid, _shared_legend, _style_panel
     names = [p for p in PHASES if f"{quantity}_{p}" in set(sd.column)]
     terms = [t for t in TERMS if t in set(sd.term)]
@@ -703,7 +703,7 @@ def plot_start_dependence(cfg, sd: pd.DataFrame, windows: dict, *, quantity: str
         _phase_ticks(ax, windows, names)
     handles = [_marker(".", "0.55", "one start", ms=8),
                _marker("o", "0.3", "mean of starts, 90 % with starts independent (members only)"),
-               _marker("o", "0.3", "mean of starts, start-level 90 % (t, 3 d.o.f.)", mfc="white")]
+               _marker("o", "0.3", f"mean of starts, start-level 90 % (t, {len(scols) - 1} d.o.f.)", mfc="white")]
     _shared_legend(fig, handles, title)
     return fig
 
