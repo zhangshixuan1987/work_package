@@ -54,9 +54,20 @@ in this folder; they read saved results only (figure 5 reads the June runs once)
   members' own events 2.2 K: E3SM is not short of heat for its ridges (figS, section 6). Nudging was tested for 2012 only.
 - **1980, 2011, 2012.** The 2012 ridge was the weakest of the mapped events, its upstream trough the deepest and its root
   zone 2.5 s.d. dry, against near normal in the others (figS, section 8).
+- **Trigger and amplifier.** Ridge and heat rise together within about two days, while the soil is dry weeks before. Dry
+  soil adds 0.4-0.5 K per s.d. at any ridge and does not come before a stronger ridge: the ridge starts the heat, dry
+  soil raises its level (say "adds to", not "amplifies the ridge"). For 23-28 June 2012: ridge 1.5 K, dryness 1.0-1.3 K,
+  2.5-2.9 of 5.5 K left. Associations, 2012 at the edge of the sample (figS_trigger_members, section 6).
+- **Why 2012 is missed.** Of 100 members started on 9 June with an observed atmosphere, 92 hold the wave train on 16-18
+  June, 9 on 19-21 June, none through 25-28 June; it goes first over East Asia, whichever analysis or land is used.
+  A failure the members share, not bad luck of some. Within the ensemble the later ridge follows no state before 22 June,
+  so the member spread cannot name the cause; the nudged runs can (figS_trigger_members, section 5).
 - **GEOS** (DeAngelis et al. 2020): the ridge is predicted from starts on or after 9 June.
 - The nudging and initialization results are for one event and do not support a general statement.
 
 ## Supplement
 
 `figS_supplementary_checks`: `figS_land_effect`, `figS_event_gaps`, `figS_event_maps` and the climatology table.
+
+`figS_trigger_members`: `figS_ridge_members` (which earlier error goes with the missing ridge) and `figS_ridge_trigger`
+(order of ridge, soil and heat; Tmax by ridge and soil).
