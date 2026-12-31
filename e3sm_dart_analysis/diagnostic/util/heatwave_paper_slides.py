@@ -51,6 +51,33 @@ def event(ctx):
     return fig
 
 
+def coupled(ctx):
+    """Tmax of summer 2012 in the coupled forecasts from 1 May (deg C, no bias removed): members, ensemble mean and the
+    model's own 90th percentile, with ERA5 and its own; percentiles depend on lead and leave 2012 out."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    h, K = ctx.hist, 273.15
+    obs, ref = h.obs()["TREFHT"].sel(year=2012) - K, h.reference().sel(year=2012)
+    time = pd.Timestamp(f"2012-{ctx.s2s.init_month:02d}-01") + pd.to_timedelta(np.arange(obs.sizes["day"]), unit="D")
+    thr = ref.obs_thr_TREFHT - K
+    fig, axes = _new(8.6, 8.4, 2, 1, sharex=True, sharey=True)
+    for ax, g, letter in zip(axes, P.SOURCES, "ab"):
+        c, x = P.S2S_COLORS[g], h.model()[g]["TREFHT"].sel(year=2012) - K
+        x = x.dropna("member", how="all")
+        _event_days(ax, [1, 15])
+        ax.fill_between(time, thr, obs, where=obs > thr, interpolate=True, color="k", alpha=0.18, lw=0)
+        ax.plot(time, x.transpose("day", "member"), color=c, lw=0.9, alpha=0.4)
+        ax.plot(time, thr, color="k", lw=2, ls="--"), ax.plot(time, ref.model_thr_TREFHT.sel(source=g) - K, color=c, lw=2.2, ls="--")
+        ax.plot(time, x.mean("member"), color=c, lw=3), ax.plot(time, obs, color="k", lw=2.6)
+        ax.set_title(f"({letter}) {ctx.labels[g]}"), ax.set_ylabel("Tmax (°C)")
+    axes[0].set_xlim(time[0], time[-1])
+    line = lambda c, lab, **k: Line2D([], [], color=c, label=lab, **{"lw": 2.6, **k})
+    fig.legend(handles=[line("k", "ERA5"), line("k", "ERA5 90th percentile", ls="--", lw=2), Patch(color="k", alpha=0.18, lw=0, label="ERA5 above its 90th percentile"),
+                        line(GREY, "E3SM mean (panel color)", lw=3), line(GREY, "E3SM 90th percentile", ls="--", lw=2.2), line(GREY, "E3SM members", lw=0.9)],
+               loc="outside lower center", ncols=2, fontsize=12.5, frameon=False)
+    return fig
+
+
 def length(ctx):
     """Length of heat waves (paper figure 2a)."""
     ev, k = ctx.hist.events(), np.arange(3, 15)
@@ -273,7 +300,7 @@ def cover(ctx):
     return fig
 
 
-FIGURES = dict(event=event, length=length, skill=skill, trough=trough, dart=dart, starts=starts, wave_train=wave_train, sectors=sectors, nudging_maps=nudging_maps,
+FIGURES = dict(event=event, coupled=coupled, length=length, skill=skill, trough=trough, dart=dart, starts=starts, wave_train=wave_train, sectors=sectors, nudging_maps=nudging_maps,
                nudging_series=nudging_series, soil=soil, land=land, land_tmax=land_tmax, regions=regions, events=events, cover=cover)
 
 
