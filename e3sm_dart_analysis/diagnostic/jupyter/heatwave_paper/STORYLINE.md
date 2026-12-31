@@ -41,13 +41,22 @@ in this folder; they read saved results only (figure 5 reads the June runs once)
 - **Asia against Pacific.** Paired over 23 June-7 July the Pacific run's ridge is 9 m stronger (4 to 15 m); Tmax does not
   differ (0.1 K, -1.0 to 1.0 K). Do not rank the regions for heat.
 - **4 June start.** Same settings as the 9 June runs (namelists, DART case, land, SST, executable); used in figure 5.
-- **Two climatologies in figure 7.** ERA5's ridge of 23-28 June 2012 is 39 m against 2001-2014 and 34 m against
-  1980-2018, worth about 0.3 K.
-- **Land.** No run has corrected land from 9 June, so the cost of the wet root zone in Tmax is not known. A free and a
-  Pacific-nudged run from 9 June with drier land would test it.
+- **Two climatologies in figure 7.** ERA5's ridge of 23-28 June 2012 is 39 m in the 2012 set (interpolated monthly means)
+  and 34 m in the coupled set (daily means smoothed over 15 days); the years are not the cause. With the Tmax anomalies
+  (5.7 and 5.5 K) the shifts cancel. With 2001-2014 for all, 2012 keeps rank 1 (figS, section 7).
+- **Land.** With the same DART atmosphere, DART land (root zone 1.3 s.d. drier in week 1) is 0.9 K warmer over days 1-14,
+  but shows no effect during the event (-0.1 K, -0.6 to 0.3 on 23-28 June), when the soil difference has mostly faded.
+  Scaled to the dryness the nudged runs lack: 0.7-1.5 K of the 3 K missing, an estimate and not a result (figS, section 5).
+- **A run with drier land** from 9 June would test it. With 20 members the event-mean Tmax difference of two free runs is
+  known to about 1 K only, so ten free members are too few; nudge the winds in both runs of the pair, over North America
+  too, so that they differ in land alone.
+- **Not only 2012.** At the observed ridge ERA5's 29 events are 1.6 K hotter than the coupled members (1.2 to 2.0), the
+  members' own events 2.2 K: E3SM is not short of heat for its ridges (figS, section 6). Nudging was tested for 2012 only.
+- **1980, 2011, 2012.** The 2012 ridge was the weakest of the mapped events, its upstream trough the deepest and its root
+  zone 2.5 s.d. dry, against near normal in the others (figS, section 8).
 - **GEOS** (DeAngelis et al. 2020): the ridge is predicted from starts on or after 9 June.
-- One event does not support a general statement.
+- The nudging and initialization results are for one event and do not support a general statement.
 
-## Not made yet
+## Supplement
 
-Maps of Z500 anomalies for 1980 and 2011 beside 2012 (optional, supplement).
+`figS_supplementary_checks`: `figS_land_effect`, `figS_event_gaps`, `figS_event_maps` and the climatology table.

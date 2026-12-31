@@ -172,13 +172,13 @@ def phase_budget(mem: pd.DataFrame, obs: pd.Series) -> pd.DataFrame:
 # ----------------------------------------------------------------------
 # Figure 5: start date
 # ----------------------------------------------------------------------
-def june_series(ctx) -> xr.Dataset:
-    """Daily ridge and Tmax (anomaly and minus ERA5) of the 4 and 9 June starts of E3SM-DART/DART, 20 members."""
+def june_series(ctx, config: str = FREE) -> xr.Dataset:
+    """Daily ridge and Tmax (anomaly and minus ERA5) of the 4 and 9 June starts of ``config`` (E3SM-DART/DART), 20 members."""
     case, cfg, p = ctx.case, ctx.cfg, ctx.cfg.paths
     kw = dict(observation_root=p.observation_root, amip_root=p.amip_root, amip_cases=cfg.amip_cases, land_support_dir=p.land_support_dir)
     days = pd.date_range(*cfg.precursor_days)
-    k, names = cfg.precursor_coarsen, case.members[FREE]
-    read = lambda v, box: model_box(FREE, cfg.season, v, names, box, n_days=40, data_root=p.input_data_root, workers=cfg.workers,
+    k, names = cfg.precursor_coarsen, case.members[config]
+    read = lambda v, box: model_box(config, cfg.season, v, names, box, n_days=40, data_root=p.input_data_root, workers=cfg.workers,
                                     land_support_dir=p.land_support_dir, inits=[np.datetime64(i, "D") for i in JUNE_STARTS])
     cz = climatologies("Z500", *cfg.obs_period, case.years, cfg.precursor_box, **kw).sel(time=days)
     ct = climatologies("TREFHTMX", *cfg.obs_period, case.years, cfg.map_box, **kw).sel(time=days)
