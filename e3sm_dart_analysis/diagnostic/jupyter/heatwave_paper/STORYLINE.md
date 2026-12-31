@@ -71,3 +71,8 @@ in this folder; they read saved results only (figure 5 reads the June runs once)
 
 `figS_trigger_members`: `figS_ridge_members` (which earlier error goes with the missing ridge) and `figS_ridge_trigger`
 (order of ridge, soil and heat; Tmax by ridge and soil).
+
+## Slides
+
+`sample_figure/slide_figures.ipynb`: one- and two-panel versions with large text for talks, saved as `slide_*.png` in the
+figure folder of the paper (`util/heatwave_paper_slides.py`). Run the figure notebooks first.
