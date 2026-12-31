@@ -19,7 +19,7 @@ INK, HOT, GREY = "#22272e", "#d9541e", "0.5"
 STYLE = {"font.family": "sans-serif", "font.sans-serif": ["Arial", "Liberation Sans", "DejaVu Sans"], "font.size": 15, "axes.titlesize": 16, "axes.labelsize": 15,
          "xtick.labelsize": 14, "ytick.labelsize": 14, "legend.fontsize": 14, "text.color": INK, "axes.labelcolor": INK, "xtick.color": INK,
          "ytick.color": INK, "axes.edgecolor": INK, "axes.titlelocation": "left", "axes.grid": True, "grid.color": "0.9", "axes.axisbelow": True}
-RUNS = ((P.FREE, "Free"), (P.ASIA, "Asian winds corrected"), (P.PAC, "Pacific winds corrected"))
+RUNS = ((P.FREE, "Free"), (P.ASIA, "Asian winds nudged"), (P.PAC, "Pacific winds nudged"))
 _DAY0, _DAY1 = (pd.Timestamp(d) for d in P.EVENT)
 
 
@@ -209,6 +209,40 @@ def land(ctx):
     return fig
 
 
+def regions(ctx):
+    """Nudged regions and the ridge and Tmax boxes (paper figure 1c)."""
+    import cartopy.crs as ccrs
+    import cartopy.feature as cf
+    import matplotlib.pyplot as plt
+    pc = ccrs.PlateCarree()
+    fig, ax = _new(8.4, 3.5, subplot_kw=dict(projection=ccrs.PlateCarree(central_longitude=180)))
+    ax.add_feature(cf.LAND, color="0.93"), ax.coastlines(lw=0.7, color="0.45")
+    for c, lab in ((P.ASIA, "Asian\nwinds"), (P.PAC, "Pacific\nwinds")):
+        (s, n), (w, e) = HN.WINDOWS[c]["lat"], HN.WINDOWS[c]["lon"]
+        ax.add_patch(plt.Rectangle((w, s), e - w, n - s, transform=pc, color=HN.COLORS[c], alpha=0.35, lw=0))
+        P._box(ax, HN.WINDOWS[c], pc, color=HN.COLORS[c], lw=2.8)
+        ax.text((w + e) / 2, (s + n) / 2, lab, transform=pc, ha="center", va="center", weight="bold", fontsize=17)
+    P._box(ax, ctx.cfg.ridge_box, pc, color="k", lw=2.6), P._box(ax, ctx.cfg.region, pc, color=HOT, lw=2.6)
+    ax.text(265, 52.5, "Ridge", transform=pc, ha="center", va="bottom", weight="bold"), ax.text(265, 32.5, "Tmax", transform=pc, ha="center", va="top", weight="bold", color=HOT)
+    ax.set_extent([50, 310, -3, 75], crs=pc), ax.set_aspect("auto"), ax.grid(False)
+    return fig
+
+
+def land_tmax(ctx):
+    """DART minus free-running land in Tmax only (figure S1b)."""
+    e = pd.read_csv(ctx.data_dir / "figS_land_effect.csv")
+    e = e[e.quantity == "Tmax"]
+    fig, ax = _new(6.4, 4.7)
+    for i, k in enumerate(("days 1-7", "days 8-14", "days 15-21", "23-28 June", "29 June-7 July")):
+        g = e[e.window == k]
+        o, z = g[g.start != "all starts"].difference, g[g.start == "all starts"].iloc[0]
+        ax.plot(np.full(len(o), i - 0.15), o, "o", color="0.7", ms=7, label="one start" if i == 0 else None)
+        _bar(ax, i + 0.12, z.difference, z.lo, z.hi, HOT, label="mean of six starts" if i == 0 else None)
+    ax.axhline(0, color=INK, lw=1.4), ax.set_xticks(range(5), ["Days\n1–7", "Days\n8–14", "Days\n15–21", "23–28\nJune", "29 June–\n7 July"])
+    ax.set_ylabel("Tmax difference (K)"), ax.set_title("DART land minus free-running land"), ax.legend(fontsize=12.5)
+    return fig
+
+
 def events(ctx):
     """Heat of ERA5's 29 events above the coupled members at the same ridge (figure S2a)."""
     g = pd.read_csv(ctx.data_dir / "figS_event_gaps.csv")
@@ -240,7 +274,7 @@ def cover(ctx):
 
 
 FIGURES = dict(event=event, length=length, skill=skill, trough=trough, dart=dart, starts=starts, wave_train=wave_train, sectors=sectors, nudging_maps=nudging_maps,
-               nudging_series=nudging_series, soil=soil, land=land, events=events, cover=cover)
+               nudging_series=nudging_series, soil=soil, land=land, land_tmax=land_tmax, regions=regions, events=events, cover=cover)
 
 
 def draw(ctx, folder, names=None, *, dpi: int = 200) -> dict:
