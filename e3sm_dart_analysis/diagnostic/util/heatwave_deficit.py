@@ -151,7 +151,7 @@ def _reference(job):
 
 def _ceres(job):
     root, cfg, year, start, end = job
-    with xr.open_dataset(Path(root) / f"CERES_SYN1deg/1x1/daily/CERES_SYN1deg.daily.{year}0501-{year}0831.nc") as d:
+    with xr.open_dataset(Path(root) / f"CERES_EBAF/1x1/daily/CERES_SYN1deg.daily.{year}0501-{year}0831.nc") as d:
         d = d[["FSDS", "FSDSC"]].sel(time=slice(f"{year}{start[4:]}", f"{year}{end[4:]}")).load()
     w = _mask_weights(cfg, d.lat.values, d.lon.values)
     return np.array([region_mean(d[v], w).values for v in ("FSDS", "FSDSC")])

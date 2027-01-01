@@ -425,11 +425,11 @@ def plot_synthesis(cfg, res: pd.DataFrame, brk: pd.DataFrame, configs, *, contro
 # --------------------------------------------------------------------------
 # Satellite check of the observed shortwave anomaly (step 4)
 # --------------------------------------------------------------------------
-CERES_FILE = "CERES_EBAF/raw_data/CERES_EBAF_Ed4.1_Subset_200003-202112.nc"   # relative to the observation root
+CERES_FILE = "CERES_EBAF/raw_data/monthly/CERES_EBAF_Ed4.1_Subset_200003-202112.nc"   # relative to the observation root
 CERES_VARIABLES = {"all": "sfc_sw_down_all_mon", "clear": "sfc_sw_down_clr_t_mon"}
 ERA5_DAILY = "ERA5/1x1/daily/ERA5.daily.en00.{var}.{year}01-{year}12.nc"
 ERA5_VARIABLES = {"all": "FSDS", "clear": "FSDSC"}
-CERES_DAILY = "CERES_SYN1deg/1x1/daily/CERES_SYN1deg.daily.{year}*.nc"   # SYN1deg-Day Ed4B, 1 May-31 Aug
+CERES_DAILY = "CERES_EBAF/1x1/daily/CERES_SYN1deg.daily.{year}*.nc"   # SYN1deg-Day Ed4B, 1 May-31 Aug
 CERES_DAILY_VARIABLES = {"all": "FSDS", "clear": "FSDSC"}
 SKY_LABELS = {"all": "all-sky", "clear": "clear-sky", "cloud": "cloud effect (all minus clear)"}
 
@@ -672,7 +672,7 @@ def clear_sky_check(observation_root, land_support_dir, region: dict, *, years=(
         with xr.open_dataset(f) as ds:
             missing = [v for v in CLEAR_SKY_VARIABLES.values() if v not in ds]
             if missing:
-                raise KeyError(f"{f.name} lacks {missing}: rebuild with CERES_SYN1deg/scripts/syn1deg_daily.py --force")
+                raise KeyError(f"{f.name} lacks {missing}: rebuild with CERES_EBAF/scripts/process_syn1deg_daily.py --force")
             if w is None:
                 w = region_weights(region_masks([region], ds.lat.values, ds.lon.values,
                                                 land_support_dir=land_support_dir).isel(region=0, drop=True))

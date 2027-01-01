@@ -844,7 +844,7 @@ per start and member), and the Bowen ratio. Pathway to test, not to assume: soil
   May 0.96, July 0.94); June 2012 is the sunniest June of 2001-2018 in both, +29 W m-2 in ERA5 against +32 in CERES
   (May +27 / +28, July +15 / +13), nearly all of it cloud (clear-sky +4.6 / +6.2, cloud effect +25 / +26 W m-2).
   ERA5 is 5-6 W m-2 brighter than CERES in the mean, which cancels in anomalies. *Daily* (CERES SYN1deg-Day Ed4B,
-  1 May-31 August 2001-2018, `CERES_SYN1deg/1x1/daily` in the reference archive): the daily anomalies agree
+  1 May-31 August 2001-2018, `CERES_EBAF/1x1/daily` in the reference archive): the daily anomalies agree
   (r = 0.95 all-sky, 0.96 cloud effect, 0.73 clear-sky; RMSE 10.5 W m-2; 2012 alone r = 0.93). On the onset phase
   ERA5 is brighter than CERES: 23-28 June +44 against +38 W m-2 (cloud effect +36 / +31, clear-sky +7.4 / +6.8)
   [27 June-4 July: +34.5 against +21; cloud effect +31 / +28, clear-sky +3.5 / -7.1]. After the onset phase CERES has
