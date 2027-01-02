@@ -12,7 +12,7 @@ use cached workflow products where available; see each notebook for its inputs a
 | Question | Figure | Notebook | Answer |
 |---|---|---|---|
 | Design | 1 | [fig_amip_exp_design.ipynb](fig_amip_exp_design.ipynb) | Event of 23 June-7 July 2012; which run tests which error |
-| 1. Can E3SM make and predict heat waves? | 2 | [fig_hist_statistic_skill.ipynb](fig_hist_statistic_skill.ipynb) | Realistic length and number, peaks 1.1-1.2 K too warm; no detectable skill from 1 May |
+| 1. Can E3SM make and predict heat waves? | 2 | [fig_hist_statistic_skill.ipynb](fig_hist_statistic_skill.ipynb) | Realistic length and number, peaks 1.1-1.2 K too warm; no detectable skill from 1 May; additional event-characteristics comparison |
 | | 3 | [fig_hist_circulation_persist.ipynb](fig_hist_circulation_persist.ipynb) | Observed sequence of circulation; a trough like that of 2012 is within the model's range |
 | 2. Which circulation errors cost the 2012 forecast? | 4 | [fig_amip_init_effect.ipynb](fig_amip_init_effect.ipynb) | DART removes most of the early Tmax error, 11-13 % during the event; 27-30 % of the ridge error |
 | | 5 | [fig_amip_start_date.ipynb](fig_amip_start_date.ipynb) | A later start does not help; 9 June has the largest error |

@@ -595,29 +595,109 @@ def plot_coverage_climatology(cfg, coverage: pd.DataFrame, indices: pd.DataFrame
     return fig
 
 
+def regional_cell_skill(cs: xr.Dataset, ref: xr.Dataset, *, scores=("ACC", "MSSS")) -> xr.DataArray:
+    """Cosine-latitude mean cell skill by climate region, using cells valid for every source."""
+    from util.heatwave_grid_skill import CLIMATE_REGIONS
+
+    values = cs.skill.sel(cell=ref.cell, score=list(scores)).transpose("source", "stat", "score", "cell")
+    region = ref.cell_region.values
+    weights = np.cos(np.deg2rad(ref.cell_lat.values))
+    if np.any(~np.isfinite(weights)) or np.any(weights <= 0):
+        raise ValueError("Climate-region cells must have finite, positive area weights.")
+    if np.any(~np.isfinite(region)) or np.any(region != np.floor(region)) or np.any(
+            (region < -1) | (region >= len(CLIMATE_REGIONS))):
+        raise ValueError("Reference contains an unknown climate-region index.")
+    result = np.full((*values.shape[:-1], len(CLIMATE_REGIONS)), np.nan)
+    for i in range(len(CLIMATE_REGIONS)):
+        for j in range(values.sizes["stat"]):
+            for k in range(values.sizes["score"]):
+                v = values.values[:, j, k, :]
+                valid = (region == i) & np.isfinite(v).all(axis=0)
+                if valid.any():
+                    result[:, j, k, i] = np.average(v[:, valid], axis=1, weights=weights[valid])
+    return xr.DataArray(result, dims=("source", "stat", "score", "region"),
+                        coords={"source": values.source, "stat": values.stat, "score": values.score,
+                                "region": list(CLIMATE_REGIONS)})
+
+
 def plot_cell_skill(cs: xr.Dataset, ref: xr.Dataset, labels: dict, *, scores=("ACC", "MSSS"), title=None,
-                    figsize=None):
-    """Rows: sources; columns: each score and local statistic; one colour bar. Each panel gives its central-U.S.
-    mean (cell-weighted; magenta outline)."""
+                    figsize=None, regional_summary=False, source_colors=None):
+    """Plot cell skill; optionally replace central-U.S. annotations with climate-region summaries."""
+    import matplotlib.pyplot as plt
     from util.fcst_init_plotting import fs
-    from util.heatwave_grid_skill import _map_title, _states
+    from util.heatwave_grid_skill import _map_title, _region_lines, _states
+    from util.heatwave_history import COLORS, _box_colors
+
     srcs = list(cs.source.values)
     ncol = len(cs.stat) * len(scores)
-    fig, axes = _map_figure(len(srcs), ncol, figsize)
+    if regional_summary:
+        summary = regional_cell_skill(cs, ref, scores=scores)
+        colors = COLORS if source_colors is None else source_colors
+        missing_colors = [s for s in srcs if s not in colors]
+        if missing_colors:
+            raise ValueError(f"No colors configured for sources: {missing_colors}")
+        bar_colors = {s: _box_colors(colors[s]) for s in srcs}
+        fig, axes = plt.subplots(len(srcs) + 1, ncol, squeeze=False, layout="constrained",
+                                 gridspec_kw={"height_ratios": [1] * len(srcs) + [1]},
+                                 figsize=figsize or (4.8 * ncol, 2.8 * len(srcs) + 3.6))
+        fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.02)
+    else:
+        fig, axes = _map_figure(len(srcs), ncol, figsize)
     st = _states()
+    boundaries = _region_lines(st) if regional_summary else None
     w = ref.cell_weight.values
     for r, s in enumerate(srcs):
         for i, sc in enumerate(scores):
             for k, stt in enumerate(cs.stat.values):
-                v = cs.skill.sel(source=s, stat=stt, score=sc).values
-                cm = np.nansum(v * w) / np.sum(np.where(np.isfinite(v), w, 0))
+                v = cs.skill.sel(source=s, stat=stt, score=sc, cell=ref.cell).values
+                note = None
+                if not regional_summary:
+                    cm = np.nansum(v * w) / np.sum(np.where(np.isfinite(v), w, 0))
+                    note = f"central U.S. {cm:+.2f}"
                 c = i * len(cs.stat) + k
                 pc = _map_panel(axes[r, c], st, ref, v, "RdBu_r", (-0.6, 0.6),
-                                f"({chr(97 + r)}{c + 1}) {labels.get(s, s)}: {sc}", f"central U.S. {cm:+.2f}",
-                                right_title=stt)
-    cb = fig.colorbar(pc, ax=axes.ravel().tolist(), shrink=0.8, pad=0.01, aspect=25)
-    cb.set_label("skill score", fontsize=fs("label") * 0.8)
-    cb.ax.tick_params(labelsize=fs("tick") * 0.8)
+                                f"({chr(97 + r)}{c + 1}) {labels.get(s, s)}: {sc}", note,
+                                right_title=stt, show_central=not regional_summary, region_boundaries=boundaries)
+    cb = fig.colorbar(pc, ax=axes[:len(srcs)].ravel().tolist(), shrink=0.8, pad=0.01, aspect=25)
+    colorbar_scale = 1.0 if regional_summary else 0.8
+    cb.set_label("skill score", fontsize=fs("label") * colorbar_scale)
+    cb.ax.tick_params(labelsize=fs("tick") * colorbar_scale)
+    if regional_summary:
+        x = np.arange(summary.sizes["region"])
+        slot = 0.76 / len(srcs)
+        for i, sc in enumerate(scores):
+            for k, stt in enumerate(cs.stat.values):
+                c = i * len(cs.stat) + k
+                ax = axes[-1, c]
+                ax.set_box_aspect(axes[0, c].get_data_ratio() * axes[0, c].get_aspect())
+                for j, s in enumerate(srcs):
+                    v = summary.sel(source=s, stat=stt, score=sc).values
+                    offset = (j - (len(srcs) - 1) / 2) * slot
+                    face, edge = bar_colors[s]
+                    ax.bar(x + offset, v, width=slot * 0.76, color=face, edgecolor=edge, linewidth=0.8,
+                           label=labels.get(s, s), zorder=3)
+                    for row in np.flatnonzero(~np.isfinite(v)):
+                        ax.annotate("n/a", (x[row] + offset, 0), xytext=(0, 3), textcoords="offset points",
+                                    ha="center", rotation=90, fontsize=fs("tick") * 0.65)
+                ax.axhline(0, color="0.35", lw=0.8, zorder=2)
+                ax.set_xticks(x, summary.region.values, rotation=60, ha="right", rotation_mode="anchor")
+                ax.set_title(f"({chr(97 + len(srcs))}{c + 1}) {sc}: {stt}",
+                             loc="left", fontsize=fs("title") * 0.8)
+                ax.set_title("area-weighted mean", loc="right", fontsize=fs("title") * 0.7)
+                ax.tick_params(axis="y", labelsize=fs("tick") * 0.9)
+                ax.tick_params(axis="x", length=0, pad=5, labelsize=fs("tick") * 0.85)
+                ax.set_axisbelow(True)
+                ax.grid(axis="y", color="0.88", linewidth=0.6)
+            # Keep each score's HWF and HWN panels on the same scale.
+            score_axes = axes[-1, i * len(cs.stat):(i + 1) * len(cs.stat)]
+            lo = min(ax.get_ylim()[0] for ax in score_axes)
+            hi = max(ax.get_ylim()[1] for ax in score_axes)
+            if i == 0:
+                hi += 0.5 * (hi - lo)
+            for ax in score_axes:
+                ax.set_ylim(lo, hi)
+        axes[-1, 0].legend(loc="upper left", fontsize=fs("legend") * 0.8, framealpha=0.95,
+                           handlelength=1.2, borderpad=0.35, labelspacing=0.3)
     _map_title(fig, title)
     return fig
 
@@ -1084,14 +1164,18 @@ def _map_figure(nrow, ncol, figsize, *, map_width=4.3, extra_height=0.0):
     return fig, axes
 
 
-def _map_panel(ax, st, ref, vals, cmap, lim, title, note, *, right_title=""):
+def _map_panel(ax, st, ref, vals, cmap, lim, title, note, *, right_title="", show_central=True,
+               region_boundaries=None):
     from util.fcst_init_plotting import fs
     from util.heatwave_history import _lw
     lon, lat = grid_coords(ref)
-    cen = np.nan_to_num(to_map(ref, (ref.cell_weight.values > 0).astype(float)))
     pc = ax.pcolormesh(lon, lat, to_map(ref, vals), cmap=cmap, vmin=lim[0], vmax=lim[1], shading="nearest")
     st.boundary.plot(ax=ax, color="0.55", lw=_lw(0.4))
-    ax.contour(lon, lat, cen, levels=[0.5], colors="m", linewidths=_lw(1.6))
+    for boundary in region_boundaries or ():
+        boundary.plot(ax=ax, color="0.15", lw=_lw(0.9))
+    if show_central:
+        cen = np.nan_to_num(to_map(ref, (ref.cell_weight.values > 0).astype(float)))
+        ax.contour(lon, lat, cen, levels=[0.5], colors="m", linewidths=_lw(1.6))
     _conus(ax)
     ax.set_title(title, fontsize=fs("title") * 0.8, loc="left")
     ax.set_title(right_title, fontsize=fs("title") * 0.8, loc="right")
