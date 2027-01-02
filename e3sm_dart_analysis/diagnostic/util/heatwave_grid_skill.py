@@ -637,9 +637,9 @@ def _region_lines(st):
     return [st[st.name.isin(states)].dissolve().boundary for states in CLIMATE_REGIONS.values()]
 
 
-def _grid_panel(ax, st, regions, lon, lat, v, cmap, lim, title, note):
+def _grid_panel(ax, st, regions, lon, lat, v, cmap, lim, title, source_label, note):
     """One CONUS map in the style of the heat-wave map figures: states thin grey, climate regions black, no
-    ticks, left title, ``note`` boxed in the lower left."""
+    ticks, panel title at left, source at right, ``note`` boxed in the lower left."""
     from util.fcst_init_plotting import fs
     from util.heatwave_history import _lw, _panel_title
     from util.heatwave_local import _conus
@@ -649,6 +649,7 @@ def _grid_panel(ax, st, regions, lon, lat, v, cmap, lim, title, note):
         b.plot(ax=ax, color="k", lw=_lw(0.9))
     _conus(ax)
     ax.set_title(_panel_title(title), fontsize=fs("title") * 0.8, loc="left")
+    ax.set_title(source_label, fontsize=fs("title") * 0.8, loc="right")
     if note:
         ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.2))
@@ -663,13 +664,17 @@ def _colorbar(fig, pc, axes, label, **kw):
     return cb
 
 
+def _map_title(fig, title):
+    from util.fcst_init_plotting import fs
+    from util.heatwave_history import _HOSTS
+    if title and not (_HOSTS and fig is _HOSTS[-1].fig):
+        fig.suptitle(title, fontsize=fs("suptitle"))
+
+
 def plot_coupling_maps(cpl: xr.Dataset, summ: pd.DataFrame, labels: dict, *, title=None, figsize=None):
     """Rows ERA5 / ERA5-Land and each source (member mean), columns the two coupling indices, one colour bar per
     column. Each panel gives its CONUS mean; model panels also the CONUS pattern correlation with ERA5 and the mean
     bias."""
-    from matplotlib.lines import Line2D
-    from util.fcst_init_plotting import fs
-    from util.heatwave_history import _lw, _shared_legend
     from util.heatwave_local import _map_figure
     st = _states()
     regions = _region_lines(st)
@@ -687,13 +692,11 @@ def plot_coupling_maps(cpl: xr.Dataset, summ: pd.DataFrame, labels: dict, *, tit
             note = f"CONUS {r['mean']:.2f}" + (f" {unit}" if unit else "")
             if s != OBS_LABEL:
                 note += f"; r = {r.pattern_r:.2f}, bias {r.bias:+.2f}"
+            source_label = "ERA5 / ERA5-Land" if s == OBS_LABEL else f"{labels.get(s, s)} (member mean)"
             pc = _grid_panel(axes[i, j], st, regions, lon, lat, vals[i], "BrBG_r", lim,
-                             f"({chr(97 + i * len(COUPLING) + j)}) {COUPLING_SHORT[c]}", note)
+                             f"({chr(97 + i * len(COUPLING) + j)}) {COUPLING_SHORT[c]}", source_label, note)
         _colorbar(fig, pc, axes[:, j], unit or "-corr(EF, T)", location="bottom", shrink=0.8, pad=0.01, aspect=30)
-    for i, s in enumerate(srcs):
-        axes[i, 0].set_ylabel("ERA5 / ERA5-Land" if s == OBS_LABEL else f"{labels.get(s, s)}\n(member mean)",
-                              fontsize=fs("label") * 0.8)
-    _shared_legend(fig, [Line2D([], [], color="k", lw=_lw(1.6), label="climate regions")], title)
+    _map_title(fig, title)
     return fig
 
 
@@ -731,9 +734,6 @@ def plot_coupling_regions(summ: pd.DataFrame, labels: dict, *, title=None, figsi
 def plot_grid_maps(cfg, gs: xr.Dataset, labels: dict, *, target: str = "hot_days", title=None, figsize=None):
     """Per-cell ACC of ``target``: rows the sources, columns raw and detrended; one colour bar; climate-region
     outlines; each panel gives its CONUS cell mean."""
-    from matplotlib.lines import Line2D
-    from util.fcst_init_plotting import fs
-    from util.heatwave_history import _lw, _shared_legend
     from util.heatwave_local import _map_figure
     st = _states()
     regions = _region_lines(st)
@@ -746,10 +746,9 @@ def plot_grid_maps(cfg, gs: xr.Dataset, labels: dict, *, target: str = "hot_days
             v = np.where(inside, gs.acc.sel(source=s, target=target, trend=trend).values, np.nan)
             pc = _grid_panel(axes[i, j], st, regions, lon, lat, v, "RdBu_r", (-0.6, 0.6),
                              f"({chr(97 + i)}{j + 1}) ACC{'' if trend == 'raw' else ' detrended'}",
-                             f"CONUS cell mean {np.nanmean(v):.2f}")
-        axes[i, 0].set_ylabel(labels.get(s, s), fontsize=fs("label") * 0.8)
+                             labels.get(s, s), f"CONUS cell mean {np.nanmean(v):.2f}")
     _colorbar(fig, pc, axes.ravel(), f"ACC, June-July {TARGETS[target]}", shrink=0.8, pad=0.01, aspect=25)
-    _shared_legend(fig, [Line2D([], [], color="k", lw=_lw(1.6), label="climate regions")], title)
+    _map_title(fig, title)
     return fig
 
 

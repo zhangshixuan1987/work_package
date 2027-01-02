@@ -285,9 +285,9 @@ Part 3, the 2012 case:
 
 ## `heatwave_paper/`
 
-The redesigned paper has eight main figures, one notebook each: `fig1_experiment_design`, `fig2_realism_skill`, `fig3_circulation_persistence`, `fig4_dart_effect_by_phase`, `fig5_start_date`, `fig6_nudging`, `fig7_heat_against_ridge`, `fig8_processes`. They read the saved results of `s2s_heatwave_history` and `hind_heatwave_2012` and share `util/heatwave_paper.py`; `figS_supplementary_checks` tests their open points (land, all events, climatology, 1980 and 2011; `util/heatwave_paper_checks.py`), and `figS_trigger_members` asks whether the ridge starts or strengthens the heat and where the June 2012 starts lose it (`util/heatwave_paper_trigger.py`). `sample_figure/slide_figures` draws simplified versions for slides (`util/heatwave_paper_slides.py`). Questions, settings and answers are in [`heatwave_paper/STORYLINE.md`](heatwave_paper/STORYLINE.md).
+The paper notebooks and their questions, settings and results are listed in [`heatwave_paper/STORYLINE.md`](heatwave_paper/STORYLINE.md). They use products from `s2s_heatwave_history` and `hind_heatwave_2012`, with additional ERA5 event, local-skill and coupling diagnostics. The supplement notebooks examine open points and ridge triggering; `sample_figure/slide_figures` draws simplified versions for slides.
 
-The earlier 14-figure draft: figures of the heat-wave paper that are not single products of one analysis notebook: `01_plot_paper_figures.ipynb` draws Figure 1, the storyline graphic (`util/heatwave_storyline.py`), and composes Figures 4 (s2s 23, 13), 5 (s2s 34), 6 (s2s 14, 24), 7 (hind 01, s2s 30), 8 (s2s 32), 11 (hind 04) and 12 (hind 16, 14, 18) from the cached products with `heatwave_history.compose_figure`; nothing is recomputed. [`heatwave_paper/PAPER_MAP.md`](heatwave_paper/PAPER_MAP.md) lists the notebook behind every section and figure of the paper. Outputs `figure/heatwave_paper/`.
+For the earlier 14-figure draft, `01_plot_paper_figures.ipynb` retains the storyline and composed diagnostics; its input cell prepares all products and can compute additional diagnostics. The earlier section and figure map is preserved in the same [storyline document](heatwave_paper/STORYLINE.md#earlier-14-figure-draft-provenance). Outputs are under `figure/heatwave_paper/`.
 
 ## `hind_ic_test/`
 

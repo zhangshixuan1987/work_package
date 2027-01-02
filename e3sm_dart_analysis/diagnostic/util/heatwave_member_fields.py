@@ -887,10 +887,8 @@ def plot_maps(cfg, fields: xr.Dataset, groups, ref: dict, *, title: str, tmax: f
             ax.set_extent([float(lon.min()) + 15, float(lon.max()) - 15, float(lat.min()) + 2, float(lat.max())], pc)
             if r == 0:
                 ax.set_title(f"{cname}: {days[a0].strftime('%d %b')}-{days[a1 - 1].strftime('%d %b')}",
-                             fontsize="medium")
-            if c == 0:
-                ax.text(-0.04, 0.5, name, transform=ax.transAxes, rotation=90, ha="right", va="center",
-                        fontsize="small")
+                             fontsize="medium", loc="left")
+            ax.set_title(name, fontsize="small", loc="right")
     cax = fig.add_subplot(gs[:, -1])
     fig.colorbar(im, cax=cax, label="T2m anomaly (K)")
     fig.suptitle(title, y=0.99)

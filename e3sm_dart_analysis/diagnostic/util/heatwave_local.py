@@ -444,24 +444,31 @@ def _cmean(ref, v):
     return float(np.nansum(np.where(w > 0, v, 0) * w) / w.sum()) if w.sum() else np.nan
 
 
+def _central_note(ax, note):
+    from util.fcst_init_plotting import fs
+    from util.heatwave_history import _lw
+    ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
+            bbox=dict(facecolor="white", edgecolor="m", linewidth=_lw(0.8), alpha=0.8, pad=1.2))
+
+
 def plot_climatology_maps(clim: xr.Dataset, ref: xr.Dataset, labels: dict, *, stats=MAP_STATS, title=None,
                           figsize=None):
     """Rows: ``stats`` (per-grid-point seasonal mean, members pooled); columns: ERA5, each source, each source minus
     ERA5 (each with its own threshold); one colour bar for the values and one for the differences per row. Each
     panel gives its central-U.S. mean (magenta outline)."""
     import matplotlib.pyplot as plt
-    from matplotlib.lines import Line2D
+    from textwrap import fill
 
     from util.fcst_init_plotting import fs
-    from util.heatwave_grid_skill import _states
-    from util.heatwave_history import _lw, _shared_legend
+    from util.heatwave_grid_skill import _map_title, _states
+    from util.heatwave_history import _lw
     srcs = [g for g in clim.group.values if g != "ERA5"]
     cols = ["ERA5", *srcs, *[f"d:{g}" for g in srcs]]
     pt = 1 / 72
     mw = 4.3
     mh = mw * 26.0 / 59.0 * 1.25
     width = len(cols) * mw + 2 * (fs("tick") * 3.0 + fs("label") * 1.4) * pt + 0.6
-    height = len(stats) * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6
+    height = len(stats) * (mh + fs("title") * 1.7 * pt) + 0.6
     fig, axes = plt.subplots(len(stats), len(cols), figsize=figsize or (width, height), squeeze=False,
                              layout="constrained")
     fig.get_layout_engine().set(w_pad=0.04, h_pad=0.04, wspace=0.02, hspace=0.03)
@@ -487,18 +494,17 @@ def plot_climatology_maps(clim: xr.Dataset, ref: xr.Dataset, labels: dict, *, st
             ax.contour(lon, lat, cen, levels=[0.5], colors="m", linewidths=_lw(1.6))
             _conus(ax)
             ax.set_title(f"({chr(97 + r)}{c + 1}) {name}", fontsize=fs("title") * 0.8, loc="left")
-            ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
-                    bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.2))
+            ax.set_title(s, fontsize=fs("title") * 0.8, loc="right")
+            _central_note(ax, note)
             if c == len(srcs):
                 cb = fig.colorbar(pc, ax=axes[r, :len(srcs) + 1].tolist(), shrink=0.9, pad=0.01, aspect=12)
-                cb.set_label(f"{MAP_NAMES[s].split(':')[0]} ({MAP_UNITS[s]})", fontsize=fs("label") * 0.75)
+                cb.set_label(fill(f"{MAP_NAMES[s]} ({MAP_UNITS[s]})", width=20), fontsize=fs("label") * 0.75)
                 cb.ax.tick_params(labelsize=fs("tick") * 0.75)
             if c == len(cols) - 1:
                 cb = fig.colorbar(pc, ax=axes[r, len(srcs) + 1:].tolist(), shrink=0.9, pad=0.01, aspect=12)
                 cb.set_label(f"difference ({MAP_UNITS[s]})", fontsize=fs("label") * 0.75)
                 cb.ax.tick_params(labelsize=fs("tick") * 0.75)
-        axes[r, 0].set_ylabel(MAP_NAMES[s].replace(": ", ":\n"), fontsize=fs("label") * 0.8)
-    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    _map_title(fig, title)
     return fig
 
 
@@ -591,30 +597,28 @@ def plot_coverage_climatology(cfg, coverage: pd.DataFrame, indices: pd.DataFrame
 
 def plot_cell_skill(cs: xr.Dataset, ref: xr.Dataset, labels: dict, *, scores=("ACC", "MSSS"), title=None,
                     figsize=None):
-    """Rows: local HWF and HWN; columns: each source and score; one colour bar. Each panel gives its central-U.S.
+    """Rows: sources; columns: each score and local statistic; one colour bar. Each panel gives its central-U.S.
     mean (cell-weighted; magenta outline)."""
-    from matplotlib.lines import Line2D
     from util.fcst_init_plotting import fs
-    from util.heatwave_grid_skill import _states
-    from util.heatwave_history import _lw, _shared_legend
+    from util.heatwave_grid_skill import _map_title, _states
     srcs = list(cs.source.values)
-    ncol = len(srcs) * len(scores)
-    fig, axes = _map_figure(len(cs.stat), ncol, figsize)
+    ncol = len(cs.stat) * len(scores)
+    fig, axes = _map_figure(len(srcs), ncol, figsize)
     st = _states()
     w = ref.cell_weight.values
-    for r, stt in enumerate(cs.stat.values):
-        for i, s in enumerate(srcs):
-            for k, sc in enumerate(scores):
+    for r, s in enumerate(srcs):
+        for i, sc in enumerate(scores):
+            for k, stt in enumerate(cs.stat.values):
                 v = cs.skill.sel(source=s, stat=stt, score=sc).values
                 cm = np.nansum(v * w) / np.sum(np.where(np.isfinite(v), w, 0))
-                c = i * len(scores) + k
+                c = i * len(cs.stat) + k
                 pc = _map_panel(axes[r, c], st, ref, v, "RdBu_r", (-0.6, 0.6),
-                                f"({chr(97 + r)}{c + 1}) {labels.get(s, s)}: {sc}", f"central U.S. {cm:+.2f}")
-        axes[r, 0].set_ylabel(f"local {stt}", fontsize=fs("label") * 0.8)
+                                f"({chr(97 + r)}{c + 1}) {labels.get(s, s)}: {sc}", f"central U.S. {cm:+.2f}",
+                                right_title=stt)
     cb = fig.colorbar(pc, ax=axes.ravel().tolist(), shrink=0.8, pad=0.01, aspect=25)
     cb.set_label("skill score", fontsize=fs("label") * 0.8)
     cb.ax.tick_params(labelsize=fs("tick") * 0.8)
-    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    _map_title(fig, title)
     return fig
 
 
@@ -1063,15 +1067,14 @@ def plot_onset_timing(cfg, timing: pd.DataFrame, labels: dict, *, metrics=tuple(
 
 
 def _map_figure(nrow, ncol, figsize, *, map_width=4.3, extra_height=0.0):
-    """Constrained-layout map grid of ``map_width``-inch CONUS maps; room for a right colour bar and one legend row
-    (``extra_height`` inches more, e.g. for colour bars below the columns)."""
+    """Constrained-layout map grid with room for a colour bar and optional ``extra_height``."""
     import matplotlib.pyplot as plt
     from util.fcst_init_plotting import fs
     pt = 1 / 72
     mw = map_width
     mh = mw * 26.0 / 59.0 * 1.25
     width = ncol * mw + (fs("tick") * 3.0 + fs("label") * 1.4) * pt + fs("label") * 2.0 * pt + 0.6
-    height = nrow * (mh + fs("title") * 1.7 * pt) + fs("legend") * 2.4 * pt + 0.6 + extra_height
+    height = nrow * (mh + fs("title") * 1.7 * pt) + 0.6 + extra_height
     from util.heatwave_history import _host_subplots
     hosted = _host_subplots(nrow, ncol)          # a block of a composed figure
     if hosted:
@@ -1081,7 +1084,7 @@ def _map_figure(nrow, ncol, figsize, *, map_width=4.3, extra_height=0.0):
     return fig, axes
 
 
-def _map_panel(ax, st, ref, vals, cmap, lim, title, note):
+def _map_panel(ax, st, ref, vals, cmap, lim, title, note, *, right_title=""):
     from util.fcst_init_plotting import fs
     from util.heatwave_history import _lw
     lon, lat = grid_coords(ref)
@@ -1091,9 +1094,9 @@ def _map_panel(ax, st, ref, vals, cmap, lim, title, note):
     ax.contour(lon, lat, cen, levels=[0.5], colors="m", linewidths=_lw(1.6))
     _conus(ax)
     ax.set_title(title, fontsize=fs("title") * 0.8, loc="left")
+    ax.set_title(right_title, fontsize=fs("title") * 0.8, loc="right")
     if note:
-        ax.text(0.02, 0.03, note, transform=ax.transAxes, fontsize=fs("tick") * 0.7, va="bottom",
-                bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1.2))
+        _central_note(ax, note)
     return pc
 
 
@@ -1102,10 +1105,8 @@ def plot_onset_maps(maps: xr.Dataset, ref: xr.Dataset, labels: dict, *, variable
     """Rows: ERA5 and each source; columns: days from the regional onset (``EVOLUTION_MAP_LAGS``); ``variable``
     ``hw_share`` (share of the events with the cell in a local heat wave) or ``anomaly`` (mean T anomaly, own
     climatology). Each panel gives its central-U.S. mean (magenta outline)."""
-    from matplotlib.lines import Line2D
     from util.fcst_init_plotting import fs
-    from util.heatwave_grid_skill import _states
-    from util.heatwave_history import _lw, _shared_legend
+    from util.heatwave_grid_skill import _map_title, _states
     groups, ml = list(maps.group.values), list(maps.map_lag.values)
     fig, axes = _map_figure(len(groups), len(ml), figsize)
     st = _states()
@@ -1120,12 +1121,12 @@ def plot_onset_maps(maps: xr.Dataset, ref: xr.Dataset, labels: dict, *, variable
             vals = v.sel(group=g, map_lag=k).values
             pc = _map_panel(axes[r, c], st, ref, vals, cmap, lim,
                             f"({chr(97 + r)}{c + 1}) day {int(k):+d}" if k else f"({chr(97 + r)}{c + 1}) onset day",
-                            f"central U.S. {_cmean(ref, vals):.2f}")
-        axes[r, 0].set_ylabel("ERA5" if g == "ERA5" else labels.get(g, g), fontsize=fs("label") * 0.8)
+                            f"central U.S. {_cmean(ref, vals):.2f}",
+                            right_title="ERA5" if g == "ERA5" else labels.get(g, g))
     cb = fig.colorbar(pc, ax=axes.ravel().tolist(), shrink=0.8, pad=0.01, aspect=25)
     cb.set_label(unit, fontsize=fs("label") * 0.8)
     cb.ax.tick_params(labelsize=fs("tick") * 0.8)
-    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    _map_title(fig, title)
     return fig
 
 
@@ -1134,27 +1135,23 @@ def plot_onset_lag_maps(ls: xr.Dataset, ref: xr.Dataset, labels: dict, *, lag_li
     """Rows: median overlap-rule lag (local minus regional onset; negative: the cell starts first; shown where at
     least ``ls.min_share`` of the events have a linked local heat wave) and mean participation; columns: ERA5 and
     each source."""
-    from matplotlib.lines import Line2D
     from util.fcst_init_plotting import fs
-    from util.heatwave_grid_skill import _states
-    from util.heatwave_history import _lw, _shared_legend
+    from util.heatwave_grid_skill import _map_title, _states
     groups = list(ls.group.values)
     fig, axes = _map_figure(2, len(groups), figsize)
     st = _states()
-    rows = (("median_lag", "PuOr_r", (-lag_lim, lag_lim), "median lag (days)", "{:+.1f} d"),
-            ("participation", "viridis", (0, 1), "participation", "{:.2f}"))
-    for r, (v, cmap, lim, unit, fmt) in enumerate(rows):
+    rows = (("median_lag", "PuOr_r", (-lag_lim, lag_lim), "median lag (days)", "{:+.1f} d", "local − regional onset"),
+            ("participation", "viridis", (0, 1), "share of event days in a local heat wave", "{:.2f}", "participation"))
+    for r, (v, cmap, lim, unit, fmt, row_label) in enumerate(rows):
         for c, g in enumerate(groups):
             vals = ls[v].sel(group=g).values
             pc = _map_panel(axes[r, c], st, ref, vals, cmap, lim,
                             f"({chr(97 + r)}{c + 1}) {'ERA5' if g == 'ERA5' else labels.get(g, g)}",
-                            "central U.S. " + fmt.format(_cmean(ref, vals)))
+                            "central U.S. " + fmt.format(_cmean(ref, vals)), right_title=row_label)
         cb = fig.colorbar(pc, ax=axes[r].tolist(), shrink=0.9, pad=0.01, aspect=12)
         cb.set_label(unit, fontsize=fs("label") * 0.75)
         cb.ax.tick_params(labelsize=fs("tick") * 0.75)
-    axes[0, 0].set_ylabel("local − regional onset", fontsize=fs("label") * 0.8)
-    axes[1, 0].set_ylabel("share of event days\nin a local heat wave", fontsize=fs("label") * 0.8)
-    _shared_legend(fig, [Line2D([], [], color="m", lw=_lw(2.2), label="central-U.S. region")], title)
+    _map_title(fig, title)
     return fig
 
 
